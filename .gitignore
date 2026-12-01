@@ -1,0 +1,40 @@
+# Python & uv
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node & Frontend build
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Local SQLite databases & logs
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
+*.sqlite
+*.db
+*.log
+logs/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json

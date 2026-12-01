@@ -1,0 +1,327 @@
+from __future__ import annotations
+
+import math
+from typing import Any
+from urllib.parse import quote
+
+from app.collectors.base import BaseCollector, clean_html, make_item_hash, utc_now_iso
+from app.core.config import settings
+from app.models.item import RawItemCreate
+
+
+def _rank_to_score(rank: int, raw_heat: float | int | None = None) -> float:
+    rank_part = max(15.0, 95.0 - (rank - 1) * 1.8)
+    if raw_heat and raw_heat > 0:
+        heat_bonus = min(15.0, math.log10(float(raw_heat) + 1.0) * 2.0)
+        return round(min(100.0, rank_part * 0.85 + heat_bonus), 2)
+    return round(min(100.0, rank_part), 2)
+
+
+class WeiboHotCollector(BaseCollector):
+    source_id = "hot_weibo"
+    name = "微博热搜榜"
+    platform = "weibo"
+    category = "社媒热榜"
+    tier = "L1"
+    description = "微博实时热搜与文娱热点（社会/娱综首发阵地）"
+
+    ENDPOINT = "https://weibo.com/ajax/side/hotSearch"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        realtime = data.get("data", {}).get("realtime", [])
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(realtime[:40], start=1):
+            word = (row.get("word") or row.get("note") or "").strip()
+            if not word:
+                continue
+            num = row.get("num") or 0
+            label = (row.get("category") or row.get("label_name") or "").strip()
+            category = "娱乐综艺" if any(k in label for k in ("剧", "综", "娱", "音乐", "电影")) else self.category
+            url = f"https://s.weibo.com/weibo?q={quote(word)}"
+            summary = f"热度 {num}" + (f" · {label}" if label else "")
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, word, url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=category,
+                    title=word,
+                    summary=summary,
+                    url=url,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, num),
+                    metrics={"raw_heat": num, "label": label},
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            if settings.dailyhot_api_base:
+                return await _collect_via_dailyhot(
+                    client, self, "weibo", self.category
+                )
+            resp = await client.get(
+                self.ENDPOINT,
+                headers={"Referer": "https://weibo.com/"},
+            )
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class DouyinHotCollector(BaseCollector):
+    source_id = "hot_douyin"
+    name = "抖音热点榜"
+    platform = "douyin"
+    category = "短视频热榜"
+    tier = "L1"
+    description = "抖音实时热点上升词与短视频热门话题"
+
+    ENDPOINT = "https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/word/"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        word_list = data.get("word_list") or data.get("data", {}).get("word_list") or []
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(word_list[:40], start=1):
+            word = (row.get("word") or "").strip()
+            if not word:
+                continue
+            hot_val = row.get("hot_value") or 0
+            url = f"https://www.douyin.com/search/{quote(word)}"
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, word, url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=word,
+                    summary=f"抖音热度值 {hot_val}",
+                    url=url,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, hot_val),
+                    metrics={"hot_value": hot_val},
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            if settings.dailyhot_api_base:
+                return await _collect_via_dailyhot(
+                    client, self, "douyin", self.category
+                )
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class ToutiaoHotCollector(BaseCollector):
+    source_id = "hot_toutiao"
+    name = "今日头条热榜"
+    platform = "toutiao"
+    category = "社会新闻"
+    tier = "L1"
+    description = "今日头条全网社会热点与大众资讯风向"
+
+    ENDPOINT = "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        rows = data.get("data", [])
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(rows[:40], start=1):
+            title = (row.get("Title") or "").strip()
+            if not title:
+                continue
+            hot_val = int(row.get("HotValue") or 0)
+            url = (row.get("Url") or "").strip()
+            label = (row.get("LabelDesc") or "").strip()
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, title, url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=title,
+                    summary=f"头条热度 {hot_val}" + (f" · {label}" if label else ""),
+                    url=url,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, hot_val),
+                    metrics={"hot_value": hot_val, "label": label},
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            if settings.dailyhot_api_base:
+                return await _collect_via_dailyhot(
+                    client, self, "toutiao", self.category
+                )
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class BilibiliHotCollector(BaseCollector):
+    source_id = "hot_bilibili"
+    name = "B站热门视频"
+    platform = "bilibili"
+    category = "娱乐综艺"
+    tier = "L1"
+    description = "B站全站热门，捕捉年轻群体娱乐、影视与知识爆款"
+
+    ENDPOINT = "https://api.bilibili.com/x/web-interface/popular?ps=30&pn=1"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        rows = data.get("data", {}).get("list", [])
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(rows[:30], start=1):
+            title = (row.get("title") or "").strip()
+            if not title:
+                continue
+            bvid = row.get("bvid") or ""
+            url = f"https://www.bilibili.com/video/{bvid}" if bvid else ""
+            stat = row.get("stat") or {}
+            views = stat.get("view") or 0
+            author = (row.get("owner", {}).get("name") or "").strip()
+            desc = clean_html(row.get("desc") or row.get("rcmd_reason", {}).get("content") or "")
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, title, url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=title,
+                    summary=desc or f"播放量 {views}",
+                    url=url,
+                    author=author,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, views),
+                    metrics={
+                        "view": views,
+                        "like": stat.get("like") or 0,
+                        "reply": stat.get("reply") or 0,
+                    },
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            if settings.dailyhot_api_base:
+                return await _collect_via_dailyhot(
+                    client, self, "bilibili", self.category
+                )
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class BaiduHotCollector(BaseCollector):
+    source_id = "hot_baidu"
+    name = "百度热搜"
+    platform = "baidu"
+    category = "社会新闻"
+    tier = "L1"
+    description = "百度实时热搜，反映大众主动搜索需求"
+
+    ENDPOINT = "https://top.baidu.com/api/board?platform=wise&tab=realtime"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        cards = data.get("data", {}).get("cards", [])
+        content = cards[0].get("content", []) if cards else []
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(content[:40], start=1):
+            title = (row.get("word") or row.get("query") or "").strip()
+            if not title:
+                continue
+            hot_val = int(row.get("hotScore") or 0)
+            url = (row.get("rawUrl") or row.get("url") or f"https://www.baidu.com/s?wd={quote(title)}").strip()
+            desc = clean_html(row.get("desc") or "")
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, title, url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=title,
+                    summary=desc or f"百度热搜指数 {hot_val}",
+                    url=url,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, hot_val),
+                    metrics={"hot_score": hot_val},
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            if settings.dailyhot_api_base:
+                return await _collect_via_dailyhot(
+                    client, self, "baidu", self.category
+                )
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+async def _collect_via_dailyhot(
+    client,
+    collector: BaseCollector,
+    route: str,
+    category: str,
+) -> list[RawItemCreate]:
+    base = settings.dailyhot_api_base.rstrip("/")
+    resp = await client.get(f"{base}/{route}")
+    resp.raise_for_status()
+    payload = resp.json()
+    rows = payload.get("data", [])
+    fetched_at = utc_now_iso()
+    items: list[RawItemCreate] = []
+    for idx, row in enumerate(rows[:40], start=1):
+        title = (row.get("title") or "").strip()
+        if not title:
+            continue
+        url = (row.get("url") or row.get("mobileUrl") or "").strip()
+        hot_val = row.get("hot") or 0
+        try:
+            hot_num = float(hot_val)
+        except (TypeError, ValueError):
+            hot_num = 0.0
+        items.append(
+            RawItemCreate(
+                item_hash=make_item_hash(collector.platform, title, url),
+                source_id=collector.source_id,
+                platform=collector.platform,
+                category=category,
+                title=title,
+                summary=clean_html(row.get("desc") or ""),
+                url=url,
+                author=(row.get("author") or "").strip(),
+                rank=idx,
+                hot_score=_rank_to_score(idx, hot_num),
+                metrics={"raw_hot": hot_val},
+                fetched_at=fetched_at,
+            )
+        )
+    return items
+
+
+def build_default_hot_collectors() -> list[BaseCollector]:
+    return [
+        WeiboHotCollector(),
+        DouyinHotCollector(),
+        ToutiaoHotCollector(),
+        BilibiliHotCollector(),
+        BaiduHotCollector(),
+    ]

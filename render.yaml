@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: whimsy-box-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: WHIMSY_CORS_ORIGINS
+        value: "*"
