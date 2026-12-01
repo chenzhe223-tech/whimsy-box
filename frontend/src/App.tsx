@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Bookmark,
+  Code2,
   Cpu,
   Download,
   Flame,
@@ -18,12 +19,14 @@ import {
   fetchItems,
   fetchSources,
   fetchStats,
+  isStaticSnapshotMode,
   liveFederatedSearch,
   searchItems,
   triggerCollect,
 } from "./api/client";
 import { AiRadarView } from "./components/AiRadarView";
 import { FeedDistributionStrip } from "./components/AnalyticsCharts";
+import { ApiAccessModal } from "./components/ApiAccessModal";
 import { BriefDrawer } from "./components/BriefDrawer";
 import { DavyLabLogo } from "./components/DavyLabLogo";
 import { HotItemCard } from "./components/HotItemCard";
@@ -67,6 +70,8 @@ export default function App() {
   const [pinnedItems, setPinnedItems] = useState<RawItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [feedsModalOpen, setFeedsModalOpen] = useState<boolean>(false);
+  const [apiModalOpen, setApiModalOpen] = useState<boolean>(false);
+  const [staticMode, setStaticMode] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"feed" | "ai" | "radar" | "studio" | "publish">("feed");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
@@ -92,6 +97,7 @@ export default function App() {
       setSources(srcList);
       setStats(statData);
       setGoldenCount(goldenRes.total);
+      setStaticMode(isStaticSnapshotMode());
     } catch (err) {
       setBackendOnline(false);
       setBanner({
@@ -293,6 +299,16 @@ export default function App() {
           <button
             type="button"
             className="btn"
+            onClick={() => setApiModalOpen(true)}
+            title="获取供其他 DAVYLAB 应用调用的开放 API 与代码"
+          >
+            <Code2 size={13.5} />
+            开放 API
+          </button>
+
+          <button
+            type="button"
+            className="btn"
             onClick={() => setFeedsModalOpen(true)}
           >
             <Rss size={13.5} />
@@ -377,9 +393,11 @@ export default function App() {
 
             <span className="status-pill">
               <span className={`status-dot ${backendOnline ? "" : "offline"}`} />
-              {backendOnline
-                ? `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
-                : "后端离线"}
+              {!backendOnline
+                ? "后端离线"
+                : staticMode
+                  ? `云端快照在线（每3h刷新） · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
+                  : `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
             </span>
           </div>
 
@@ -522,6 +540,14 @@ export default function App() {
         onClose={() => setFeedsModalOpen(false)}
         onCollected={(msg) => {
           setBanner({ type: "info", text: msg });
+          void Promise.all([loadMetadata(), loadFeed()]);
+        }}
+      />
+
+      <ApiAccessModal
+        open={apiModalOpen}
+        onClose={() => setApiModalOpen(false)}
+        onApiBaseSaved={() => {
           void Promise.all([loadMetadata(), loadFeed()]);
         }}
       />

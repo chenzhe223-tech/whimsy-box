@@ -7,6 +7,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.open_api import open_router
 from app.api.routes import router
 from app.collectors.registry import registry
 from app.core.config import settings
@@ -67,3 +68,4 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(open_router)

@@ -31,8 +31,9 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model: str = "gpt-4o-mini"
     llm_reasoning_model: str = ""
+    open_api_key: str = ""
     creator_persona: str = "关注科技、商业财经与社会趋势的理性深度观察者，擅长用通俗案例讲透底层逻辑"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+    cors_origins: str = "*"
     creator_niche_keywords: str = "AI,人工智能,大模型,科技,财经,消费,新能源,政策,职场,创业,商业,副业,自媒体,微信"
 
     @property
