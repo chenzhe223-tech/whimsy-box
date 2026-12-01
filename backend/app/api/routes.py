@@ -6,12 +6,14 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 
 from app.collectors.ai_radar import AI_SOURCE_IDS
+from app.collectors.horizon_sources import HORIZON_SOURCE_IDS
 from app.collectors.registry import registry
 from app.collectors.rss_news import RSSCollector
 from app.collectors.search_federated import run_federated_live_search
 from app.collectors.social_deep import deep_fetch_item
 from app.db.database import db
 from app.engine.deep_thinker import generate_deep_brief
+from app.engine.horizon_digest import build_daily_digest, push_digest_webhook
 from app.engine.scorer import rebuild_topic_clusters
 from app.models.brief import DeepThinkRequest, TopicBriefOut, TopicBriefSummary
 from app.models.cluster import (
@@ -272,7 +274,8 @@ async def get_ai_overview(
     limit: int = Query(default=30, ge=1, le=100),
 ) -> AiOverviewResponse:
     all_sources = registry.list_sources(database=db)
-    ai_sources = [s for s in all_sources if s.source_id in AI_SOURCE_IDS]
+    target_ids = set(AI_SOURCE_IDS) | set(HORIZON_SOURCE_IDS)
+    ai_sources = [s for s in all_sources if s.source_id in target_ids]
     return db.get_ai_overview(
         ai_sources=ai_sources,
         sub_sector=sub_sector,
@@ -283,9 +286,19 @@ async def get_ai_overview(
 
 @router.post("/ai/collect", response_model=list[FetchResult])
 async def collect_ai_sources() -> list[FetchResult]:
-    results = await registry.run_all(source_ids=AI_SOURCE_IDS, database=db)
+    results = await registry.run_all(source_ids=[*AI_SOURCE_IDS, *HORIZON_SOURCE_IDS], database=db)
     rebuild_topic_clusters(database=db)
     return results
+
+
+@router.post("/digest/push")
+async def push_daily_digest(payload: dict[str, str]) -> dict[str, object]:
+    webhook_url = (payload.get("webhook_url") or "").strip()
+    channel_type = (payload.get("channel_type") or "feishu").strip()
+    if not webhook_url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="请提供合法的 http/https Webhook 地址")
+    digest = build_daily_digest(database=db)
+    return await push_digest_webhook(webhook_url, channel_type, digest)
 
 
 @router.delete("/think/briefs/{brief_id}")

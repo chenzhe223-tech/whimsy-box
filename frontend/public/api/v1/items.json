@@ -1,8 +1,8 @@
 {
   "schema": "davylab.whimsybox.items.v1",
   "brand": "DAVYLAB",
-  "generated_at": "2026-12-01T09:20:37.422459+00:00",
-  "total": 790,
+  "generated_at": "2026-12-01T10:34:34.196635+00:00",
+  "total": 1034,
   "items": [
     {
       "id": 131,
@@ -11,18 +11,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "金正恩抵达北京",
-      "summary": "抖音热度值 12025203",
+      "summary": "抖音热度值 12128146",
       "url": "https://www.douyin.com/search/%E9%87%91%E6%AD%A3%E6%81%A9%E6%8A%B5%E8%BE%BE%E5%8C%97%E4%BA%AC",
       "author": "",
       "rank": 1,
       "hot_score": 94.92,
       "metrics": {
-        "hot_value": 12025203
+        "hot_value": 12128146
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 401,
@@ -94,19 +94,19 @@
       "platform": "toutiao",
       "category": "社会新闻",
       "title": "习近平为金正恩举行欢迎仪式",
-      "summary": "头条热度 6394670",
+      "summary": "头条热度 4516413",
       "url": "https://www.toutiao.com/article/7714250671943418383",
       "author": "",
       "rank": 1,
       "hot_score": 94.36,
       "metrics": {
-        "hot_value": 6394670,
+        "hot_value": 4516413,
         "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.192766+00:00"
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
     },
     {
       "id": 2231,
@@ -220,18 +220,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "让世界见识到中餐的厉害",
-      "summary": "抖音热度值 11950807",
+      "summary": "抖音热度值 10580889",
       "url": "https://www.douyin.com/search/%E8%AE%A9%E4%B8%96%E7%95%8C%E8%A7%81%E8%AF%86%E5%88%B0%E4%B8%AD%E9%A4%90%E7%9A%84%E5%8E%89%E5%AE%B3",
       "author": "",
-      "rank": 2,
+      "rank": 5,
       "hot_score": 93.37,
       "metrics": {
-        "hot_value": 11950807
+        "hot_value": 10580889
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 140,
@@ -240,18 +240,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "U17国足今晚迎战塞尔维亚",
-      "summary": "抖音热度值 9375237",
+      "summary": "抖音热度值 11634456",
       "url": "https://www.douyin.com/search/U17%E5%9B%BD%E8%B6%B3%E4%BB%8A%E6%99%9A%E8%BF%8E%E6%88%98%E5%A1%9E%E5%B0%94%E7%BB%B4%E4%BA%9A",
       "author": "",
-      "rank": 8,
+      "rank": 2,
       "hot_score": 93.37,
       "metrics": {
-        "hot_value": 9375237
+        "hot_value": 11634456
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 815,
@@ -260,18 +260,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "“中餐”申遗成功",
-      "summary": "抖音热度值 11278162",
+      "summary": "抖音热度值 11204300",
       "url": "https://www.douyin.com/search/%E2%80%9C%E4%B8%AD%E9%A4%90%E2%80%9D%E7%94%B3%E9%81%97%E6%88%90%E5%8A%9F",
       "author": "",
       "rank": 4,
       "hot_score": 93.36,
       "metrics": {
-        "hot_value": 11278162
+        "hot_value": 11204300
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 132,
@@ -280,18 +280,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "火箭110:105战胜湖人",
-      "summary": "抖音热度值 10522357",
+      "summary": "抖音热度值 9216661",
       "url": "https://www.douyin.com/search/%E7%81%AB%E7%AE%AD110%3A105%E6%88%98%E8%83%9C%E6%B9%96%E4%BA%BA",
       "author": "",
-      "rank": 6,
+      "rank": 10,
       "hot_score": 93.33,
       "metrics": {
-        "hot_value": 10522357
+        "hot_value": 9216661
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 134,
@@ -383,40 +383,40 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "HIV感染者问凭什么不能找老婆",
-      "summary": "热度 427642 · 新",
+      "summary": "热度 241893 · 新",
       "url": "https://s.weibo.com/weibo?q=HIV%E6%84%9F%E6%9F%93%E8%80%85%E9%97%AE%E5%87%AD%E4%BB%80%E4%B9%88%E4%B8%8D%E8%83%BD%E6%89%BE%E8%80%81%E5%A9%86",
       "author": "",
-      "rank": 9,
+      "rank": 35,
       "hot_score": 92.91,
       "metrics": {
-        "raw_heat": 427642,
+        "raw_heat": 241893,
         "label": "新"
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T09:32:14.140086+00:00"
     },
     {
-      "id": 172,
-      "item_hash": "28096417115d177f256eec777f2bb881",
+      "id": 2607,
+      "item_hash": "7dbd234044855cc52624391133b72c47",
       "source_id": "hot_weibo",
       "platform": "weibo",
       "category": "社媒热榜",
-      "title": "星光大赏首批阵容官宣",
-      "summary": "热度 260408 · 沸",
-      "url": "https://s.weibo.com/weibo?q=%E6%98%9F%E5%85%89%E5%A4%A7%E8%B5%8F%E9%A6%96%E6%89%B9%E9%98%B5%E5%AE%B9%E5%AE%98%E5%AE%A3",
+      "title": "金正恩访华欢迎仪式",
+      "summary": "热度 1155356",
+      "url": "https://s.weibo.com/weibo?q=%E9%87%91%E6%AD%A3%E6%81%A9%E8%AE%BF%E5%8D%8E%E6%AC%A2%E8%BF%8E%E4%BB%AA%E5%BC%8F",
       "author": "",
-      "rank": 12,
-      "hot_score": 92.85,
+      "rank": 1,
+      "hot_score": 92.88,
       "metrics": {
-        "raw_heat": 260408,
-        "label": "沸"
+        "raw_heat": 1155356,
+        "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
     },
     {
       "id": 1689,
@@ -425,19 +425,40 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "中餐申遗成功",
-      "summary": "热度 1125490 · 新",
+      "summary": "热度 363740",
       "url": "https://s.weibo.com/weibo?q=%E4%B8%AD%E9%A4%90%E7%94%B3%E9%81%97%E6%88%90%E5%8A%9F",
       "author": "",
-      "rank": 1,
-      "hot_score": 92.85,
+      "rank": 5,
+      "hot_score": 92.86,
       "metrics": {
-        "raw_heat": 1125490,
-        "label": "新"
+        "raw_heat": 363740,
+        "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
+    },
+    {
+      "id": 172,
+      "item_hash": "28096417115d177f256eec777f2bb881",
+      "source_id": "hot_weibo",
+      "platform": "weibo",
+      "category": "社媒热榜",
+      "title": "星光大赏首批阵容官宣",
+      "summary": "热度 250524",
+      "url": "https://s.weibo.com/weibo?q=%E6%98%9F%E5%85%89%E5%A4%A7%E8%B5%8F%E9%A6%96%E6%89%B9%E9%98%B5%E5%AE%B9%E5%AE%98%E5%AE%A3",
+      "author": "",
+      "rank": 30,
+      "hot_score": 92.85,
+      "metrics": {
+        "raw_heat": 250524,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.130987+00:00"
     },
     {
       "id": 602,
@@ -459,6 +480,48 @@
       "sub_sector": "",
       "published_at": null,
       "fetched_at": "2026-12-01T07:31:13.961634+00:00"
+    },
+    {
+      "id": 3282,
+      "item_hash": "4d42636dec673e4939246f096fea92c1",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "是否愿促成朝美领导人会晤？中方回应",
+      "summary": "头条热度 5791628",
+      "url": "https://www.toutiao.com/trending/7714233736724775474/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724775474%22%2C%22hot_board_impr_id%22%3A%2220261201175215ABAFEE60152F52085C4C%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%98%AF%E5%90%A6%E6%84%BF%E4%BF%83%E6%88%90%E6%9C%9D%E7%BE%8E%E9%A2%86%E5%AF%BC%E4%BA%BA%E4%BC%9A%E6%99%A4%EF%BC%9F%E4%B8%AD%E6%96%B9%E5%9B%9E%E5%BA%94%22%7D&rank=&style_id=40132&topic_id=7714233736724775474",
+      "author": "",
+      "rank": 2,
+      "hot_score": 92.75,
+      "metrics": {
+        "hot_value": 5791628,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.115136+00:00"
+    },
+    {
+      "id": 3032,
+      "item_hash": "59c1337d228db7fe9e123e751a2dba7c",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "是否愿促成朝美领导人会晤？中方回应",
+      "summary": "头条热度 5788787",
+      "url": "https://www.toutiao.com/trending/7714233736724775474/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724775474%22%2C%22hot_board_impr_id%22%3A%22202612011732158C5B508806456E0F59F5%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%98%AF%E5%90%A6%E6%84%BF%E4%BF%83%E6%88%90%E6%9C%9D%E7%BE%8E%E9%A2%86%E5%AF%BC%E4%BA%BA%E4%BC%9A%E6%99%A4%EF%BC%9F%E4%B8%AD%E6%96%B9%E5%9B%9E%E5%BA%94%22%7D&rank=&style_id=40132&topic_id=7714233736724775474",
+      "author": "",
+      "rank": 2,
+      "hot_score": 92.75,
+      "metrics": {
+        "hot_value": 5788787,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.223471+00:00"
     },
     {
       "id": 2567,
@@ -593,20 +656,62 @@
       "platform": "bilibili",
       "category": "娱乐综艺",
       "title": "Hello大家好，我是来自XLG的ZmjjKK",
-      "summary": "6万点赞",
+      "summary": "-",
       "url": "https://www.bilibili.com/video/BV1FM1XzmEep",
       "author": "ZmJJKK",
       "rank": 1,
-      "hot_score": 92.55,
+      "hot_score": 92.72,
       "metrics": {
-        "view": 792067,
-        "like": 64300,
-        "reply": 6677
+        "view": 961517,
+        "like": 72242,
+        "reply": 7053
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
+    },
+    {
+      "id": 3962,
+      "item_hash": "169425d785dc503deba82e78e1248176",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "是否愿促成朝美领导人会晤？中方回应",
+      "summary": "头条热度 4086620",
+      "url": "https://www.toutiao.com/trending/7714233736724775474/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724775474%22%2C%22hot_board_impr_id%22%3A%22202612011832158979090B09BE883C7374%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%98%AF%E5%90%A6%E6%84%BF%E4%BF%83%E6%88%90%E6%9C%9D%E7%BE%8E%E9%A2%86%E5%AF%BC%E4%BA%BA%E4%BC%9A%E6%99%A4%EF%BC%9F%E4%B8%AD%E6%96%B9%E5%9B%9E%E5%BA%94%22%7D&rank=&style_id=40132&topic_id=7714233736724775474",
+      "author": "",
+      "rank": 2,
+      "hot_score": 92.44,
+      "metrics": {
+        "hot_value": 4086620,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
+    },
+    {
+      "id": 3562,
+      "item_hash": "1abe54949380b819aba62e89bd9250dd",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "今日国内金饰价格下跌超15元/克",
+      "summary": "头条热度 4082440 · 新事件上榜",
+      "url": "https://www.toutiao.com/trending/7713458213420679204/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713458213420679204%22%2C%22hot_board_impr_id%22%3A%2220261201181215BDFE1F88BE453AC0C9A8%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%BB%8A%E6%97%A5%E5%9B%BD%E5%86%85%E9%87%91%E9%A5%B0%E4%BB%B7%E6%A0%BC%E4%B8%8B%E8%B7%8C%E8%B6%8515%E5%85%83%2F%E5%85%8B%22%7D&rank=&style_id=40132&topic_id=7713458213420679204",
+      "author": "",
+      "rank": 2,
+      "hot_score": 92.44,
+      "metrics": {
+        "hot_value": 4082440,
+        "label": "新事件上榜"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:12:14.799997+00:00"
     },
     {
       "id": 1308,
@@ -615,18 +720,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "中国是世界经济增长的稳定器",
-      "summary": "抖音热度值 11517114",
+      "summary": "抖音热度值 11460545",
       "url": "https://www.douyin.com/search/%E4%B8%AD%E5%9B%BD%E6%98%AF%E4%B8%96%E7%95%8C%E7%BB%8F%E6%B5%8E%E5%A2%9E%E9%95%BF%E7%9A%84%E7%A8%B3%E5%AE%9A%E5%99%A8",
       "author": "",
       "rank": 3,
       "hot_score": 91.83,
       "metrics": {
-        "hot_value": 11517114
+        "hot_value": 11460545
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 133,
@@ -676,19 +781,19 @@
       "platform": "toutiao",
       "category": "社会新闻",
       "title": "十年十项中国项目列入人类非遗",
-      "summary": "头条热度 5235513",
+      "summary": "头条热度 3697727",
       "url": "https://www.toutiao.com/article/7714175254456779264",
       "author": "",
       "rank": 3,
       "hot_score": 91.13,
       "metrics": {
-        "hot_value": 5235513,
+        "hot_value": 3697727,
         "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.192766+00:00"
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
     },
     {
       "id": 176,
@@ -697,40 +802,82 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "金正恩抵达北京",
-      "summary": "热度 447928",
+      "summary": "热度 218434",
       "url": "https://s.weibo.com/weibo?q=%E9%87%91%E6%AD%A3%E6%81%A9%E6%8A%B5%E8%BE%BE%E5%8C%97%E4%BA%AC",
       "author": "",
-      "rank": 6,
+      "rank": 36,
       "hot_score": 91.11,
       "metrics": {
-        "raw_heat": 447928,
+        "raw_heat": 218434,
         "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
     },
     {
-      "id": 2607,
-      "item_hash": "7dbd234044855cc52624391133b72c47",
+      "id": 2899,
+      "item_hash": "d518caa2dbb2974cc407069d4b035ad1",
       "source_id": "hot_weibo",
       "platform": "weibo",
       "category": "社媒热榜",
-      "title": "金正恩访华欢迎仪式",
-      "summary": "热度 812917 · 新",
-      "url": "https://s.weibo.com/weibo?q=%E9%87%91%E6%AD%A3%E6%81%A9%E8%AE%BF%E5%8D%8E%E6%AC%A2%E8%BF%8E%E4%BB%AA%E5%BC%8F",
+      "title": "叶寒冰受贿2.43亿余元",
+      "summary": "热度 818527 · 新",
+      "url": "https://s.weibo.com/weibo?q=%E5%8F%B6%E5%AF%92%E5%86%B0%E5%8F%97%E8%B4%BF2.43%E4%BA%BF%E4%BD%99%E5%85%83",
       "author": "",
       "rank": 2,
-      "hot_score": 91.04,
+      "hot_score": 91.05,
       "metrics": {
-        "raw_heat": 812917,
+        "raw_heat": 818527,
         "label": "新"
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
+    },
+    {
+      "id": 2616,
+      "item_hash": "9bbd74317737f89847fa0f05c557b4a2",
+      "source_id": "hot_weibo",
+      "platform": "weibo",
+      "category": "社媒热榜",
+      "title": "2027电脑数码国补取消",
+      "summary": "热度 799775 · 新",
+      "url": "https://s.weibo.com/weibo?q=2027%E7%94%B5%E8%84%91%E6%95%B0%E7%A0%81%E5%9B%BD%E8%A1%A5%E5%8F%96%E6%B6%88",
+      "author": "",
+      "rank": 2,
+      "hot_score": 91.03,
+      "metrics": {
+        "raw_heat": 799775,
+        "label": "新"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.140086+00:00"
+    },
+    {
+      "id": 1681,
+      "item_hash": "bc77e56d0489ddb0cc3c9935bcd29e84",
+      "source_id": "hot_weibo",
+      "platform": "weibo",
+      "category": "社媒热榜",
+      "title": "星光大赏第一排",
+      "summary": "热度 796962 · 新",
+      "url": "https://s.weibo.com/weibo?q=%E6%98%9F%E5%85%89%E5%A4%A7%E8%B5%8F%E7%AC%AC%E4%B8%80%E6%8E%92",
+      "author": "",
+      "rank": 2,
+      "hot_score": 91.02,
+      "metrics": {
+        "raw_heat": 796962,
+        "label": "新"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.130987+00:00"
     },
     {
       "id": 219,
@@ -742,17 +889,17 @@
       "summary": "新坑！喜欢的家人多多点赞收藏~",
       "url": "https://www.bilibili.com/video/BV1ER1XzLEqJ",
       "author": "沫子瞪片",
-      "rank": 2,
+      "rank": 5,
       "hot_score": 90.98,
       "metrics": {
-        "view": 758490,
-        "like": 47477,
-        "reply": 1475
+        "view": 901240,
+        "like": 51651,
+        "reply": 1622
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
     },
     {
       "id": 215,
@@ -789,14 +936,14 @@
       "rank": 3,
       "hot_score": 90.5,
       "metrics": {
-        "view": 543472,
-        "like": 48274,
-        "reply": 4379
+        "view": 693076,
+        "like": 58243,
+        "reply": 5057
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
     },
     {
       "id": 404,
@@ -850,17 +997,17 @@
       "summary": "求关注求三连～ 参考资料、视频素材、BGM在视频结尾",
       "url": "https://www.bilibili.com/video/BV1ER1XzLELL",
       "author": "历史调研室",
-      "rank": 12,
+      "rank": 19,
       "hot_score": 89.66,
       "metrics": {
-        "view": 1042256,
-        "like": 48697,
-        "reply": 2697
+        "view": 1112792,
+        "like": 51611,
+        "reply": 2866
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
     },
     {
       "id": 604,
@@ -893,17 +1040,81 @@
       "summary": "奥迪E7X用上了Momenta R7，但辅助驾驶好不好用，光看系统还真不够。这回我们从城区一路开进商场地库，遇上急弯、窄路，还有各种刁钻的车位，看看有了奥迪的底盘和后轮转向，这套组合到底能发挥出多少本事。",
       "url": "https://www.bilibili.com/video/BV1w714z1Eqm",
       "author": "沙奔的汽车笔录",
-      "rank": 3,
+      "rank": 11,
       "hot_score": 89.56,
       "metrics": {
-        "view": 864198,
-        "like": 33857,
-        "reply": 363
+        "view": 992773,
+        "like": 37137,
+        "reply": 379
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T08:09:29.053369+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
+    },
+    {
+      "id": 2962,
+      "item_hash": "d42f265eb104856bd6e06b1c1a346095",
+      "source_id": "hot_bilibili",
+      "platform": "bilibili",
+      "category": "娱乐综艺",
+      "title": "官方发布：中餐入选联合国教科文组织《非物质文化遗产名录》",
+      "summary": "正在厦门召开的第21届世界非遗大会通过决议，中餐入选联合国教科文组织《非物质文化遗产名录》！正式名称为”中餐——中国人关于食物烹饪及享用的知识和实践“。 中餐涵盖食材选择、加工、组配和烹调及美食享用。中餐烹饪包括刀工处理，腌制、发酵、风干等加工技艺，以及炒、蒸、炖等烹饪技法。圆底炒锅、蒸笼、砂锅、筷子等器具是其特色。中餐讲究主、副食搭配平衡，注重色、香、味、形、器、意、养，讲究上桌顺序，追求和谐和美。该遗产项目不仅融汇于人们的日常一日三餐，更以寿宴、婚宴、年夜饭等形式，广泛呈现在人生礼仪、传统节庆及社交聚",
+      "url": "https://www.bilibili.com/video/BV1v11YzSEFV",
+      "author": "联合国教科文组织",
+      "rank": 2,
+      "hot_score": 89.51,
+      "metrics": {
+        "view": 139503,
+        "like": 9187,
+        "reply": 1924
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:12:14.823742+00:00"
+    },
+    {
+      "id": 3284,
+      "item_hash": "ba7af53982710b6c202c28daea410ef9",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "今日国内金饰价格下跌超15元/克",
+      "summary": "头条热度 4741784 · 新事件上榜",
+      "url": "https://www.toutiao.com/trending/7713458213420679204/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713458213420679204%22%2C%22hot_board_impr_id%22%3A%2220261201175215ABAFEE60152F52085C4C%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%BB%8A%E6%97%A5%E5%9B%BD%E5%86%85%E9%87%91%E9%A5%B0%E4%BB%B7%E6%A0%BC%E4%B8%8B%E8%B7%8C%E8%B6%8515%E5%85%83%2F%E5%85%8B%22%7D&rank=&style_id=40132&topic_id=7713458213420679204",
+      "author": "",
+      "rank": 4,
+      "hot_score": 89.51,
+      "metrics": {
+        "hot_value": 4741784,
+        "label": "新事件上榜"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.115136+00:00"
+    },
+    {
+      "id": 3034,
+      "item_hash": "5ec9b1e62d7a097efec1fdf7280b31b2",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "12月的31℃不是“热闹”是信号",
+      "summary": "头条热度 4739458",
+      "url": "https://www.toutiao.com/trending/7713937110855975450/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713937110855975450%22%2C%22hot_board_impr_id%22%3A%22202612011732158C5B508806456E0F59F5%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%2212%E6%9C%88%E7%9A%8431%E2%84%83%E4%B8%8D%E6%98%AF%E2%80%9C%E7%83%AD%E9%97%B9%E2%80%9D%E6%98%AF%E4%BF%A1%E5%8F%B7%22%7D&rank=&style_id=40132&topic_id=7713937110855975450",
+      "author": "",
+      "rank": 4,
+      "hot_score": 89.51,
+      "metrics": {
+        "hot_value": 4739458,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.223471+00:00"
     },
     {
       "id": 2569,
@@ -1080,19 +1291,83 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "探访海南热带雨林国家公园",
-      "summary": "热度 628616 · 新",
+      "summary": "热度 671680",
       "url": "https://s.weibo.com/weibo?q=%E6%8E%A2%E8%AE%BF%E6%B5%B7%E5%8D%97%E7%83%AD%E5%B8%A6%E9%9B%A8%E6%9E%97%E5%9B%BD%E5%AE%B6%E5%85%AC%E5%9B%AD",
       "author": "",
       "rank": 3,
-      "hot_score": 89.29,
+      "hot_score": 89.35,
       "metrics": {
-        "raw_heat": 628616,
-        "label": "新"
+        "raw_heat": 671680,
+        "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T07:52:43.370466+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
+    },
+    {
+      "id": 4032,
+      "item_hash": "981e136faed7609e42e2f74223bf8814",
+      "source_id": "hot_bilibili",
+      "platform": "bilibili",
+      "category": "娱乐综艺",
+      "title": "一条视频看11月：黄仁勋失业又上岗，欧洲掀桌难独立，中国给大家找机会【地球村月刊】",
+      "summary": "一键三连推荐给更多朋友！",
+      "url": "https://www.bilibili.com/video/BV1181vzBEPD",
+      "author": "小王Albert",
+      "rank": 2,
+      "hot_score": 89.29,
+      "metrics": {
+        "view": 108845,
+        "like": 10113,
+        "reply": 352
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
+    },
+    {
+      "id": 3964,
+      "item_hash": "eab6e899eac415be3cbd8c5cd800103f",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "日本被美国敲了一笔大竹杠",
+      "summary": "头条热度 3345841",
+      "url": "https://www.toutiao.com/trending/7713742240526647337/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713742240526647337%22%2C%22hot_board_impr_id%22%3A%22202612011832158979090B09BE883C7374%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%97%A5%E6%9C%AC%E8%A2%AB%E7%BE%8E%E5%9B%BD%E6%95%B2%E4%BA%86%E4%B8%80%E7%AC%94%E5%A4%A7%E7%AB%B9%E6%9D%A0%22%7D&rank=&style_id=40132&topic_id=7713742240526647337",
+      "author": "",
+      "rank": 4,
+      "hot_score": 89.21,
+      "metrics": {
+        "hot_value": 3345841,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
+    },
+    {
+      "id": 3564,
+      "item_hash": "862ba7dd169ec0b07e01ee8b4e3003dc",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "是否愿促成朝美领导人会晤？中方回应",
+      "summary": "头条热度 3342419",
+      "url": "https://www.toutiao.com/trending/7714233736724775474/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724775474%22%2C%22hot_board_impr_id%22%3A%2220261201181215BDFE1F88BE453AC0C9A8%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%98%AF%E5%90%A6%E6%84%BF%E4%BF%83%E6%88%90%E6%9C%9D%E7%BE%8E%E9%A2%86%E5%AF%BC%E4%BA%BA%E4%BC%9A%E6%99%A4%EF%BC%9F%E4%B8%AD%E6%96%B9%E5%9B%9E%E5%BA%94%22%7D&rank=&style_id=40132&topic_id=7714233736724775474",
+      "author": "",
+      "rank": 4,
+      "hot_score": 89.21,
+      "metrics": {
+        "hot_value": 3342419,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:12:14.799997+00:00"
     },
     {
       "id": 1310,
@@ -1101,18 +1376,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "老河脉新风华",
-      "summary": "抖音热度值 10643675",
+      "summary": "抖音热度值 8151005",
       "url": "https://www.douyin.com/search/%E8%80%81%E6%B2%B3%E8%84%89%E6%96%B0%E9%A3%8E%E5%8D%8E",
       "author": "",
-      "rank": 5,
+      "rank": 15,
       "hot_score": 88.69,
       "metrics": {
-        "hot_value": 10643675
+        "hot_value": 8151005
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:12:14.810772+00:00"
     },
     {
       "id": 139,
@@ -1121,18 +1396,18 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "丁俊晖击败卡特进16强",
-      "summary": "抖音热度值 9308302",
+      "summary": "抖音热度值 9191684",
       "url": "https://www.douyin.com/search/%E4%B8%81%E4%BF%8A%E6%99%96%E5%87%BB%E8%B4%A5%E5%8D%A1%E7%89%B9%E8%BF%9B16%E5%BC%BA",
       "author": "",
-      "rank": 9,
+      "rank": 11,
       "hot_score": 88.68,
       "metrics": {
-        "hot_value": 9308302
+        "hot_value": 9191684
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 405,
@@ -1204,19 +1479,19 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "李昀锐喊你冬天上淘宝闪购",
-      "summary": "热度 613876",
+      "summary": "热度 624109",
       "url": "https://s.weibo.com/weibo?q=%E6%9D%8E%E6%98%80%E9%94%90%E5%96%8A%E4%BD%A0%E5%86%AC%E5%A4%A9%E4%B8%8A%E6%B7%98%E5%AE%9D%E9%97%AA%E8%B4%AD",
       "author": "",
       "rank": 4,
       "hot_score": 87.93,
       "metrics": {
-        "raw_heat": 613876,
+        "raw_heat": 624109,
         "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T07:52:43.370466+00:00"
+      "fetched_at": "2026-12-01T10:12:14.915302+00:00"
     },
     {
       "id": 294,
@@ -1238,6 +1513,48 @@
       "sub_sector": "",
       "published_at": null,
       "fetched_at": "2026-12-01T08:49:29.268281+00:00"
+    },
+    {
+      "id": 3285,
+      "item_hash": "671399537e4bdc2a88fcc2acfd499bd1",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "叶寒冰贪2.43亿被判死缓",
+      "summary": "头条热度 4290544 · 新事件上榜",
+      "url": "https://www.toutiao.com/trending/7714257517610713131/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714257517610713131%22%2C%22hot_board_impr_id%22%3A%2220261201175215ABAFEE60152F52085C4C%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%8F%B6%E5%AF%92%E5%86%B0%E8%B4%AA2.43%E4%BA%BF%E8%A2%AB%E5%88%A4%E6%AD%BB%E7%BC%93%22%7D&rank=&style_id=40132&topic_id=7714257517610713131",
+      "author": "",
+      "rank": 5,
+      "hot_score": 87.9,
+      "metrics": {
+        "hot_value": 4290544,
+        "label": "新事件上榜"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.115136+00:00"
+    },
+    {
+      "id": 3035,
+      "item_hash": "dcff6cf03a1aee532d8365b60ec654f2",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "叶寒冰贪2.43亿被判死缓",
+      "summary": "头条热度 4288439 · 新事件上榜",
+      "url": "https://www.toutiao.com/trending/7714257517610713131/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714257517610713131%22%2C%22hot_board_impr_id%22%3A%22202612011732158C5B508806456E0F59F5%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%8F%B6%E5%AF%92%E5%86%B0%E8%B4%AA2.43%E4%BA%BF%E8%A2%AB%E5%88%A4%E6%AD%BB%E7%BC%93%22%7D&rank=&style_id=40132&topic_id=7714257517610713131",
+      "author": "",
+      "rank": 5,
+      "hot_score": 87.89,
+      "metrics": {
+        "hot_value": 4288439,
+        "label": "新事件上榜"
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.223471+00:00"
     },
     {
       "id": 2570,
@@ -1429,6 +1746,69 @@
       "fetched_at": "2026-12-01T08:29:29.342929+00:00"
     },
     {
+      "id": 4144,
+      "item_hash": "fa2fd93e6b2307006a9522f1b535c792",
+      "source_id": "hot_weibo",
+      "platform": "weibo",
+      "category": "社媒热榜",
+      "title": "华为Mate90拍出非遗真实感",
+      "summary": "热度 591616",
+      "url": "https://s.weibo.com/weibo?q=%E5%8D%8E%E4%B8%BAMate90%E6%8B%8D%E5%87%BA%E9%9D%9E%E9%81%97%E7%9C%9F%E5%AE%9E%E6%84%9F",
+      "author": "",
+      "rank": 4,
+      "hot_score": 87.7,
+      "metrics": {
+        "raw_heat": 591616,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
+    },
+    {
+      "id": 3965,
+      "item_hash": "e4ba2328b52c1df4379245476df4c3a1",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "叶寒冰贪2.43亿被判死缓",
+      "summary": "头条热度 3027442",
+      "url": "https://www.toutiao.com/trending/7714257517610713131/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714257517610713131%22%2C%22hot_board_impr_id%22%3A%22202612011832158979090B09BE883C7374%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%8F%B6%E5%AF%92%E5%86%B0%E8%B4%AA2.43%E4%BA%BF%E8%A2%AB%E5%88%A4%E6%AD%BB%E7%BC%93%22%7D&rank=&style_id=40132&topic_id=7714257517610713131",
+      "author": "",
+      "rank": 5,
+      "hot_score": 87.59,
+      "metrics": {
+        "hot_value": 3027442,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
+    },
+    {
+      "id": 3565,
+      "item_hash": "b633e9e5b7bfd7d228e75ee88a5ca7bf",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "叶寒冰贪2.43亿被判死缓",
+      "summary": "头条热度 3024346",
+      "url": "https://www.toutiao.com/trending/7714257517610713131/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714257517610713131%22%2C%22hot_board_impr_id%22%3A%2220261201181215BDFE1F88BE453AC0C9A8%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%8F%B6%E5%AF%92%E5%86%B0%E8%B4%AA2.43%E4%BA%BF%E8%A2%AB%E5%88%A4%E6%AD%BB%E7%BC%93%22%7D&rank=&style_id=40132&topic_id=7714257517610713131",
+      "author": "",
+      "rank": 5,
+      "hot_score": 87.59,
+      "metrics": {
+        "hot_value": 3024346,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:12:14.799997+00:00"
+    },
+    {
       "id": 214,
       "item_hash": "edda5ba917435e6f6d59918dd0151998",
       "source_id": "hot_bilibili",
@@ -1439,16 +1819,16 @@
       "url": "https://www.bilibili.com/video/BV1WWymzMEow",
       "author": "哔哩哔哩纪录片",
       "rank": 4,
-      "hot_score": 87.28,
+      "hot_score": 87.35,
       "metrics": {
-        "view": 362146,
-        "like": 1774,
-        "reply": 87
+        "view": 393814,
+        "like": 1837,
+        "reply": 95
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
     },
     {
       "id": 136,
@@ -1457,18 +1837,38 @@
       "platform": "douyin",
       "category": "短视频热榜",
       "title": "等一场十二月的奇迹",
-      "summary": "抖音热度值 7677684",
+      "summary": "抖音热度值 7652925",
       "url": "https://www.douyin.com/search/%E7%AD%89%E4%B8%80%E5%9C%BA%E5%8D%81%E4%BA%8C%E6%9C%88%E7%9A%84%E5%A5%87%E8%BF%B9",
       "author": "",
       "rank": 39,
       "hot_score": 87.14,
       "metrics": {
-        "hot_value": 7677684
+        "hot_value": 7652925
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
+    },
+    {
+      "id": 574,
+      "item_hash": "7fd6bc7f1e1f106556c9d885f3316518",
+      "source_id": "hot_douyin",
+      "platform": "douyin",
+      "category": "短视频热榜",
+      "title": "把繁荣主义带进冬天",
+      "summary": "抖音热度值 10487890",
+      "url": "https://www.douyin.com/search/%E6%8A%8A%E7%B9%81%E8%8D%A3%E4%B8%BB%E4%B9%89%E5%B8%A6%E8%BF%9B%E5%86%AC%E5%A4%A9",
+      "author": "",
+      "rank": 6,
+      "hot_score": 87.14,
+      "metrics": {
+        "hot_value": 10487890
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 406,
@@ -1553,6 +1953,48 @@
       "sub_sector": "",
       "published_at": null,
       "fetched_at": "2026-12-01T07:31:13.961634+00:00"
+    },
+    {
+      "id": 3286,
+      "item_hash": "0362cee0f2994c460320e19b3f47e32b",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "12月的31℃不是“热闹”是信号",
+      "summary": "头条热度 3882245",
+      "url": "https://www.toutiao.com/trending/7713937110855975450/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713937110855975450%22%2C%22hot_board_impr_id%22%3A%2220261201175215ABAFEE60152F52085C4C%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%2212%E6%9C%88%E7%9A%8431%E2%84%83%E4%B8%8D%E6%98%AF%E2%80%9C%E7%83%AD%E9%97%B9%E2%80%9D%E6%98%AF%E4%BF%A1%E5%8F%B7%22%7D&rank=&style_id=40132&topic_id=7713937110855975450",
+      "author": "",
+      "rank": 6,
+      "hot_score": 86.28,
+      "metrics": {
+        "hot_value": 3882245,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.115136+00:00"
+    },
+    {
+      "id": 3036,
+      "item_hash": "474ab650b35bffaffaf02faf3ead8e3e",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "外交部：反对美方抹黑中国营商环境",
+      "summary": "头条热度 3880340",
+      "url": "https://www.toutiao.com/trending/7714233736724398642/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724398642%22%2C%22hot_board_impr_id%22%3A%22202612011732158C5B508806456E0F59F5%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%A4%96%E4%BA%A4%E9%83%A8%EF%BC%9A%E5%8F%8D%E5%AF%B9%E7%BE%8E%E6%96%B9%E6%8A%B9%E9%BB%91%E4%B8%AD%E5%9B%BD%E8%90%A5%E5%95%86%E7%8E%AF%E5%A2%83%22%7D&rank=&style_id=40132&topic_id=7714233736724398642",
+      "author": "",
+      "rank": 6,
+      "hot_score": 86.28,
+      "metrics": {
+        "hot_value": 3880340,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.223471+00:00"
     },
     {
       "id": 2571,
@@ -1687,102 +2129,61 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "于东来余承东聚餐",
-      "summary": "热度 358302",
+      "summary": "热度 252342",
       "url": "https://s.weibo.com/weibo?q=%E4%BA%8E%E4%B8%9C%E6%9D%A5%E4%BD%99%E6%89%BF%E4%B8%9C%E8%81%9A%E9%A4%90",
       "author": "",
-      "rank": 10,
+      "rank": 27,
       "hot_score": 86.11,
       "metrics": {
-        "raw_heat": 358302,
+        "raw_heat": 252342,
         "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
     },
     {
-      "id": 1681,
-      "item_hash": "bc77e56d0489ddb0cc3c9935bcd29e84",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "星光大赏第一排",
-      "summary": "热度 476623 · 新",
-      "url": "https://s.weibo.com/weibo?q=%E6%98%9F%E5%85%89%E5%A4%A7%E8%B5%8F%E7%AC%AC%E4%B8%80%E6%8E%92",
+      "id": 3966,
+      "item_hash": "264c1f98d9638e521551ced9f0820d5d",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "波兰：若俄袭击波罗的海国家将出兵",
+      "summary": "头条热度 2739343",
+      "url": "https://www.toutiao.com/trending/7714230148195320329/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714230148195320329%22%2C%22hot_board_impr_id%22%3A%22202612011832158979090B09BE883C7374%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%B3%A2%E5%85%B0%EF%BC%9A%E8%8B%A5%E4%BF%84%E8%A2%AD%E5%87%BB%E6%B3%A2%E7%BD%97%E7%9A%84%E6%B5%B7%E5%9B%BD%E5%AE%B6%E5%B0%86%E5%87%BA%E5%85%B5%22%7D&rank=&style_id=40132&topic_id=7714230148195320329",
       "author": "",
-      "rank": 5,
-      "hot_score": 85.99,
-      "metrics": {
-        "raw_heat": 476623,
-        "label": "新"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
-    },
-    {
-      "id": 223,
-      "item_hash": "8fd780dadd599d471fa8b264aa63627f",
-      "source_id": "hot_bilibili",
-      "platform": "bilibili",
-      "category": "娱乐综艺",
-      "title": "迟到的性教育",
-      "summary": "播放量 314459",
-      "url": "https://www.bilibili.com/video/BV1zX1Xz2EoJ",
-      "author": "深圳卫健委",
       "rank": 6,
-      "hot_score": 85.57,
+      "hot_score": 85.98,
       "metrics": {
-        "view": 314459,
-        "like": 40402,
-        "reply": 3473
+        "hot_value": 2739343,
+        "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.088745+00:00"
     },
     {
-      "id": 137,
-      "item_hash": "cc5baa56bf94ea57eb4fce79ac6295ea",
-      "source_id": "hot_douyin",
-      "platform": "douyin",
-      "category": "短视频热榜",
-      "title": "XLG官宣ZmjjKK加入",
-      "summary": "抖音热度值 9270672",
-      "url": "https://www.douyin.com/search/XLG%E5%AE%98%E5%AE%A3ZmjjKK%E5%8A%A0%E5%85%A5",
+      "id": 3566,
+      "item_hash": "03f83b650a9894802fc1d5ae85342842",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "日本被美国敲了一笔大竹杠",
+      "summary": "头条热度 2736541",
+      "url": "https://www.toutiao.com/trending/7713742240526647337/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713742240526647337%22%2C%22hot_board_impr_id%22%3A%2220261201181215BDFE1F88BE453AC0C9A8%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%97%A5%E6%9C%AC%E8%A2%AB%E7%BE%8E%E5%9B%BD%E6%95%B2%E4%BA%86%E4%B8%80%E7%AC%94%E5%A4%A7%E7%AB%B9%E6%9D%A0%22%7D&rank=&style_id=40132&topic_id=7713742240526647337",
       "author": "",
-      "rank": 10,
-      "hot_score": 85.52,
+      "rank": 6,
+      "hot_score": 85.97,
       "metrics": {
-        "hot_value": 9270672
+        "hot_value": 2736541,
+        "label": ""
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
-    },
-    {
-      "id": 138,
-      "item_hash": "5aeff85301f4781411a2398a538b5430",
-      "source_id": "hot_douyin",
-      "platform": "douyin",
-      "category": "短视频热榜",
-      "title": "小米YU7GT官宣将涨价",
-      "summary": "抖音热度值 9395899",
-      "url": "https://www.douyin.com/search/%E5%B0%8F%E7%B1%B3YU7GT%E5%AE%98%E5%AE%A3%E5%B0%86%E6%B6%A8%E4%BB%B7",
-      "author": "",
-      "rank": 7,
-      "hot_score": 85.52,
-      "metrics": {
-        "hot_value": 9395899
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
+      "fetched_at": "2026-12-01T10:12:14.799997+00:00"
     },
     {
       "id": 234,
@@ -1794,17 +2195,99 @@
       "summary": "原创漫画《都是因为漫画》",
       "url": "https://www.bilibili.com/video/BV1Ps19zREjd",
       "author": "画漫画的蒜头人",
-      "rank": 5,
-      "hot_score": 85.5,
+      "rank": 8,
+      "hot_score": 85.71,
       "metrics": {
-        "view": 271646,
-        "like": 29582,
-        "reply": 1025
+        "view": 368518,
+        "like": 36610,
+        "reply": 1247
       },
       "region": "",
       "sub_sector": "",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
+    },
+    {
+      "id": 223,
+      "item_hash": "8fd780dadd599d471fa8b264aa63627f",
+      "source_id": "hot_bilibili",
+      "platform": "bilibili",
+      "category": "娱乐综艺",
+      "title": "迟到的性教育",
+      "summary": "播放量 393096",
+      "url": "https://www.bilibili.com/video/BV1zX1Xz2EoJ",
+      "author": "深圳卫健委",
+      "rank": 14,
+      "hot_score": 85.57,
+      "metrics": {
+        "view": 393096,
+        "like": 48027,
+        "reply": 4291
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
+    },
+    {
+      "id": 137,
+      "item_hash": "cc5baa56bf94ea57eb4fce79ac6295ea",
+      "source_id": "hot_douyin",
+      "platform": "douyin",
+      "category": "短视频热榜",
+      "title": "XLG官宣ZmjjKK加入",
+      "summary": "抖音热度值 9283229",
+      "url": "https://www.douyin.com/search/XLG%E5%AE%98%E5%AE%A3ZmjjKK%E5%8A%A0%E5%85%A5",
+      "author": "",
+      "rank": 8,
+      "hot_score": 85.52,
+      "metrics": {
+        "hot_value": 9283229
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
+    },
+    {
+      "id": 138,
+      "item_hash": "5aeff85301f4781411a2398a538b5430",
+      "source_id": "hot_douyin",
+      "platform": "douyin",
+      "category": "短视频热榜",
+      "title": "小米YU7GT官宣将涨价",
+      "summary": "抖音热度值 9228350",
+      "url": "https://www.douyin.com/search/%E5%B0%8F%E7%B1%B3YU7GT%E5%AE%98%E5%AE%A3%E5%B0%86%E6%B6%A8%E4%BB%B7",
+      "author": "",
+      "rank": 9,
+      "hot_score": 85.52,
+      "metrics": {
+        "hot_value": 9228350
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
+    },
+    {
+      "id": 4097,
+      "item_hash": "0e167fd5902fb6df4d96a533fd649dda",
+      "source_id": "hot_douyin",
+      "platform": "douyin",
+      "category": "短视频热榜",
+      "title": "从一首古诗读懂跨越千年的共同情感",
+      "summary": "抖音热度值 9369414",
+      "url": "https://www.douyin.com/search/%E4%BB%8E%E4%B8%80%E9%A6%96%E5%8F%A4%E8%AF%97%E8%AF%BB%E6%87%82%E8%B7%A8%E8%B6%8A%E5%8D%83%E5%B9%B4%E7%9A%84%E5%85%B1%E5%90%8C%E6%83%85%E6%84%9F",
+      "author": "",
+      "rank": 7,
+      "hot_score": 85.51,
+      "metrics": {
+        "hot_value": 9369414
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.147141+00:00"
     },
     {
       "id": 407,
@@ -1890,6 +2373,48 @@
       "sub_sector": "",
       "published_at": null,
       "fetched_at": "2026-12-01T07:31:13.961634+00:00"
+    },
+    {
+      "id": 3287,
+      "item_hash": "8b73dc9e27316ce36770a961c0b1f029",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "外交部：反对美方抹黑中国营商环境",
+      "summary": "头条热度 3512800",
+      "url": "https://www.toutiao.com/trending/7714233736724398642/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724398642%22%2C%22hot_board_impr_id%22%3A%2220261201175215ABAFEE60152F52085C4C%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%A4%96%E4%BA%A4%E9%83%A8%EF%BC%9A%E5%8F%8D%E5%AF%B9%E7%BE%8E%E6%96%B9%E6%8A%B9%E9%BB%91%E4%B8%AD%E5%9B%BD%E8%90%A5%E5%95%86%E7%8E%AF%E5%A2%83%22%7D&rank=&style_id=40132&topic_id=7714233736724398642",
+      "author": "",
+      "rank": 7,
+      "hot_score": 84.66,
+      "metrics": {
+        "hot_value": 3512800,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:52:14.115136+00:00"
+    },
+    {
+      "id": 3037,
+      "item_hash": "9e80d11aaa502581f63941d54eacf196",
+      "source_id": "hot_toutiao",
+      "platform": "toutiao",
+      "category": "社会新闻",
+      "title": "石破茂狠批高市对华不作外交努力",
+      "summary": "头条热度 3511077",
+      "url": "https://www.toutiao.com/trending/7713557161984413238/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713557161984413238%22%2C%22hot_board_impr_id%22%3A%22202612011732158C5B508806456E0F59F5%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E7%9F%B3%E7%A0%B4%E8%8C%82%E7%8B%A0%E6%89%B9%E9%AB%98%E5%B8%82%E5%AF%B9%E5%8D%8E%E4%B8%8D%E4%BD%9C%E5%A4%96%E4%BA%A4%E5%8A%AA%E5%8A%9B%22%7D&rank=&style_id=40132&topic_id=7713557161984413238",
+      "author": "",
+      "rank": 7,
+      "hot_score": 84.66,
+      "metrics": {
+        "hot_value": 3511077,
+        "label": ""
+      },
+      "region": "",
+      "sub_sector": "",
+      "published_at": null,
+      "fetched_at": "2026-12-01T09:32:14.223471+00:00"
     },
     {
       "id": 2572,
@@ -1995,533 +2520,6 @@
       "sub_sector": "",
       "published_at": null,
       "fetched_at": "2026-12-01T08:09:29.032881+00:00"
-    },
-    {
-      "id": 927,
-      "item_hash": "113b4951ac9acc435de27df6888c97b9",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "金正恩此前六次访华去了哪些地方",
-      "summary": "头条热度 3502443",
-      "url": "https://www.toutiao.com/trending/7714179806144957961/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714179806144957961%22%2C%22hot_board_impr_id%22%3A%2220261201155244728DFCCCCDC587A12D56%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E9%87%91%E6%AD%A3%E6%81%A9%E6%AD%A4%E5%89%8D%E5%85%AD%E6%AC%A1%E8%AE%BF%E5%8D%8E%E5%8E%BB%E4%BA%86%E5%93%AA%E4%BA%9B%E5%9C%B0%E6%96%B9%22%7D&rank=&style_id=40132&topic_id=7714179806144957961",
-      "author": "",
-      "rank": 7,
-      "hot_score": 84.66,
-      "metrics": {
-        "hot_value": 3502443,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:52:43.356374+00:00"
-    },
-    {
-      "id": 207,
-      "item_hash": "4e6eb7a2226810a5e8e5403daf885ce4",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "鸿蒙智行11月销量",
-      "summary": "热度 181570",
-      "url": "https://s.weibo.com/weibo?q=%E9%B8%BF%E8%92%99%E6%99%BA%E8%A1%8C11%E6%9C%88%E9%94%80%E9%87%8F",
-      "author": "",
-      "rank": 38,
-      "hot_score": 84.49,
-      "metrics": {
-        "raw_heat": 181570,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
-    },
-    {
-      "id": 216,
-      "item_hash": "6f31e08c0f775c5dce01e0e3c4793825",
-      "source_id": "hot_bilibili",
-      "platform": "bilibili",
-      "category": "娱乐综艺",
-      "title": "⚡逆 天 擎 天 柱⚡",
-      "summary": "感谢大家的收看 配音@moral墨殇 @锝钴拉",
-      "url": "https://www.bilibili.com/video/BV1Ua1XzcEdN",
-      "author": "瑄羽猫",
-      "rank": 14,
-      "hot_score": 84.38,
-      "metrics": {
-        "view": 519130,
-        "like": 50716,
-        "reply": 877
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
-    },
-    {
-      "id": 712,
-      "item_hash": "c7f2d0aaa7d907ab75d802d1d38f8580",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "后会友期 预制商务",
-      "summary": "热度 260076",
-      "url": "https://s.weibo.com/weibo?q=%E5%90%8E%E4%BC%9A%E5%8F%8B%E6%9C%9F%20%E9%A2%84%E5%88%B6%E5%95%86%E5%8A%A1",
-      "author": "",
-      "rank": 28,
-      "hot_score": 84.18,
-      "metrics": {
-        "raw_heat": 260076,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
-    },
-    {
-      "id": 408,
-      "item_hash": "7955aca18f16eaf01cd8a540ff99e572",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "混团世界杯国乒8-1战胜韩国队",
-      "summary": "头条热度 5314677 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714204597472395803/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714204597472395803%22%2C%22hot_board_impr_id%22%3A%222026120115154158456F1D8189E7538907%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%B7%B7%E5%9B%A2%E4%B8%96%E7%95%8C%E6%9D%AF%E5%9B%BD%E4%B9%928-1%E6%88%98%E8%83%9C%E9%9F%A9%E5%9B%BD%E9%98%9F%22%7D&rank=&style_id=40132&topic_id=7714204597472395803",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.49,
-      "metrics": {
-        "hot_value": 5314677,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:15:41.265147+00:00"
-    },
-    {
-      "id": 98,
-      "item_hash": "69b0ac10b4d55ffbeccbd0a6e3680673",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "混团世界杯国乒8-1战胜韩国队",
-      "summary": "头条热度 5307277 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714204597472395803/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714204597472395803%22%2C%22hot_board_impr_id%22%3A%2220261201151211389245426AF7294BA71E%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%B7%B7%E5%9B%A2%E4%B8%96%E7%95%8C%E6%9D%AF%E5%9B%BD%E4%B9%928-1%E6%88%98%E8%83%9C%E9%9F%A9%E5%9B%BD%E9%98%9F%22%7D&rank=&style_id=40132&topic_id=7714204597472395803",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.49,
-      "metrics": {
-        "hot_value": 5307277,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:12:10.239251+00:00"
-    },
-    {
-      "id": 608,
-      "item_hash": "782fe8ba783e241bcc7753168088f52c",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "一元人民币上的贵州女子已66岁",
-      "summary": "头条热度 3517292",
-      "url": "https://www.toutiao.com/trending/7713556846094794802/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713556846094794802%22%2C%22hot_board_impr_id%22%3A%222026120115311481A682D3899C52E37772%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%B8%80%E5%85%83%E4%BA%BA%E6%B0%91%E5%B8%81%E4%B8%8A%E7%9A%84%E8%B4%B5%E5%B7%9E%E5%A5%B3%E5%AD%90%E5%B7%B266%E5%B2%81%22%7D&rank=&style_id=40132&topic_id=7713556846094794802",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.13,
-      "metrics": {
-        "hot_value": 3517292,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:31:13.961634+00:00"
-    },
-    {
-      "id": 2573,
-      "item_hash": "a56949cab03df097a5d06a22cf20ff18",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "日本被美国敲了一笔大竹杠",
-      "summary": "头条热度 3175499",
-      "url": "https://www.toutiao.com/trending/7713742240526647337/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713742240526647337%22%2C%22hot_board_impr_id%22%3A%22202612011712153528E2403FBA851CEA14%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%97%A5%E6%9C%AC%E8%A2%AB%E7%BE%8E%E5%9B%BD%E6%95%B2%E4%BA%86%E4%B8%80%E7%AC%94%E5%A4%A7%E7%AB%B9%E6%9D%A0%22%7D&rank=&style_id=40132&topic_id=7713742240526647337",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3175499,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.192766+00:00"
-    },
-    {
-      "id": 2238,
-      "item_hash": "47c8ae5e6ab9b6d8ee4ae0c4c9852dd5",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "石破茂狠批高市对华不作外交努力",
-      "summary": "头条热度 3173666 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7713557161984413238/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713557161984413238%22%2C%22hot_board_impr_id%22%3A%2220261201164930FB7693AFD5CAE6E34D7D%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E7%9F%B3%E7%A0%B4%E8%8C%82%E7%8B%A0%E6%89%B9%E9%AB%98%E5%B8%82%E5%AF%B9%E5%8D%8E%E4%B8%8D%E4%BD%9C%E5%A4%96%E4%BA%A4%E5%8A%AA%E5%8A%9B%22%7D&rank=&style_id=40132&topic_id=7713557161984413238",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3173666,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:49:29.185489+00:00"
-    },
-    {
-      "id": 2003,
-      "item_hash": "3b8d0e704e39feba6c3f3d2eb86bdc03",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "石破茂狠批高市对华不作外交努力",
-      "summary": "头条热度 3172567 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7713557161984413238/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713557161984413238%22%2C%22hot_board_impr_id%22%3A%2220261201163554C75882F1E24CACE74F6F%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E7%9F%B3%E7%A0%B4%E8%8C%82%E7%8B%A0%E6%89%B9%E9%AB%98%E5%B8%82%E5%AF%B9%E5%8D%8E%E4%B8%8D%E4%BD%9C%E5%A4%96%E4%BA%A4%E5%8A%AA%E5%8A%9B%22%7D&rank=&style_id=40132&topic_id=7713557161984413238",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3172567,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:35:53.331921+00:00"
-    },
-    {
-      "id": 1618,
-      "item_hash": "17a18f75f57417549ed3e1a02c592d08",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "今年十大流行语出炉",
-      "summary": "头条热度 3172133 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714215916552208425/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714215916552208425%22%2C%22hot_board_impr_id%22%3A%22202612011629306DA6D07F8FE80EBDE9A2%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%BB%8A%E5%B9%B4%E5%8D%81%E5%A4%A7%E6%B5%81%E8%A1%8C%E8%AF%AD%E5%87%BA%E7%82%89%22%7D&rank=&style_id=40132&topic_id=7714215916552208425",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3172133,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:29:29.339002+00:00"
-    },
-    {
-      "id": 1193,
-      "item_hash": "a780f361eb91d8f6a3b755958a220caf",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "今年十大流行语出炉",
-      "summary": "头条热度 3170448 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714215916552208425/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714215916552208425%22%2C%22hot_board_impr_id%22%3A%2220261201160929DB9835128B9DEA900E9E%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%BB%8A%E5%B9%B4%E5%8D%81%E5%A4%A7%E6%B5%81%E8%A1%8C%E8%AF%AD%E5%87%BA%E7%82%89%22%7D&rank=&style_id=40132&topic_id=7714215916552208425",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3170448,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:09:29.032881+00:00"
-    },
-    {
-      "id": 928,
-      "item_hash": "3235327c3bbe60e1fc7d630ed69a49a6",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "今年十大流行语出炉",
-      "summary": "头条热度 3169142 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714215916552208425/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%222%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714215916552208425%22%2C%22hot_board_impr_id%22%3A%2220261201155244728DFCCCCDC587A12D56%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%BB%8A%E5%B9%B4%E5%8D%81%E5%A4%A7%E6%B5%81%E8%A1%8C%E8%AF%AD%E5%87%BA%E7%82%89%22%7D&rank=&style_id=40132&topic_id=7714215916552208425",
-      "author": "",
-      "rank": 8,
-      "hot_score": 83.04,
-      "metrics": {
-        "hot_value": 3169142,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:52:43.356374+00:00"
-    },
-    {
-      "id": 221,
-      "item_hash": "b0b716953f6f337c54f96f490c04d4e2",
-      "source_id": "hot_bilibili",
-      "platform": "bilibili",
-      "category": "娱乐综艺",
-      "title": "遗憾吗",
-      "summary": "-",
-      "url": "https://www.bilibili.com/video/BV1gU1QzhENc",
-      "author": "故人多难留",
-      "rank": 7,
-      "hot_score": 82.99,
-      "metrics": {
-        "view": 511862,
-        "like": 58107,
-        "reply": 1415
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
-    },
-    {
-      "id": 177,
-      "item_hash": "6dd0c483a49df1f81b95ac8bf96fc289",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "小米汽车手机涨价",
-      "summary": "热度 210503",
-      "url": "https://s.weibo.com/weibo?q=%E5%B0%8F%E7%B1%B3%E6%B1%BD%E8%BD%A6%E6%89%8B%E6%9C%BA%E6%B6%A8%E4%BB%B7",
-      "author": "",
-      "rank": 37,
-      "hot_score": 82.92,
-      "metrics": {
-        "raw_heat": 210503,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:49:29.268281+00:00"
-    },
-    {
-      "id": 2352,
-      "item_hash": "cd254512681c9a12ce9b83c42d0ca649",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "和平精英全球总决赛",
-      "summary": "热度 447774 · 新",
-      "url": "https://s.weibo.com/weibo?q=%E5%92%8C%E5%B9%B3%E7%B2%BE%E8%8B%B1%E5%85%A8%E7%90%83%E6%80%BB%E5%86%B3%E8%B5%9B",
-      "author": "",
-      "rank": 7,
-      "hot_score": 82.87,
-      "metrics": {
-        "raw_heat": 447774,
-        "label": "新"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
-    },
-    {
-      "id": 141,
-      "item_hash": "70eabdd8b10791150a71214a8bcfe991",
-      "source_id": "hot_douyin",
-      "platform": "douyin",
-      "category": "短视频热榜",
-      "title": "2026年最后一个月来了",
-      "summary": "抖音热度值 9212002",
-      "url": "https://www.douyin.com/search/2026%E5%B9%B4%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E6%9C%88%E6%9D%A5%E4%BA%86",
-      "author": "",
-      "rank": 12,
-      "hot_score": 82.45,
-      "metrics": {
-        "hot_value": 9212002
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
-    },
-    {
-      "id": 1316,
-      "item_hash": "79403c3378dd7025c853ce6bb38f395b",
-      "source_id": "hot_douyin",
-      "platform": "douyin",
-      "category": "短视频热榜",
-      "title": "亚冠北京国安对阵拉查武里前瞻",
-      "summary": "抖音热度值 9242288",
-      "url": "https://www.douyin.com/search/%E4%BA%9A%E5%86%A0%E5%8C%97%E4%BA%AC%E5%9B%BD%E5%AE%89%E5%AF%B9%E9%98%B5%E6%8B%89%E6%9F%A5%E6%AD%A6%E9%87%8C%E5%89%8D%E7%9E%BB",
-      "author": "",
-      "rank": 11,
-      "hot_score": 82.45,
-      "metrics": {
-        "hot_value": 9242288
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.223778+00:00"
-    },
-    {
-      "id": 222,
-      "item_hash": "fac9955899f5631d0628b3604ffda90b",
-      "source_id": "hot_bilibili",
-      "platform": "bilibili",
-      "category": "娱乐综艺",
-      "title": "当灭世灾异降临修仙世界，文明会如何发展？（1）",
-      "summary": "有趣的视频，希望大家喜欢",
-      "url": "https://www.bilibili.com/video/BV1q91DzMEDw",
-      "author": "末影大黑",
-      "rank": 8,
-      "hot_score": 81.99,
-      "metrics": {
-        "view": 946749,
-        "like": 69460,
-        "reply": 4643
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
-    },
-    {
-      "id": 409,
-      "item_hash": "f3f9dc2a0713436f52efa5b7cda766a7",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "一元人民币上的贵州女子已66岁",
-      "summary": "头条热度 4808919",
-      "url": "https://www.toutiao.com/trending/7713556846094794802/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713556846094794802%22%2C%22hot_board_impr_id%22%3A%222026120115154158456F1D8189E7538907%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%B8%80%E5%85%83%E4%BA%BA%E6%B0%91%E5%B8%81%E4%B8%8A%E7%9A%84%E8%B4%B5%E5%B7%9E%E5%A5%B3%E5%AD%90%E5%B7%B266%E5%B2%81%22%7D&rank=&style_id=40132&topic_id=7713556846094794802",
-      "author": "",
-      "rank": 9,
-      "hot_score": 81.87,
-      "metrics": {
-        "hot_value": 4808919,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:15:41.265147+00:00"
-    },
-    {
-      "id": 99,
-      "item_hash": "220d1d16cb24a0b8f2405ee1e3ff24ff",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "一元人民币上的贵州女子已66岁",
-      "summary": "头条热度 4802222",
-      "url": "https://www.toutiao.com/trending/7713556846094794802/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%221%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713556846094794802%22%2C%22hot_board_impr_id%22%3A%2220261201151211389245426AF7294BA71E%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E4%B8%80%E5%85%83%E4%BA%BA%E6%B0%91%E5%B8%81%E4%B8%8A%E7%9A%84%E8%B4%B5%E5%B7%9E%E5%A5%B3%E5%AD%90%E5%B7%B266%E5%B2%81%22%7D&rank=&style_id=40132&topic_id=7713556846094794802",
-      "author": "",
-      "rank": 9,
-      "hot_score": 81.87,
-      "metrics": {
-        "hot_value": 4802222,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:12:10.239251+00:00"
-    },
-    {
-      "id": 609,
-      "item_hash": "d84b6fc51b2584b33ebab3a89ee655a5",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "湖北丹水河污染事件多人被停职调查",
-      "summary": "头条热度 3182577 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7713566779515224127/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%229%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713566779515224127%22%2C%22hot_board_impr_id%22%3A%222026120115311481A682D3899C52E37772%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%B9%96%E5%8C%97%E4%B8%B9%E6%B0%B4%E6%B2%B3%E6%B1%A1%E6%9F%93%E4%BA%8B%E4%BB%B6%E5%A4%9A%E4%BA%BA%E8%A2%AB%E5%81%9C%E8%81%8C%E8%B0%83%E6%9F%A5%22%7D&rank=&style_id=40132&topic_id=7713566779515224127",
-      "author": "",
-      "rank": 9,
-      "hot_score": 81.52,
-      "metrics": {
-        "hot_value": 3182577,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:31:13.961634+00:00"
-    },
-    {
-      "id": 218,
-      "item_hash": "b0385f3c40ed50fe564135e3240fe837",
-      "source_id": "hot_bilibili",
-      "platform": "bilibili",
-      "category": "娱乐综艺",
-      "title": "再 进 化，迟 早 会 出 来 上 班 （2）",
-      "summary": "神奇动物在非洲~。 素材来源于网络，有演绎成份。",
-      "url": "https://www.bilibili.com/video/BV19W1XziET2",
-      "author": "知了解压萌物",
-      "rank": 11,
-      "hot_score": 81.48,
-      "metrics": {
-        "view": 594186,
-        "like": 26877,
-        "reply": 187
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
-    },
-    {
-      "id": 2574,
-      "item_hash": "a884f94ff2ed8286283c12b7d1670897",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "12月的31℃不是“热闹”是信号",
-      "summary": "头条热度 2873310",
-      "url": "https://www.toutiao.com/trending/7713937110855975450/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713937110855975450%22%2C%22hot_board_impr_id%22%3A%22202612011712153528E2403FBA851CEA14%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%2212%E6%9C%88%E7%9A%8431%E2%84%83%E4%B8%8D%E6%98%AF%E2%80%9C%E7%83%AD%E9%97%B9%E2%80%9D%E6%98%AF%E4%BF%A1%E5%8F%B7%22%7D&rank=&style_id=40132&topic_id=7713937110855975450",
-      "author": "",
-      "rank": 9,
-      "hot_score": 81.43,
-      "metrics": {
-        "hot_value": 2873310,
-        "label": ""
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.192766+00:00"
-    },
-    {
-      "id": 2239,
-      "item_hash": "d333550ef36c36677da1af5bc2abd313",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "外交部：反对美方抹黑中国营商环境",
-      "summary": "头条热度 2871652 · 新事件上榜",
-      "url": "https://www.toutiao.com/trending/7714233736724398642/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%226%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714233736724398642%22%2C%22hot_board_impr_id%22%3A%2220261201164930FB7693AFD5CAE6E34D7D%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E5%A4%96%E4%BA%A4%E9%83%A8%EF%BC%9A%E5%8F%8D%E5%AF%B9%E7%BE%8E%E6%96%B9%E6%8A%B9%E9%BB%91%E4%B8%AD%E5%9B%BD%E8%90%A5%E5%95%86%E7%8E%AF%E5%A2%83%22%7D&rank=&style_id=40132&topic_id=7714233736724398642",
-      "author": "",
-      "rank": 9,
-      "hot_score": 81.43,
-      "metrics": {
-        "hot_value": 2871652,
-        "label": "新事件上榜"
-      },
-      "region": "",
-      "sub_sector": "",
-      "published_at": null,
-      "fetched_at": "2026-12-01T08:49:29.185489+00:00"
     }
   ]
 }

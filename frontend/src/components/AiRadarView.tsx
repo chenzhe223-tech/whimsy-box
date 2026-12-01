@@ -43,6 +43,7 @@ export function AiRadarView({
   const [data, setData] = useState<AiOverviewResponse | null>(null);
   const [subSector, setSubSector] = useState<string>("");
   const [hours, setHours] = useState<number | undefined>(72);
+  const [highSignalOnly, setHighSignalOnly] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [collecting, setCollecting] = useState<boolean>(false);
   const [statusMsg, setStatusMsg] = useState<string>("");
@@ -221,16 +222,26 @@ export function AiRadarView({
             </button>
           ))}
         </div>
-        <select
-          className="select-pill"
-          value={hours ?? 0}
-          onChange={(e) => setHours(Number(e.target.value) || undefined)}
-        >
-          <option value={24}>近 24 小时</option>
-          <option value={72}>近 72 小时</option>
-          <option value={168}>近 7 天</option>
-          <option value={0}>全部历史</option>
-        </select>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            className={`sector-pill ${highSignalOnly ? "active" : ""}`}
+            onClick={() => setHighSignalOnly((v) => !v)}
+            title="Horizon 降噪模式：仅保留高热/一线高信噪比情报"
+          >
+            ✦ Horizon 高信号精选
+          </button>
+          <select
+            className="select-pill"
+            value={hours ?? 0}
+            onChange={(e) => setHours(Number(e.target.value) || undefined)}
+          >
+            <option value={24}>近 24 小时</option>
+            <option value={72}>近 72 小时</option>
+            <option value={168}>近 7 天</option>
+            <option value={0}>全部历史</option>
+          </select>
+        </div>
       </div>
 
       {/* 数据可视化增强面板 */}
@@ -309,7 +320,9 @@ export function AiRadarView({
                   暂无美国 AI 条目，请点击右上角「采集全球 / 中美 AI 专栏」立即抓取。
                 </div>
               ) : (
-                data.us_items.map((item) => renderCard(item, "#2563eb"))
+                data.us_items
+                  .filter((i) => !highSignalOnly || i.hot_score >= 68)
+                  .map((item) => renderCard(item, "#2563eb"))
               )}
             </div>
           </section>
@@ -329,7 +342,9 @@ export function AiRadarView({
                   暂无中国 AI 条目，请点击右上角「采集全球 / 中美 AI 专栏」立即抓取。
                 </div>
               ) : (
-                data.cn_items.map((item) => renderCard(item, "#e11d48"))
+                data.cn_items
+                  .filter((i) => !highSignalOnly || i.hot_score >= 68)
+                  .map((item) => renderCard(item, "#e11d48"))
               )}
             </div>
           </section>

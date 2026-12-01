@@ -1,72 +1,105 @@
 {
   "schema": "davylab.whimsybox.clusters.v1",
   "brand": "DAVYLAB",
-  "generated_at": "2026-12-01T09:20:37.422459+00:00",
-  "total": 436,
+  "generated_at": "2026-12-01T10:34:34.196635+00:00",
+  "total": 409,
   "clusters": [
     {
-      "id": 3106,
+      "id": 5226,
       "cluster_key": "bc081a62d14d22f171390cf9",
       "title": "“中餐”申遗成功",
       "category": "社会新闻",
-      "first_platform": "chinanews_ent",
+      "first_platform": "toutiao",
       "platforms": [
-        "chinanews_ent",
-        "chinanews",
         "toutiao",
         "weibo",
         "douyin"
       ],
       "spread_path": [
         {
-          "platform": "chinanews_ent",
-          "first_seen_at": "2026-12-01T07:17:21+00:00",
-          "item_count": 1,
-          "max_hot_score": 63.8
-        },
-        {
-          "platform": "chinanews",
-          "first_seen_at": "2026-12-01T07:36:20+00:00",
-          "item_count": 1,
-          "max_hot_score": 63.8
-        },
-        {
           "platform": "toutiao",
           "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
-          "item_count": 6,
+          "item_count": 8,
           "max_hot_score": 87.89
         },
         {
           "platform": "weibo",
           "first_seen_at": "2026-12-01T08:09:29.051369+00:00",
-          "item_count": 2,
-          "max_hot_score": 92.85
+          "item_count": 3,
+          "max_hot_score": 92.86
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 93.36
         }
       ],
-      "item_count": 11,
-      "platform_count": 5,
-      "first_seen_at": "2026-12-01T07:17:21+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.247527+00:00",
-      "age_hours": 2.05,
+      "item_count": 12,
+      "platform_count": 3,
+      "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 2.7,
       "window_stage": "萌芽期",
       "scores": {
-        "resonance": 100.0,
+        "resonance": 95.0,
         "velocity": 100.0,
-        "emotion": 73.0,
-        "blue_ocean": 74.5,
+        "emotion": 46.0,
+        "blue_ocean": 71.0,
         "fit": 35.0
       },
-      "total_score": 84.27,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 76.85,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3107,
+      "id": 5227,
+      "cluster_key": "dfaca65b5da6442d5712211b",
+      "title": "97岁老人被独生女反复送至养老院",
+      "category": "社会新闻",
+      "first_platform": "chinanews",
+      "platforms": [
+        "chinanews",
+        "toutiao",
+        "weibo"
+      ],
+      "spread_path": [
+        {
+          "platform": "chinanews",
+          "first_seen_at": "2026-12-01T06:49:48+00:00",
+          "item_count": 1,
+          "max_hot_score": 61.4
+        },
+        {
+          "platform": "toutiao",
+          "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
+          "item_count": 13,
+          "max_hot_score": 88.34
+        },
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+          "item_count": 1,
+          "max_hot_score": 84.1
+        }
+      ],
+      "item_count": 15,
+      "platform_count": 3,
+      "first_seen_at": "2026-12-01T06:49:48+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 3.75,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 95.0,
+        "velocity": 100.0,
+        "emotion": 46.0,
+        "blue_ocean": 70.0,
+        "fit": 35.0
+      },
+      "total_score": 76.7,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5228,
       "cluster_key": "1a799154cd4994efcdbf6356",
       "title": "习近平为金正恩举行欢迎仪式",
       "category": "社会新闻",
@@ -87,11 +120,11 @@
           "platform": "weibo",
           "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
           "item_count": 2,
-          "max_hot_score": 91.04
+          "max_hot_score": 92.88
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 71.66
         }
@@ -99,21 +132,21 @@
       "item_count": 5,
       "platform_count": 3,
       "first_seen_at": "2026-12-01T07:15:41.265147+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 2.08,
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 3.31,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 90.0,
-        "velocity": 87.16,
+        "velocity": 81.16,
         "emotion": 46.0,
         "blue_ocean": 92.0,
         "fit": 35.0
       },
-      "total_score": 75.29,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 73.79,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3108,
+      "id": 5229,
       "cluster_key": "6ad4c365b22e97d5a4fa8242",
       "title": "今年十大流行语出炉",
       "category": "社会新闻",
@@ -146,8 +179,8 @@
       "item_count": 5,
       "platform_count": 3,
       "first_seen_at": "2026-12-01T06:22:46+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.247527+00:00",
-      "age_hours": 2.96,
+      "last_seen_at": "2026-12-01T10:32:14.146043+00:00",
+      "age_hours": 4.2,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 90.0,
@@ -157,18 +190,65 @@
         "fit": 35.0
       },
       "total_score": 73.32,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3109,
+      "id": 5230,
+      "cluster_key": "8dab75659f93c703535b6379",
+      "title": "官方发布：中餐入选联合国教科文组织《非物质文化遗产名录》",
+      "category": "娱乐综艺",
+      "first_platform": "chinanews_ent",
+      "platforms": [
+        "chinanews_ent",
+        "chinanews",
+        "bilibili"
+      ],
+      "spread_path": [
+        {
+          "platform": "chinanews_ent",
+          "first_seen_at": "2026-12-01T07:17:21+00:00",
+          "item_count": 1,
+          "max_hot_score": 63.8
+        },
+        {
+          "platform": "chinanews",
+          "first_seen_at": "2026-12-01T07:36:20+00:00",
+          "item_count": 1,
+          "max_hot_score": 63.8
+        },
+        {
+          "platform": "bilibili",
+          "first_seen_at": "2026-12-01T10:12:14.823742+00:00",
+          "item_count": 1,
+          "max_hot_score": 89.51
+        }
+      ],
+      "item_count": 3,
+      "platform_count": 3,
+      "first_seen_at": "2026-12-01T07:17:21+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.146043+00:00",
+      "age_hours": 3.29,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 85.0,
+        "velocity": 75.03,
+        "emotion": 57.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 72.96,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5231,
       "cluster_key": "c409dd71b04471de5e212ec6",
       "title": "金正恩抵达北京",
       "category": "社会新闻",
       "first_platform": "toutiao",
       "platforms": [
         "toutiao",
-        "weibo",
-        "douyin"
+        "douyin",
+        "weibo"
       ],
       "spread_path": [
         {
@@ -178,23 +258,23 @@
           "max_hot_score": 94.81
         },
         {
-          "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-          "item_count": 1,
-          "max_hot_score": 91.11
-        },
-        {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 94.92
+        },
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+          "item_count": 1,
+          "max_hot_score": 91.11
         }
       ],
       "item_count": 10,
       "platform_count": 3,
       "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 2.14,
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 3.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 95.0,
@@ -204,50 +284,50 @@
         "fit": 35.0
       },
       "total_score": 72.54,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3110,
-      "cluster_key": "e1a5fd70ad963939696d7673",
-      "title": "航天员出舱为什么要抬着走",
+      "id": 5232,
+      "cluster_key": "b6eef75ea3740d9acd022d9d",
+      "title": "叶寒冰受贿2.43亿余元",
       "category": "社会新闻",
       "first_platform": "toutiao",
       "platforms": [
         "toutiao",
-        "douyin"
+        "weibo"
       ],
       "spread_path": [
         {
           "platform": "toutiao",
-          "first_seen_at": "2026-12-01T07:31:13.961634+00:00",
+          "first_seen_at": "2026-12-01T09:12:14.192766+00:00",
           "item_count": 5,
-          "max_hot_score": 52.32
+          "max_hot_score": 87.9
         },
         {
-          "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
           "item_count": 1,
-          "max_hot_score": 65.48
+          "max_hot_score": 91.05
         }
       ],
       "item_count": 6,
       "platform_count": 2,
-      "first_seen_at": "2026-12-01T07:31:13.961634+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 1.82,
+      "first_seen_at": "2026-12-01T09:12:14.192766+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 1.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 71.0,
-        "velocity": 88.53,
-        "emotion": 49.0,
-        "blue_ocean": 78.0,
+        "velocity": 96.91,
+        "emotion": 38.0,
+        "blue_ocean": 92.0,
         "fit": 35.0
       },
-      "total_score": 68.43,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 70.43,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3111,
+      "id": 5233,
       "cluster_key": "417ca9c8093cc6502f415196",
       "title": "星光大赏首批阵容官宣",
       "category": "社媒热榜",
@@ -259,22 +339,22 @@
       "spread_path": [
         {
           "platform": "weibo",
-          "first_seen_at": "2026-12-01T07:52:43.370466+00:00",
+          "first_seen_at": "2026-12-01T09:52:14.130987+00:00",
           "item_count": 3,
           "max_hot_score": 92.85
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T08:09:29.113442+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
-          "max_hot_score": 39.44
+          "max_hot_score": 48.62
         }
       ],
       "item_count": 4,
       "platform_count": 2,
-      "first_seen_at": "2026-12-01T07:52:43.370466+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "age_hours": 1.47,
+      "first_seen_at": "2026-12-01T09:52:14.130987+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 0.71,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 51.0,
@@ -284,50 +364,90 @@
         "fit": 35.0
       },
       "total_score": 67.4,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3112,
-      "cluster_key": "04dda3bfca64d176ea8a8b9f",
-      "title": "中国是世界经济增长的稳定器",
-      "category": "短视频热榜",
-      "first_platform": "chinanews_finance",
+      "id": 5234,
+      "cluster_key": "e1a5fd70ad963939696d7673",
+      "title": "航天员出舱为什么要抬着走",
+      "category": "社会新闻",
+      "first_platform": "toutiao",
       "platforms": [
-        "chinanews_finance",
+        "toutiao",
         "douyin"
       ],
       "spread_path": [
         {
-          "platform": "chinanews_finance",
-          "first_seen_at": "2026-12-01T02:17:07+00:00",
-          "item_count": 1,
-          "max_hot_score": 29.0
+          "platform": "toutiao",
+          "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
+          "item_count": 3,
+          "max_hot_score": 52.32
         },
         {
           "platform": "douyin",
           "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
           "item_count": 1,
-          "max_hot_score": 91.83
+          "max_hot_score": 65.48
         }
       ],
-      "item_count": 2,
+      "item_count": 4,
       "platform_count": 2,
-      "first_seen_at": "2026-12-01T02:17:07+00:00",
+      "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
       "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 7.06,
-      "window_stage": "黄金窗口",
+      "age_hours": 2.7,
+      "window_stage": "萌芽期",
       "scores": {
-        "resonance": 61.0,
-        "velocity": 80.46,
-        "emotion": 38.0,
-        "blue_ocean": 92.0,
-        "fit": 71.0
+        "resonance": 66.0,
+        "velocity": 88.53,
+        "emotion": 49.0,
+        "blue_ocean": 78.0,
+        "fit": 35.0
       },
-      "total_score": 66.91,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 66.93,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3113,
+      "id": 5235,
+      "cluster_key": "357bcefd8ed8aa1d350fa85d",
+      "title": "后会友期 预制商务",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
+      "platforms": [
+        "weibo",
+        "bilibili"
+      ],
+      "spread_path": [
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T09:32:14.140086+00:00",
+          "item_count": 2,
+          "max_hot_score": 84.18
+        },
+        {
+          "platform": "bilibili",
+          "first_seen_at": "2026-12-01T10:12:14.823742+00:00",
+          "item_count": 1,
+          "max_hot_score": 55.81
+        }
+      ],
+      "item_count": 3,
+      "platform_count": 2,
+      "first_seen_at": "2026-12-01T09:32:14.140086+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 1.04,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 48.5,
+        "velocity": 86.24,
+        "emotion": 60.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 65.41,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5236,
       "cluster_key": "63eb2548046e284d24a8feae",
       "title": "中国稀土直线封板",
       "category": "社会新闻",
@@ -354,7 +474,7 @@
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
       "last_seen_at": "2026-12-01T09:12:14.192766+00:00",
-      "age_hours": 1.47,
+      "age_hours": 2.7,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 71.0,
@@ -364,90 +484,57 @@
         "fit": 35.0
       },
       "total_score": 64.94,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3114,
-      "cluster_key": "357bcefd8ed8aa1d350fa85d",
-      "title": "后会友期 预制商务",
-      "category": "社媒热榜",
-      "first_platform": "bilibili",
+      "id": 5237,
+      "cluster_key": "54ea40e4545eadfa958f367a",
+      "title": "How Generative Bionics built a humanoid robot in six months",
+      "category": "AI与具身智能",
+      "first_platform": "huggingface_blog",
       "platforms": [
-        "bilibili",
-        "weibo"
+        "huggingface_blog",
+        "arxiv_robotics",
+        "robot_report"
       ],
       "spread_path": [
         {
-          "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
+          "platform": "huggingface_blog",
+          "first_seen_at": "2026-11-30T16:17:39+00:00",
           "item_count": 1,
-          "max_hot_score": 55.77
+          "max_hot_score": 74.6
         },
         {
-          "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
+          "platform": "arxiv_robotics",
+          "first_seen_at": "2026-12-01T05:00:00+00:00",
           "item_count": 1,
-          "max_hot_score": 84.18
+          "max_hot_score": 66.2
+        },
+        {
+          "platform": "robot_report",
+          "first_seen_at": "2026-12-01T05:34:29+00:00",
+          "item_count": 1,
+          "max_hot_score": 75.8
         }
       ],
-      "item_count": 2,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "age_hours": 0.14,
-      "window_stage": "萌芽期",
+      "item_count": 3,
+      "platform_count": 3,
+      "first_seen_at": "2026-11-30T16:17:39+00:00",
+      "last_seen_at": "2026-12-01T10:32:15.606903+00:00",
+      "age_hours": 18.28,
+      "window_stage": "峰值内卷",
       "scores": {
-        "resonance": 46.0,
-        "velocity": 86.24,
-        "emotion": 60.0,
+        "resonance": 70.0,
+        "velocity": 55.54,
+        "emotion": 46.0,
         "blue_ocean": 92.0,
-        "fit": 35.0
+        "fit": 53.0
       },
-      "total_score": 64.66,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 63.19,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3115,
-      "cluster_key": "0d41cf5f0a7650607cd75252",
-      "title": "混团世界杯国乒8-1战胜韩国队",
-      "category": "社会新闻",
-      "first_platform": "toutiao",
-      "platforms": [
-        "toutiao",
-        "weibo"
-      ],
-      "spread_path": [
-        {
-          "platform": "toutiao",
-          "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-          "item_count": 10,
-          "max_hot_score": 83.49
-        },
-        {
-          "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-          "item_count": 1,
-          "max_hot_score": 40.95
-        }
-      ],
-      "item_count": 11,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "age_hours": 2.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 71.0,
-        "velocity": 82.77,
-        "emotion": 38.0,
-        "blue_ocean": 74.5,
-        "fit": 35.0
-      },
-      "total_score": 64.27,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3116,
+      "id": 5238,
       "cluster_key": "e3e9a32a90f0057f93a1f208",
       "title": "王曼昱3比0胜申裕斌",
       "category": "社会新闻",
@@ -460,7 +547,7 @@
         {
           "platform": "toutiao",
           "first_seen_at": "2026-12-01T07:31:13.961634+00:00",
-          "item_count": 7,
+          "item_count": 9,
           "max_hot_score": 73.34
         },
         {
@@ -470,24 +557,24 @@
           "max_hot_score": 76.53
         }
       ],
-      "item_count": 8,
+      "item_count": 10,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:31:13.961634+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.192766+00:00",
-      "age_hours": 1.82,
+      "last_seen_at": "2026-12-01T09:52:14.115136+00:00",
+      "age_hours": 3.06,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 71.0,
         "velocity": 66.04,
         "emotion": 49.0,
-        "blue_ocean": 85.0,
+        "blue_ocean": 78.0,
         "fit": 35.0
       },
-      "total_score": 63.86,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 62.81,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3117,
+      "id": 5239,
       "cluster_key": "c88d6c6d86e4e80a69b74e95",
       "title": "洗涤剂泡沫越多清洁越好？误区",
       "category": "社会新闻",
@@ -500,34 +587,34 @@
         {
           "platform": "toutiao",
           "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-          "item_count": 9,
+          "item_count": 13,
           "max_hot_score": 78.64
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 76.32
         }
       ],
-      "item_count": 10,
+      "item_count": 14,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 2.14,
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 3.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 71.0,
-        "velocity": 67.58,
+        "velocity": 67.55,
         "emotion": 49.0,
-        "blue_ocean": 78.0,
+        "blue_ocean": 70.0,
         "fit": 35.0
       },
-      "total_score": 63.2,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 61.99,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3118,
+      "id": 5240,
       "cluster_key": "f8bda758fe3f90c12cea5e85",
       "title": "曝王耀庆已离婚",
       "category": "社会新闻",
@@ -554,7 +641,7 @@
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
       "last_seen_at": "2026-12-01T08:09:29.051369+00:00",
-      "age_hours": 2.14,
+      "age_hours": 3.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 66.0,
@@ -564,10 +651,10 @@
         "fit": 35.0
       },
       "total_score": 61.02,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3119,
+      "id": 5241,
       "cluster_key": "6737c69f8d283960a4a4a66b",
       "title": "郑中基离婚",
       "category": "社会新闻",
@@ -594,7 +681,7 @@
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
       "last_seen_at": "2026-12-01T08:09:29.051369+00:00",
-      "age_hours": 2.14,
+      "age_hours": 3.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 63.5,
@@ -604,10 +691,10 @@
         "fit": 35.0
       },
       "total_score": 60.54,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3120,
+      "id": 5242,
       "cluster_key": "6383ff31b8f5b737a3da3809",
       "title": "Hello大家好，我是来自XLG的ZmjjKK",
       "category": "娱乐综艺",
@@ -619,35 +706,115 @@
       "spread_path": [
         {
           "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
           "item_count": 1,
-          "max_hot_score": 92.55
+          "max_hot_score": 92.72
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 85.52
         }
       ],
       "item_count": 2,
       "platform_count": 2,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 0.14,
+      "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 0.1,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 46.0,
-        "velocity": 77.43,
+        "velocity": 77.8,
         "emotion": 49.0,
         "blue_ocean": 92.0,
         "fit": 35.0
       },
-      "total_score": 60.26,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 60.35,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3121,
+      "id": 5243,
+      "cluster_key": "fe64a5fc3073e42f30354e8d",
+      "title": "两京十五日带火于谦祠祭拜潮",
+      "category": "短视频热榜",
+      "first_platform": "chinanews_ent",
+      "platforms": [
+        "chinanews_ent",
+        "douyin"
+      ],
+      "spread_path": [
+        {
+          "platform": "chinanews_ent",
+          "first_seen_at": "2026-12-01T03:32:21+00:00",
+          "item_count": 1,
+          "max_hot_score": 60.2
+        },
+        {
+          "platform": "douyin",
+          "first_seen_at": "2026-12-01T09:52:14.132464+00:00",
+          "item_count": 2,
+          "max_hot_score": 73.23
+        }
+      ],
+      "item_count": 3,
+      "platform_count": 2,
+      "first_seen_at": "2026-12-01T03:32:21+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 7.04,
+      "window_stage": "黄金窗口",
+      "scores": {
+        "resonance": 48.5,
+        "velocity": 82.8,
+        "emotion": 49.0,
+        "blue_ocean": 78.0,
+        "fit": 35.0
+      },
+      "total_score": 60.25,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5244,
+      "cluster_key": "d74d3d73b936e94ec66e3f19",
+      "title": "王力宏曾称孩子出生那天精疲力竭",
+      "category": "社会新闻",
+      "first_platform": "toutiao",
+      "platforms": [
+        "toutiao",
+        "weibo"
+      ],
+      "spread_path": [
+        {
+          "platform": "toutiao",
+          "first_seen_at": "2026-12-01T10:32:14.088745+00:00",
+          "item_count": 1,
+          "max_hot_score": 76.27
+        },
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+          "item_count": 1,
+          "max_hot_score": 70.45
+        }
+      ],
+      "item_count": 2,
+      "platform_count": 2,
+      "first_seen_at": "2026-12-01T10:32:14.088745+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 0.1,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 61.0,
+        "velocity": 65.86,
+        "emotion": 38.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 59.66,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5245,
       "cluster_key": "28d766f452c174905b955577",
       "title": "槟榔",
       "category": "社媒热榜",
@@ -674,7 +841,7 @@
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:52:43.370466+00:00",
       "last_seen_at": "2026-12-01T08:09:29.113442+00:00",
-      "age_hours": 1.47,
+      "age_hours": 2.7,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 48.5,
@@ -684,10 +851,50 @@
         "fit": 35.0
       },
       "total_score": 59.54,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3122,
+      "id": 5246,
+      "cluster_key": "2740e4e7ba3661c2ecdd65c0",
+      "title": "王俊凯演唱会大电影",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
+      "platforms": [
+        "weibo",
+        "douyin"
+      ],
+      "spread_path": [
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
+          "item_count": 2,
+          "max_hot_score": 79.68
+        },
+        {
+          "platform": "douyin",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
+          "item_count": 1,
+          "max_hot_score": 70.07
+        }
+      ],
+      "item_count": 3,
+      "platform_count": 2,
+      "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 1.37,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 48.5,
+        "velocity": 68.18,
+        "emotion": 49.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 58.69,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5247,
       "cluster_key": "52a685e77dfb1b353a1784f4",
       "title": "郑渊洁再次力挺：许飞品行高尚",
       "category": "社会新闻",
@@ -700,194 +907,67 @@
         {
           "platform": "toutiao",
           "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
-          "item_count": 4,
+          "item_count": 3,
           "max_hot_score": 73.34
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
           "item_count": 1,
           "max_hot_score": 60.87
         }
       ],
-      "item_count": 5,
+      "item_count": 4,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:52:43.356374+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 1.47,
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 2.7,
       "window_stage": "萌芽期",
       "scores": {
-        "resonance": 68.5,
+        "resonance": 66.0,
         "velocity": 63.87,
         "emotion": 38.0,
         "blue_ocean": 78.0,
         "fit": 35.0
       },
-      "total_score": 59.32,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 58.57,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3123,
-      "cluster_key": "dfaca65b5da6442d5712211b",
-      "title": "97岁老人被独生女反复送至养老院",
-      "category": "社会新闻",
-      "first_platform": "chinanews",
-      "platforms": [
-        "chinanews",
-        "toutiao"
-      ],
-      "spread_path": [
-        {
-          "platform": "chinanews",
-          "first_seen_at": "2026-12-01T06:49:48+00:00",
-          "item_count": 1,
-          "max_hot_score": 61.4
-        },
-        {
-          "platform": "toutiao",
-          "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-          "item_count": 9,
-          "max_hot_score": 88.34
-        }
-      ],
-      "item_count": 10,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T06:49:48+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.192766+00:00",
-      "age_hours": 2.51,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 56.0,
-        "velocity": 74.07,
-        "emotion": 38.0,
-        "blue_ocean": 78.0,
-        "fit": 35.0
-      },
-      "total_score": 58.12,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3124,
-      "cluster_key": "fe64a5fc3073e42f30354e8d",
-      "title": "两京十五日带火于谦祠祭拜潮",
-      "category": "短视频热榜",
-      "first_platform": "chinanews_ent",
-      "platforms": [
-        "chinanews_ent",
-        "douyin"
-      ],
-      "spread_path": [
-        {
-          "platform": "chinanews_ent",
-          "first_seen_at": "2026-12-01T03:32:21+00:00",
-          "item_count": 1,
-          "max_hot_score": 60.2
-        },
-        {
-          "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
-          "item_count": 2,
-          "max_hot_score": 70.12
-        }
-      ],
-      "item_count": 3,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T03:32:21+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.247527+00:00",
-      "age_hours": 5.8,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 48.5,
-        "velocity": 73.68,
-        "emotion": 49.0,
-        "blue_ocean": 78.0,
-        "fit": 35.0
-      },
-      "total_score": 57.97,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3125,
-      "cluster_key": "e2fc59988d7704158009344b",
-      "title": "张杰跨年演唱会官宣",
+      "id": 5248,
+      "cluster_key": "3804286e6c1911299946af8d",
+      "title": "王楚钦孙颖莎混双逆转默契",
       "category": "社媒热榜",
       "first_platform": "weibo",
       "platforms": [
-        "weibo",
-        "douyin"
+        "weibo"
       ],
       "spread_path": [
         {
           "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-          "item_count": 1,
-          "max_hot_score": 79.58
-        },
-        {
-          "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
-          "item_count": 1,
-          "max_hot_score": 70.07
+          "first_seen_at": "2026-12-01T08:09:29.051369+00:00",
+          "item_count": 3,
+          "max_hot_score": 80.95
         }
       ],
-      "item_count": 2,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 0.14,
+      "item_count": 3,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T08:09:29.051369+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 2.42,
       "window_stage": "萌芽期",
       "scores": {
-        "resonance": 46.0,
-        "velocity": 68.11,
-        "emotion": 49.0,
+        "resonance": 27.0,
+        "velocity": 99.05,
+        "emotion": 41.0,
         "blue_ocean": 92.0,
         "fit": 35.0
       },
-      "total_score": 57.93,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 58.36,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3126,
-      "cluster_key": "54ea40e4545eadfa958f367a",
-      "title": "How Generative Bionics built a humanoid robot in six months",
-      "category": "AI与具身智能",
-      "first_platform": "huggingface_blog",
-      "platforms": [
-        "huggingface_blog",
-        "robot_report"
-      ],
-      "spread_path": [
-        {
-          "platform": "huggingface_blog",
-          "first_seen_at": "2026-11-30T16:17:39+00:00",
-          "item_count": 1,
-          "max_hot_score": 74.6
-        },
-        {
-          "platform": "robot_report",
-          "first_seen_at": "2026-12-01T05:34:29+00:00",
-          "item_count": 1,
-          "max_hot_score": 75.8
-        }
-      ],
-      "item_count": 2,
-      "platform_count": 2,
-      "first_seen_at": "2026-11-30T16:17:39+00:00",
-      "last_seen_at": "2026-12-01T09:12:15.143862+00:00",
-      "age_hours": 17.05,
-      "window_stage": "黄金窗口",
-      "scores": {
-        "resonance": 46.0,
-        "velocity": 69.54,
-        "emotion": 38.0,
-        "blue_ocean": 92.0,
-        "fit": 53.0
-      },
-      "total_score": 57.89,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3127,
+      "id": 5249,
       "cluster_key": "6f0552a7bbab3026b867d352",
       "title": "老河脉新风华",
       "category": "社媒热榜",
@@ -905,7 +985,7 @@
         },
         {
           "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
+          "first_seen_at": "2026-12-01T10:12:14.810772+00:00",
           "item_count": 1,
           "max_hot_score": 88.69
         }
@@ -913,8 +993,8 @@
       "item_count": 2,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 0.14,
+      "last_seen_at": "2026-12-01T10:12:14.810772+00:00",
+      "age_hours": 1.37,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 46.0,
@@ -924,50 +1004,10 @@
         "fit": 35.0
       },
       "total_score": 57.4,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3128,
-      "cluster_key": "e0f85f5b7809459245fb61ba",
-      "title": "零跑11月交付超11万台",
-      "category": "社会新闻",
-      "first_platform": "toutiao",
-      "platforms": [
-        "toutiao",
-        "weibo"
-      ],
-      "spread_path": [
-        {
-          "platform": "toutiao",
-          "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-          "item_count": 8,
-          "max_hot_score": 47.47
-        },
-        {
-          "platform": "weibo",
-          "first_seen_at": "2026-12-01T07:52:43.370466+00:00",
-          "item_count": 1,
-          "max_hot_score": 66.05
-        }
-      ],
-      "item_count": 9,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T07:12:10.239251+00:00",
-      "last_seen_at": "2026-12-01T08:09:29.032881+00:00",
-      "age_hours": 2.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 71.0,
-        "velocity": 58.91,
-        "emotion": 38.0,
-        "blue_ocean": 67.5,
-        "fit": 35.0
-      },
-      "total_score": 57.25,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3129,
+      "id": 5250,
       "cluster_key": "b6fc0c1b5aa37704476a2e9f",
       "title": "How Intentful uses dots to make more time for growth",
       "category": "AI与具身智能",
@@ -1000,8 +1040,8 @@
       "item_count": 3,
       "platform_count": 3,
       "first_seen_at": "2026-11-24T00:00:00+00:00",
-      "last_seen_at": "2026-12-01T09:12:15.143862+00:00",
-      "age_hours": 177.34,
+      "last_seen_at": "2026-12-01T10:32:14.892503+00:00",
+      "age_hours": 178.58,
       "window_stage": "长尾衰退",
       "scores": {
         "resonance": 70.0,
@@ -1011,43 +1051,109 @@
         "fit": 53.0
       },
       "total_score": 56.56,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3130,
-      "cluster_key": "d847467c58a501acf2c8aa66",
-      "title": "最危险的行业 捕蟹人！一宿几十万美元 有钱挣没命花《恶海捕蟹记》",
-      "category": "娱乐综艺",
-      "first_platform": "bilibili",
+      "id": 5251,
+      "cluster_key": "9ea01133e1d159a3f558346b",
+      "title": "2026年官宣离婚的明星",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
       "platforms": [
-        "bilibili"
+        "weibo"
       ],
       "spread_path": [
         {
-          "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
           "item_count": 1,
-          "max_hot_score": 90.98
+          "max_hot_score": 75.09
         }
       ],
       "item_count": 1,
       "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "age_hours": 0.14,
+      "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 0.1,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 22.0,
-        "velocity": 96.87,
+        "velocity": 95.06,
         "emotion": 41.0,
         "blue_ocean": 92.0,
         "fit": 35.0
       },
-      "total_score": 56.32,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 55.87,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3131,
+      "id": 5252,
+      "cluster_key": "7897fd2888ab79880af26ae6",
+      "title": "2027电脑数码国补取消",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
+      "platforms": [
+        "weibo"
+      ],
+      "spread_path": [
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T09:32:14.140086+00:00",
+          "item_count": 2,
+          "max_hot_score": 91.03
+        }
+      ],
+      "item_count": 2,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T09:32:14.140086+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 1.04,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 24.5,
+        "velocity": 100.0,
+        "emotion": 30.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 55.65,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5253,
+      "cluster_key": "fffdcd9ddd2f0107b45cc41f",
+      "title": "是否愿促成朝美领导人会晤？中方回应",
+      "category": "社会新闻",
+      "first_platform": "toutiao",
+      "platforms": [
+        "toutiao"
+      ],
+      "spread_path": [
+        {
+          "platform": "toutiao",
+          "first_seen_at": "2026-12-01T08:29:29.339002+00:00",
+          "item_count": 8,
+          "max_hot_score": 92.75
+        }
+      ],
+      "item_count": 8,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T08:29:29.339002+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.088745+00:00",
+      "age_hours": 2.08,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 32.0,
+        "velocity": 77.07,
+        "emotion": 52.0,
+        "blue_ocean": 85.0,
+        "fit": 35.0
+      },
+      "total_score": 55.52,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5254,
       "cluster_key": "4a9cd48d5913fc98c37c8b91",
       "title": "派早报：英伟达扩大国家安全与出口管制合规措施等",
       "category": "科技资讯",
@@ -1073,8 +1179,8 @@
       "item_count": 2,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T00:21:28+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.279122+00:00",
-      "age_hours": 8.99,
+      "last_seen_at": "2026-12-01T10:32:15.047634+00:00",
+      "age_hours": 10.22,
       "window_stage": "黄金窗口",
       "scores": {
         "resonance": 46.0,
@@ -1084,43 +1190,10 @@
         "fit": 71.0
       },
       "total_score": 55.34,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3132,
-      "cluster_key": "fffdcd9ddd2f0107b45cc41f",
-      "title": "是否愿促成朝美领导人会晤？中方回应",
-      "category": "社会新闻",
-      "first_platform": "toutiao",
-      "platforms": [
-        "toutiao"
-      ],
-      "spread_path": [
-        {
-          "platform": "toutiao",
-          "first_seen_at": "2026-12-01T08:29:29.339002+00:00",
-          "item_count": 4,
-          "max_hot_score": 89.51
-        }
-      ],
-      "item_count": 4,
-      "platform_count": 1,
-      "first_seen_at": "2026-12-01T08:29:29.339002+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.192766+00:00",
-      "age_hours": 0.85,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 29.5,
-        "velocity": 74.87,
-        "emotion": 52.0,
-        "blue_ocean": 92.0,
-        "fit": 35.0
-      },
-      "total_score": 55.27,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3133,
+      "id": 5255,
       "cluster_key": "2d2cb9dd007bde9db5fcaf9e",
       "title": "AI rollup startup Aries Global lands $500M in non-dilutive funding from General Catalyst",
       "category": "AI与具身智能",
@@ -1146,8 +1219,8 @@
       "item_count": 3,
       "platform_count": 2,
       "first_seen_at": "2026-11-30T11:16:32+00:00",
-      "last_seen_at": "2026-12-01T09:12:15.094314+00:00",
-      "age_hours": 22.07,
+      "last_seen_at": "2026-12-01T10:32:15.015743+00:00",
+      "age_hours": 23.3,
       "window_stage": "峰值内卷",
       "scores": {
         "resonance": 48.5,
@@ -1157,10 +1230,43 @@
         "fit": 53.0
       },
       "total_score": 55.13,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3134,
+      "id": 5256,
+      "cluster_key": "aee7b854d62cf4aaeaece8b7",
+      "title": "U17国足今晚迎战塞尔维亚",
+      "category": "短视频热榜",
+      "first_platform": "douyin",
+      "platforms": [
+        "douyin"
+      ],
+      "spread_path": [
+        {
+          "platform": "douyin",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
+          "item_count": 1,
+          "max_hot_score": 93.37
+        }
+      ],
+      "item_count": 1,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 0.1,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 22.0,
+        "velocity": 100.0,
+        "emotion": 30.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 54.9,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5257,
       "cluster_key": "3f5a290cf28c7cfaaa6d9e77",
       "title": "于东来余承东聚餐",
       "category": "社媒热榜",
@@ -1171,16 +1277,16 @@
       "spread_path": [
         {
           "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
           "item_count": 1,
           "max_hot_score": 86.11
         }
       ],
       "item_count": 1,
       "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "age_hours": 0.14,
+      "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 0.1,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 22.0,
@@ -1190,10 +1296,10 @@
         "fit": 35.0
       },
       "total_score": 54.9,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3135,
+      "id": 5258,
       "cluster_key": "06bd5d00e8e565893b85dcf9",
       "title": "都是因为漫画，才让我遇见你啊",
       "category": "娱乐综艺",
@@ -1204,16 +1310,16 @@
       "spread_path": [
         {
           "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
+          "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
           "item_count": 1,
-          "max_hot_score": 85.5
+          "max_hot_score": 85.71
         }
       ],
       "item_count": 1,
       "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "age_hours": 0.14,
+      "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.124594+00:00",
+      "age_hours": 0.1,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 22.0,
@@ -1223,10 +1329,43 @@
         "fit": 35.0
       },
       "total_score": 54.9,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3136,
+      "id": 5259,
+      "cluster_key": "21bdf35873db5c042c2aafe0",
+      "title": "41岁HIV感染者全网征婚想生子",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
+      "platforms": [
+        "weibo"
+      ],
+      "spread_path": [
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T08:09:29.051369+00:00",
+          "item_count": 5,
+          "max_hot_score": 93.33
+        }
+      ],
+      "item_count": 5,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T08:09:29.051369+00:00",
+      "last_seen_at": "2026-12-01T10:12:14.915302+00:00",
+      "age_hours": 2.42,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 32.0,
+        "velocity": 77.46,
+        "emotion": 41.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 54.46,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5260,
       "cluster_key": "45f83a5b0b7620ce898fff1d",
       "title": "Netomi unlocks the agentic web for the enterprise",
       "category": "AI与具身智能",
@@ -1252,8 +1391,8 @@
       "item_count": 2,
       "platform_count": 2,
       "first_seen_at": "2026-11-30T08:00:00+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.947917+00:00",
-      "age_hours": 25.34,
+      "last_seen_at": "2026-12-01T10:32:14.892503+00:00",
+      "age_hours": 26.58,
       "window_stage": "峰值内卷",
       "scores": {
         "resonance": 46.0,
@@ -1263,10 +1402,43 @@
         "fit": 53.0
       },
       "total_score": 54.38,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3137,
+      "id": 5261,
+      "cluster_key": "a61c589792c939bded2a02b9",
+      "title": "把繁荣主义带进冬天",
+      "category": "短视频热榜",
+      "first_platform": "douyin",
+      "platforms": [
+        "douyin"
+      ],
+      "spread_path": [
+        {
+          "platform": "douyin",
+          "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
+          "item_count": 1,
+          "max_hot_score": 87.14
+        }
+      ],
+      "item_count": 1,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.147141+00:00",
+      "age_hours": 0.1,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 22.0,
+        "velocity": 97.26,
+        "emotion": 30.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
+      },
+      "total_score": 54.21,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5262,
       "cluster_key": "37b66fa141d8b401c8951b2d",
       "title": "“含金量”持续提升！央企亮出高质量发展成绩单",
       "category": "财经资讯",
@@ -1292,8 +1464,8 @@
       "item_count": 2,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T05:51:03+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.171973+00:00",
-      "age_hours": 3.49,
+      "last_seen_at": "2026-12-01T10:32:14.056417+00:00",
+      "age_hours": 4.73,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 46.0,
@@ -1303,50 +1475,76 @@
         "fit": 53.0
       },
       "total_score": 54.13,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3138,
-      "cluster_key": "8d6774530eb8e078b17d7a3b",
-      "title": "西安临潼秦王二桥建成十年未通车 配套连接线拟于2030年通车",
-      "category": "社会新闻",
-      "first_platform": "chinanews_finance",
+      "id": 5263,
+      "cluster_key": "d847467c58a501acf2c8aa66",
+      "title": "最危险的行业 捕蟹人！一宿几十万美元 有钱挣没命花《恶海捕蟹记》",
+      "category": "娱乐综艺",
+      "first_platform": "bilibili",
       "platforms": [
-        "chinanews_finance",
-        "chinanews"
+        "bilibili"
       ],
       "spread_path": [
         {
-          "platform": "chinanews_finance",
-          "first_seen_at": "2026-12-01T02:22:17+00:00",
+          "platform": "bilibili",
+          "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
           "item_count": 1,
-          "max_hot_score": 33.8
-        },
-        {
-          "platform": "chinanews",
-          "first_seen_at": "2026-12-01T05:29:01+00:00",
-          "item_count": 1,
-          "max_hot_score": 49.4
+          "max_hot_score": 90.98
         }
       ],
-      "item_count": 2,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T02:22:17+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.171973+00:00",
-      "age_hours": 6.97,
-      "window_stage": "黄金窗口",
+      "item_count": 1,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T10:32:14.124594+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.124594+00:00",
+      "age_hours": 0.1,
+      "window_stage": "萌芽期",
       "scores": {
-        "resonance": 46.0,
-        "velocity": 51.59,
-        "emotion": 49.0,
-        "blue_ocean": 78.0,
-        "fit": 53.0
+        "resonance": 22.0,
+        "velocity": 87.87,
+        "emotion": 41.0,
+        "blue_ocean": 92.0,
+        "fit": 35.0
       },
-      "total_score": 53.5,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "total_score": 54.07,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     },
     {
-      "id": 3139,
+      "id": 5264,
+      "cluster_key": "0f3600ffa6d1b715d0396fd7",
+      "title": "韩国热议中国人生活比想象好太多",
+      "category": "社媒热榜",
+      "first_platform": "weibo",
+      "platforms": [
+        "weibo"
+      ],
+      "spread_path": [
+        {
+          "platform": "weibo",
+          "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+          "item_count": 1,
+          "max_hot_score": 74.97
+        }
+      ],
+      "item_count": 1,
+      "platform_count": 1,
+      "first_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "last_seen_at": "2026-12-01T10:32:14.198783+00:00",
+      "age_hours": 0.1,
+      "window_stage": "萌芽期",
+      "scores": {
+        "resonance": 22.0,
+        "velocity": 94.98,
+        "emotion": 41.0,
+        "blue_ocean": 78.0,
+        "fit": 35.0
+      },
+      "total_score": 53.75,
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
+    },
+    {
+      "id": 5265,
       "cluster_key": "6f8a993f0c18d8b2cdeb8844",
       "title": "宁夏葡萄酒推行“一瓶一码”溯源 50家以上酒庄将实现数字化升级",
       "category": "财经资讯",
@@ -1372,8 +1570,8 @@
       "item_count": 3,
       "platform_count": 2,
       "first_seen_at": "2026-12-01T07:54:35+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.171973+00:00",
-      "age_hours": 1.43,
+      "last_seen_at": "2026-12-01T10:32:14.111799+00:00",
+      "age_hours": 2.67,
       "window_stage": "萌芽期",
       "scores": {
         "resonance": 48.5,
@@ -1383,219 +1581,7 @@
         "fit": 53.0
       },
       "total_score": 53.49,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3140,
-      "cluster_key": "0d0cebaf4e6246c988644e02",
-      "title": "迟到的性教育",
-      "category": "娱乐综艺",
-      "first_platform": "bilibili",
-      "platforms": [
-        "bilibili"
-      ],
-      "spread_path": [
-        {
-          "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-          "item_count": 1,
-          "max_hot_score": 85.57
-        }
-      ],
-      "item_count": 1,
-      "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "age_hours": 0.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 22.0,
-        "velocity": 93.19,
-        "emotion": 30.0,
-        "blue_ocean": 92.0,
-        "fit": 35.0
-      },
-      "total_score": 53.2,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3141,
-      "cluster_key": "857a71c590c9d249cbb6c27e",
-      "title": "德国正面临最大危机",
-      "category": "娱乐综艺",
-      "first_platform": "bilibili",
-      "platforms": [
-        "bilibili"
-      ],
-      "spread_path": [
-        {
-          "platform": "bilibili",
-          "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-          "item_count": 1,
-          "max_hot_score": 90.5
-        }
-      ],
-      "item_count": 1,
-      "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.164649+00:00",
-      "age_hours": 0.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 22.0,
-        "velocity": 75.54,
-        "emotion": 52.0,
-        "blue_ocean": 92.0,
-        "fit": 35.0
-      },
-      "total_score": 53.18,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3142,
-      "cluster_key": "5c5c3b343eee121448781bae",
-      "title": "State of Open Source on Hugging Face: Fall 2026",
-      "category": "AI与具身智能",
-      "first_platform": "huggingface_blog",
-      "platforms": [
-        "huggingface_blog",
-        "robot_report"
-      ],
-      "spread_path": [
-        {
-          "platform": "huggingface_blog",
-          "first_seen_at": "2026-11-10T00:00:00+00:00",
-          "item_count": 4,
-          "max_hot_score": 75.8
-        },
-        {
-          "platform": "robot_report",
-          "first_seen_at": "2026-11-25T17:00:07+00:00",
-          "item_count": 1,
-          "max_hot_score": 67.4
-        }
-      ],
-      "item_count": 5,
-      "platform_count": 2,
-      "first_seen_at": "2026-11-10T00:00:00+00:00",
-      "last_seen_at": "2026-12-01T09:12:15.143862+00:00",
-      "age_hours": 513.34,
-      "window_stage": "长尾衰退",
-      "scores": {
-        "resonance": 53.5,
-        "velocity": 41.54,
-        "emotion": 38.0,
-        "blue_ocean": 92.0,
-        "fit": 53.0
-      },
-      "total_score": 53.14,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3143,
-      "cluster_key": "620283ca7b92dc8e7e6c9387",
-      "title": "小米YU7GT官宣将涨价",
-      "category": "短视频热榜",
-      "first_platform": "douyin",
-      "platforms": [
-        "douyin"
-      ],
-      "spread_path": [
-        {
-          "platform": "douyin",
-          "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
-          "item_count": 1,
-          "max_hot_score": 85.52
-        }
-      ],
-      "item_count": 1,
-      "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.223778+00:00",
-      "age_hours": 0.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 22.0,
-        "velocity": 75.15,
-        "emotion": 52.0,
-        "blue_ocean": 92.0,
-        "fit": 35.0
-      },
-      "total_score": 53.09,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3144,
-      "cluster_key": "9ea01133e1d159a3f558346b",
-      "title": "2026年官宣离婚的明星",
-      "category": "社媒热榜",
-      "first_platform": "weibo",
-      "platforms": [
-        "weibo"
-      ],
-      "spread_path": [
-        {
-          "platform": "weibo",
-          "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-          "item_count": 1,
-          "max_hot_score": 70.16
-        }
-      ],
-      "item_count": 1,
-      "platform_count": 1,
-      "first_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.208039+00:00",
-      "age_hours": 0.14,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 22.0,
-        "velocity": 91.71,
-        "emotion": 41.0,
-        "blue_ocean": 78.0,
-        "fit": 35.0
-      },
-      "total_score": 52.93,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
-    },
-    {
-      "id": 3145,
-      "cluster_key": "4537947d371257cda8735f09",
-      "title": "第21届中国经济论坛：推动经济持续向新向优向好发展",
-      "category": "财经资讯",
-      "first_platform": "chinanews_finance",
-      "platforms": [
-        "chinanews_finance",
-        "toutiao"
-      ],
-      "spread_path": [
-        {
-          "platform": "chinanews_finance",
-          "first_seen_at": "2026-12-01T06:42:27+00:00",
-          "item_count": 1,
-          "max_hot_score": 62.6
-        },
-        {
-          "platform": "toutiao",
-          "first_seen_at": "2026-12-01T08:09:29.032881+00:00",
-          "item_count": 1,
-          "max_hot_score": 34.54
-        }
-      ],
-      "item_count": 2,
-      "platform_count": 2,
-      "first_seen_at": "2026-12-01T06:42:27+00:00",
-      "last_seen_at": "2026-12-01T09:12:14.144993+00:00",
-      "age_hours": 2.64,
-      "window_stage": "萌芽期",
-      "scores": {
-        "resonance": 46.0,
-        "velocity": 56.57,
-        "emotion": 38.0,
-        "blue_ocean": 78.0,
-        "fit": 53.0
-      },
-      "total_score": 52.54,
-      "updated_at": "2026-12-01T09:20:37.389656+00:00"
+      "updated_at": "2026-12-01T10:34:34.157476+00:00"
     }
   ]
 }

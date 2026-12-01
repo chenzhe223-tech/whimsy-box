@@ -24,6 +24,10 @@ export const PLATFORM_LABELS: Record<string, string> = {
   arxiv_robotics: "arXiv cs.RO",
   jiqizhixin: "机器之心",
   qbitai: "量子位",
+  hackernews: "Hacker News",
+  github_ai: "GitHub 开源",
+  reddit_localllama: "r/LocalLLaMA",
+  reddit_robotics: "r/robotics",
 };
 
 export interface PlatformTheme {
@@ -56,6 +60,10 @@ export const PLATFORM_THEMES: Record<string, PlatformTheme> = {
   arxiv_robotics: { dot: "#7c3aed", bg: "rgba(124, 58, 237, 0.10)", text: "#6d28d9" },
   jiqizhixin: { dot: "#e11d48", bg: "rgba(225, 29, 72, 0.10)", text: "#be123c" },
   qbitai: { dot: "#ea580c", bg: "rgba(234, 88, 12, 0.10)", text: "#c2410c" },
+  hackernews: { dot: "#f97316", bg: "rgba(249, 115, 22, 0.12)", text: "#c2410c" },
+  github_ai: { dot: "#0f172a", bg: "rgba(15, 23, 42, 0.10)", text: "#1e293b" },
+  reddit_localllama: { dot: "#ef4444", bg: "rgba(239, 68, 68, 0.10)", text: "#b91c1c" },
+  reddit_robotics: { dot: "#0284c7", bg: "rgba(2, 132, 199, 0.10)", text: "#0369a1" },
 };
 
 export function getPlatformTheme(platform: string): PlatformTheme {

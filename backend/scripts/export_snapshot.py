@@ -7,8 +7,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.collectors.ai_radar import AI_SOURCE_IDS
+from app.collectors.horizon_sources import HORIZON_SOURCE_IDS
 from app.collectors.registry import registry
 from app.db.database import db
+from app.engine.horizon_digest import build_daily_digest
 from app.engine.scorer import rebuild_topic_clusters
 
 
@@ -24,11 +26,13 @@ async def export_static_api(out_dir: Path, collect_live: bool = True) -> None:
     rebuild_topic_clusters(database=db)
 
     sources = registry.list_sources(database=db)
-    ai_sources = [s for s in sources if s.source_id in AI_SOURCE_IDS]
+    target_ai_ids = set(AI_SOURCE_IDS) | set(HORIZON_SOURCE_IDS)
+    ai_sources = [s for s in sources if s.source_id in target_ai_ids]
     stats = db.get_stats()
     total_items, items = db.list_items(sort_by="hot_score", limit=120)
     ai_overview = db.get_ai_overview(ai_sources=ai_sources, limit=30)
     total_clusters, clusters = db.list_clusters(limit=40)
+    digest_payload = build_daily_digest(database=db, min_signal=6.5, limit=20)
     generated_at = datetime.now(timezone.utc).isoformat()
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -76,9 +80,13 @@ async def export_static_api(out_dir: Path, collect_live: bool = True) -> None:
     (out_dir / "radar.json").write_text(
         json.dumps(radar_payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    (out_dir / "digest.json").write_text(
+        json.dumps(digest_payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(
         f"[export_snapshot] Exported snapshot to {out_dir}: "
-        f"{len(items)} items, {ai_overview.total_ai_items} AI items, {len(clusters)} clusters."
+        f"{len(items)} items, {ai_overview.total_ai_items} AI items, {len(clusters)} clusters, "
+        f"{digest_payload['high_signal_count']} high-signal digest items."
     )
 
 

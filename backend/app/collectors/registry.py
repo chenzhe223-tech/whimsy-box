@@ -5,6 +5,7 @@ import time
 
 from app.collectors.ai_radar import build_ai_radar_collectors
 from app.collectors.base import BaseCollector
+from app.collectors.horizon_sources import build_horizon_collectors
 from app.collectors.hot_boards import build_default_hot_collectors
 from app.collectors.rss_news import build_default_rss_collectors
 from app.db.database import Database, db
@@ -17,6 +18,7 @@ class CollectorRegistry:
             *build_default_hot_collectors(),
             *build_default_rss_collectors(),
             *build_ai_radar_collectors(),
+            *build_horizon_collectors(),
         ]
         self._collectors: dict[str, BaseCollector] = {c.source_id: c for c in items}
 

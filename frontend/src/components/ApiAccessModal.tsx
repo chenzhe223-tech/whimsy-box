@@ -12,6 +12,10 @@ const STATIC_CDN_BASE = "https://chenzhe223-tech.github.io/whimsy-box/api/v1";
 
 export function ApiAccessModal({ open, onClose, onApiBaseSaved }: ApiAccessModalProps) {
   const [customUrl, setCustomUrl] = useState<string>(getApiBase());
+  const [webhookUrl, setWebhookUrl] = useState<string>("");
+  const [webhookType, setWebhookType] = useState<"feishu" | "wecom" | "slack" | "generic">("feishu");
+  const [webhookMsg, setWebhookMsg] = useState<string>("");
+  const [pushing, setPushing] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string>("");
   const [lang, setLang] = useState<"js" | "python" | "curl">("js");
 
@@ -78,6 +82,7 @@ curl -s "${activeEndpoint}" | jq '.stats, .ai.by_region'`,
             </div>
             {[
               { label: "全量雷达汇总 (radar.json)", url: `${STATIC_CDN_BASE}/radar.json` },
+              { label: "Horizon 每日高信号精编早报 (digest.json)", url: `${STATIC_CDN_BASE}/digest.json` },
               { label: "全球/中美 AI 专栏 (ai.json)", url: `${STATIC_CDN_BASE}/ai.json` },
               { label: "全网热点流 (items.json)", url: `${STATIC_CDN_BASE}/items.json` },
               { label: "五维趋势雷达簇 (clusters.json)", url: `${STATIC_CDN_BASE}/clusters.json` },
@@ -170,6 +175,57 @@ curl -s "${activeEndpoint}" | jq '.stats, .ai.by_region'`,
                 保存并重连
               </button>
             </div>
+          </div>
+
+          {/* 4. Horizon Webhook 每日早报主动推送 */}
+          <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="panel-title">方式 C：Horizon Webhook 每日高信号早报推送（飞书 / 企微 / Slack）</div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <select
+                className="select-pill"
+                value={webhookType}
+                onChange={(e) => setWebhookType(e.target.value as "feishu" | "wecom" | "slack" | "generic")}
+              >
+                <option value="feishu">飞书机器人</option>
+                <option value="wecom">企业微信机器人</option>
+                <option value="slack">Slack Webhook</option>
+                <option value="generic">通用 JSON Webhook</option>
+              </select>
+              <input
+                className="search-input"
+                style={{ flex: 1, minWidth: 200 }}
+                placeholder="粘贴飞书 / 企微 / Slack Webhook URL"
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-teal"
+                disabled={pushing || !webhookUrl.trim()}
+                onClick={async () => {
+                  setPushing(true);
+                  setWebhookMsg("");
+                  try {
+                    const base = getApiBase();
+                    const res = await fetch(`${base}/api/digest/push`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ webhook_url: webhookUrl.trim(), channel_type: webhookType }),
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const data = await res.json();
+                    setWebhookMsg(data.ok ? "推送成功！请查收每日高信号早报。" : `推送返回 HTTP ${data.status_code}`);
+                  } catch (err) {
+                    setWebhookMsg(`推送需连接实时后端（本地或云端 FastAPI）：${err instanceof Error ? err.message : String(err)}`);
+                  } finally {
+                    setPushing(false);
+                  }
+                }}
+              >
+                {pushing ? "推送中..." : "立即推送早报"}
+              </button>
+            </div>
+            {webhookMsg && <div style={{ fontSize: 12, color: "var(--accent)" }}>{webhookMsg}</div>}
           </div>
         </div>
       </div>

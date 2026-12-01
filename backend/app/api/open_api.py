@@ -6,9 +6,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 
 from app.collectors.ai_radar import AI_SOURCE_IDS
+from app.collectors.horizon_sources import HORIZON_SOURCE_IDS
 from app.collectors.registry import registry
 from app.core.config import settings
 from app.db.database import db
+from app.engine.horizon_digest import build_daily_digest
 
 open_router = APIRouter(prefix="/api/v1", tags=["davylab-open-api"])
 
@@ -29,6 +31,7 @@ async def get_api_manifest() -> dict[str, Any]:
         "auth": "optional X-API-Key header (enabled when WHIMSY_OPEN_API_KEY is set)",
         "endpoints": {
             "radar": "/api/v1/radar",
+            "digest": "/api/v1/digest?min_signal=6.5&limit=20",
             "items": "/api/v1/items?category=&region=&sub_sector=&q=&limit=50",
             "ai": "/api/v1/ai?sub_sector=&hours=72&limit=30",
             "clusters": "/api/v1/clusters?window_stage=&min_platforms=&limit=30",
@@ -36,6 +39,7 @@ async def get_api_manifest() -> dict[str, Any]:
         },
         "static_cdn_endpoints": {
             "radar": "https://chenzhe223-tech.github.io/whimsy-box/api/v1/radar.json",
+            "digest": "https://chenzhe223-tech.github.io/whimsy-box/api/v1/digest.json",
             "items": "https://chenzhe223-tech.github.io/whimsy-box/api/v1/items.json",
             "ai": "https://chenzhe223-tech.github.io/whimsy-box/api/v1/ai.json",
             "clusters": "https://chenzhe223-tech.github.io/whimsy-box/api/v1/clusters.json",
@@ -153,3 +157,12 @@ async def get_open_briefs(
         "total": len(full_briefs),
         "briefs": full_briefs,
     }
+
+
+@open_router.get("/digest", dependencies=[Depends(_verify_open_api_key)])
+async def get_open_digest(
+    min_signal: float = Query(default=6.5, ge=1.0, le=10.0),
+    limit: int = Query(default=20, ge=1, le=50),
+) -> dict[str, Any]:
+    """Horizon 风格每日高信号（0-10 降噪评分）精编简报。"""
+    return build_daily_digest(database=db, min_signal=min_signal, limit=limit)

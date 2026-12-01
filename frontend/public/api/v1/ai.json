@@ -1,57 +1,37 @@
 {
   "schema": "davylab.whimsybox.ai.v1",
   "brand": "DAVYLAB",
-  "generated_at": "2026-12-01T09:20:37.422459+00:00",
-  "total_ai_items": 127,
+  "generated_at": "2026-12-01T10:34:34.196635+00:00",
+  "total_ai_items": 159,
   "by_region": {
-    "US": 95,
-    "CN": 32,
-    "GLOBAL": 0
+    "US": 102,
+    "CN": 35,
+    "GLOBAL": 22
   },
   "by_sub_sector": {
-    "AI应用与生态": 28,
-    "具身智能与机器人": 23,
-    "大模型与Agent": 62,
+    "AI应用与生态": 29,
+    "具身智能与机器人": 47,
+    "大模型与Agent": 65,
     "投融资与政策": 4,
-    "算力芯片与产业": 10
+    "算力芯片与产业": 14
   },
   "by_platform": {
     "bilibili": 2,
-    "robot_report": 15,
+    "arxiv_robotics": 25,
     "huggingface_blog": 25,
-    "openai_news": 25,
     "techcrunch_ai": 22,
-    "qbitai": 10,
-    "toutiao": 9,
+    "robot_report": 15,
+    "openai_news": 25,
+    "qbitai": 12,
+    "toutiao": 13,
     "chinanews_finance": 8,
-    "sspai": 3,
     "weibo": 5,
+    "sspai": 3,
     "chinanews_ent": 1,
+    "douyin": 1,
     "chinanews": 2
   },
   "us_items": [
-    {
-      "id": 1056,
-      "item_hash": "8d8636e472527bd7e4f9258c2f210c56",
-      "source_id": "ai_us_robotreport",
-      "platform": "robot_report",
-      "category": "AI与具身智能",
-      "title": "How Generative Bionics built a humanoid robot in six months",
-      "summary": "Generative Bionics is building humanoid robots that combine human biomechanics, physical AI, and industrial speed. The post How Generative Bionics built a humanoid robot in six months appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/how-generative-bionics-built-a-humanoid-robot-in-six-months/",
-      "author": "The Robot Report Staff",
-      "rank": 1,
-      "hot_score": 75.8,
-      "metrics": {
-        "feed_url": "https://www.therobotreport.com/feed/",
-        "region": "US",
-        "sub_sector": "具身智能与机器人"
-      },
-      "region": "US",
-      "sub_sector": "具身智能与机器人",
-      "published_at": "2026-12-01T05:34:29+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
-    },
     {
       "id": 1071,
       "item_hash": "00b805307a9cf37be4987b1fbd8236c7",
@@ -72,29 +52,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T22:15:02+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1031,
-      "item_hash": "dbf8f734d42cf62b6d72c8f662b6faa4",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "Netomi unlocks the agentic web for the enterprise",
-      "summary": "Netomi’s Agentic Digital Experience Studio uses OpenAI’s frontier intelligence to shape a brand’s digital world as each customer explores it.",
-      "url": "https://openai.com/business/customer-stories/netomi-2026",
-      "author": "OpenAI News (US)",
-      "rank": 1,
-      "hot_score": 75.8,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-30T08:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1011,
@@ -116,7 +74,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T21:17:40+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
       "id": 1356,
@@ -138,7 +96,7 @@
       "region": "US",
       "sub_sector": "投融资与政策",
       "published_at": "2026-12-01T08:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
       "id": 2061,
@@ -160,20 +118,20 @@
       "region": "US",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-12-01T08:30:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
-      "id": 1057,
-      "item_hash": "dcde252914076d815da451862c6de34c",
+      "id": 1056,
+      "item_hash": "8d8636e472527bd7e4f9258c2f210c56",
       "source_id": "ai_us_robotreport",
       "platform": "robot_report",
       "category": "AI与具身智能",
-      "title": "MassRobotics, AWS, NVIDIA seeking physical AI startups",
-      "summary": "The third Physical AI Fellowship will help robotics startups accelerate development and commercialization through hands-on engineering support, expert mentorship, and up to $200,000 in AWS credits. The post MassRobotics, AWS, NVIDIA seeking physical AI startups appeared first on…",
-      "url": "https://www.therobotreport.com/massrobotics-aws-nvidia-seeking-physical-ai-startups/",
+      "title": "How Generative Bionics built a humanoid robot in six months",
+      "summary": "Generative Bionics is building humanoid robots that combine human biomechanics, physical AI, and industrial speed. The post How Generative Bionics built a humanoid robot in six months appeared first on The Robot Report .",
+      "url": "https://www.therobotreport.com/how-generative-bionics-built-a-humanoid-robot-in-six-months/",
       "author": "The Robot Report Staff",
-      "rank": 2,
-      "hot_score": 74.6,
+      "rank": 1,
+      "hot_score": 75.8,
       "metrics": {
         "feed_url": "https://www.therobotreport.com/feed/",
         "region": "US",
@@ -181,8 +139,52 @@
       },
       "region": "US",
       "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-30T21:27:48+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "published_at": "2026-12-01T05:34:29+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1031,
+      "item_hash": "dbf8f734d42cf62b6d72c8f662b6faa4",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "Netomi unlocks the agentic web for the enterprise",
+      "summary": "Netomi’s Agentic Digital Experience Studio uses OpenAI’s frontier intelligence to shape a brand’s digital world as each customer explores it.",
+      "url": "https://openai.com/business/customer-stories/netomi-2026",
+      "author": "OpenAI News (US)",
+      "rank": 1,
+      "hot_score": 75.8,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-30T08:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
+    },
+    {
+      "id": 3167,
+      "item_hash": "2645ad9a0de7183068634588c2b42332",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Watch, Learn, Assist: Unlocking Autonomous Prosthetic Manipulation via Imitation Learning",
+      "summary": "arXiv:2611.37972v1 Announce Type: new Abstract: Object grasping and manipulation with a prosthetic hand remain challenging for individuals with transradial limb loss, particularly when multiple prosthetic degrees of freedom must be coordinated. We present a framework for autonom…",
+      "url": "https://arxiv.org/abs/2611.37972",
+      "author": "Martina Columbaro, Federico Vasile, Nicol\\`o Boccardo, Lorenzo Natale",
+      "rank": 2,
+      "hot_score": 74.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "US",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "US",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1072,
@@ -204,29 +206,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T16:17:39+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1032,
-      "item_hash": "bda5e343d53d47f425adaf844ccbeda2",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "People must remain in control of the future",
-      "summary": "OpenAI proposes a starting point for shared AI safety standards to help ensure people remain in control as AI becomes more capable.",
-      "url": "https://openai.com/index/people-must-remain-in-control-of-the-future",
-      "author": "OpenAI News (US)",
-      "rank": 2,
-      "hot_score": 74.6,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-30T00:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1012,
@@ -248,7 +228,51 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T20:09:28+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
+    },
+    {
+      "id": 1057,
+      "item_hash": "dcde252914076d815da451862c6de34c",
+      "source_id": "ai_us_robotreport",
+      "platform": "robot_report",
+      "category": "AI与具身智能",
+      "title": "MassRobotics, AWS, NVIDIA seeking physical AI startups",
+      "summary": "The third Physical AI Fellowship will help robotics startups accelerate development and commercialization through hands-on engineering support, expert mentorship, and up to $200,000 in AWS credits. The post MassRobotics, AWS, NVIDIA seeking physical AI startups appeared first on…",
+      "url": "https://www.therobotreport.com/massrobotics-aws-nvidia-seeking-physical-ai-startups/",
+      "author": "The Robot Report Staff",
+      "rank": 2,
+      "hot_score": 74.6,
+      "metrics": {
+        "feed_url": "https://www.therobotreport.com/feed/",
+        "region": "US",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "US",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-11-30T21:27:48+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1032,
+      "item_hash": "bda5e343d53d47f425adaf844ccbeda2",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "People must remain in control of the future",
+      "summary": "OpenAI proposes a starting point for shared AI safety standards to help ensure people remain in control as AI becomes more capable.",
+      "url": "https://openai.com/index/people-must-remain-in-control-of-the-future",
+      "author": "OpenAI News (US)",
+      "rank": 2,
+      "hot_score": 74.6,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-30T00:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
     },
     {
       "id": 882,
@@ -260,7 +284,7 @@
       "summary": "直接瞄准“后量子密码”，并非传闻中的RSA/ECC问题",
       "url": "https://www.qbitai.com/2026/12/514115.html",
       "author": "梦晨",
-      "rank": 2,
+      "rank": 4,
       "hot_score": 74.6,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -270,29 +294,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-12-01T04:01:15+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
-    },
-    {
-      "id": 1058,
-      "item_hash": "fe12f0ffc9f538fc73ef8b5b076351ad",
-      "source_id": "ai_us_robotreport",
-      "platform": "robot_report",
-      "category": "AI与具身智能",
-      "title": "China imposes export controls on robotics",
-      "summary": "China's new export controls on certain robots, components, software, and enabling technologies could disrupt global supply chains and complicate international robotics relations. The post China imposes export controls on robotics appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/china-imposes-export-controls-on-robotics/",
-      "author": "Brianna Wessling",
-      "rank": 3,
-      "hot_score": 73.4,
-      "metrics": {
-        "feed_url": "https://www.therobotreport.com/feed/",
-        "region": "US",
-        "sub_sector": "具身智能与机器人"
-      },
-      "region": "US",
-      "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-30T21:04:29+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 1073,
@@ -314,29 +316,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T15:10:01+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1033,
-      "item_hash": "052efecea636ef2fe5c6c5d8e850d262",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "Smart Biz iT builds a cyber coach for small businesses with dots",
-      "summary": "Founder Shawn Thornton’s dot coordinates tasks and follow-ups and catches issues, helping his small team serve clients while developing SecuriNav.",
-      "url": "https://openai.com/business/customer-stories/smart-biz-it-dots",
-      "author": "OpenAI News (US)",
-      "rank": 3,
-      "hot_score": 73.4,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-30T00:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1013,
@@ -358,20 +338,20 @@
       "region": "US",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T17:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
-      "id": 1059,
-      "item_hash": "74402690a62994d50926535fcc14bb87",
+      "id": 1058,
+      "item_hash": "fe12f0ffc9f538fc73ef8b5b076351ad",
       "source_id": "ai_us_robotreport",
       "platform": "robot_report",
       "category": "AI与具身智能",
-      "title": "Why humanoids need more than position feedback",
-      "summary": "Humanoid developers must look beyond traditional position feedback and consider how direct force and torque sensing can improve locomotion, dexterity, safety, and real-time control. The post Why humanoids need more than position feedback appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/why-humanoids-need-more-than-position-feedback/",
-      "author": "Kyle R. Stone",
-      "rank": 4,
-      "hot_score": 72.2,
+      "title": "China imposes export controls on robotics",
+      "summary": "China's new export controls on certain robots, components, software, and enabling technologies could disrupt global supply chains and complicate international robotics relations. The post China imposes export controls on robotics appeared first on The Robot Report .",
+      "url": "https://www.therobotreport.com/china-imposes-export-controls-on-robotics/",
+      "author": "Brianna Wessling",
+      "rank": 3,
+      "hot_score": 73.4,
       "metrics": {
         "feed_url": "https://www.therobotreport.com/feed/",
         "region": "US",
@@ -379,8 +359,30 @@
       },
       "region": "US",
       "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-30T18:22:07+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "published_at": "2026-11-30T21:04:29+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1033,
+      "item_hash": "052efecea636ef2fe5c6c5d8e850d262",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "Smart Biz iT builds a cyber coach for small businesses with dots",
+      "summary": "Founder Shawn Thornton’s dot coordinates tasks and follow-ups and catches issues, helping his small team serve clients while developing SecuriNav.",
+      "url": "https://openai.com/business/customer-stories/smart-biz-it-dots",
+      "author": "OpenAI News (US)",
+      "rank": 3,
+      "hot_score": 73.4,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-30T00:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
     },
     {
       "id": 1074,
@@ -402,29 +404,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T13:56:10+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1034,
-      "item_hash": "c5e91e7857d62b96ae589ea9ff04ac6a",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "GPT-6 models demonstrate intrinsic protein-design capabilities",
-      "summary": "GPT-6 models design protein structures and sequences using reasoning and code. Lab tests found evidence of binding across five targets.",
-      "url": "https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities",
-      "author": "OpenAI News (US)",
-      "rank": 4,
-      "hot_score": 72.2,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-24T13:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1014,
@@ -446,20 +426,20 @@
       "region": "US",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T16:44:41+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
-      "id": 1060,
-      "item_hash": "1c838cefdedbde69df94781305fe808f",
+      "id": 1059,
+      "item_hash": "74402690a62994d50926535fcc14bb87",
       "source_id": "ai_us_robotreport",
       "platform": "robot_report",
       "category": "AI与具身智能",
-      "title": "Can robots help America build nuclear reactors faster?",
-      "summary": "The U.S. is struggling to build nuclear reactors as quickly as China, but Everstar believes robotics could help close the gap. The post Can robots help America build nuclear reactors faster? appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/can-robots-help-america-build-nuclear-reactors-faster/",
-      "author": "Brianna Wessling",
-      "rank": 5,
-      "hot_score": 71.0,
+      "title": "Why humanoids need more than position feedback",
+      "summary": "Humanoid developers must look beyond traditional position feedback and consider how direct force and torque sensing can improve locomotion, dexterity, safety, and real-time control. The post Why humanoids need more than position feedback appeared first on The Robot Report .",
+      "url": "https://www.therobotreport.com/why-humanoids-need-more-than-position-feedback/",
+      "author": "Kyle R. Stone",
+      "rank": 4,
+      "hot_score": 72.2,
       "metrics": {
         "feed_url": "https://www.therobotreport.com/feed/",
         "region": "US",
@@ -467,8 +447,30 @@
       },
       "region": "US",
       "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-30T17:35:20+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "published_at": "2026-11-30T18:22:07+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1034,
+      "item_hash": "c5e91e7857d62b96ae589ea9ff04ac6a",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "GPT-6 models demonstrate intrinsic protein-design capabilities",
+      "summary": "GPT-6 models design protein structures and sequences using reasoning and code. Lab tests found evidence of binding across five targets.",
+      "url": "https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities",
+      "author": "OpenAI News (US)",
+      "rank": 4,
+      "hot_score": 72.2,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-24T13:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
     },
     {
       "id": 1075,
@@ -490,29 +492,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T11:16:32+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1035,
-      "item_hash": "f563d96632ee172788086187158d216a",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "Searching for distant planets with Astra",
-      "summary": "See how two amateur astronomers used Codex and Astra to find potential exoplanets in public data from NASA’s Kepler and TESS space telescopes.",
-      "url": "https://openai.com/index/searching-for-distant-planets-with-astra",
-      "author": "OpenAI News (US)",
-      "rank": 5,
-      "hot_score": 71.0,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-24T11:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1015,
@@ -534,20 +514,20 @@
       "region": "US",
       "sub_sector": "算力芯片与产业",
       "published_at": "2026-11-30T16:15:45+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
-      "id": 1061,
-      "item_hash": "6f2149b5e9c724e25b305e880d5c2973",
+      "id": 1060,
+      "item_hash": "1c838cefdedbde69df94781305fe808f",
       "source_id": "ai_us_robotreport",
       "platform": "robot_report",
       "category": "AI与具身智能",
-      "title": "GXO doubling down on robotics in 2027",
-      "summary": "GXO didn't disclose which providers it would increase deployments with, but let's take a look at the existing technologies in its portfolio. The post GXO doubling down on robotics in 2027 appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/gxo-doubling-down-on-robotics-in-2027/",
+      "title": "Can robots help America build nuclear reactors faster?",
+      "summary": "The U.S. is struggling to build nuclear reactors as quickly as China, but Everstar believes robotics could help close the gap. The post Can robots help America build nuclear reactors faster? appeared first on The Robot Report .",
+      "url": "https://www.therobotreport.com/can-robots-help-america-build-nuclear-reactors-faster/",
       "author": "Brianna Wessling",
-      "rank": 6,
-      "hot_score": 69.8,
+      "rank": 5,
+      "hot_score": 71.0,
       "metrics": {
         "feed_url": "https://www.therobotreport.com/feed/",
         "region": "US",
@@ -555,8 +535,30 @@
       },
       "region": "US",
       "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-27T13:56:43+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "published_at": "2026-11-30T17:35:20+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1035,
+      "item_hash": "f563d96632ee172788086187158d216a",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "Searching for distant planets with Astra",
+      "summary": "See how two amateur astronomers used Codex and Astra to find potential exoplanets in public data from NASA’s Kepler and TESS space telescopes.",
+      "url": "https://openai.com/index/searching-for-distant-planets-with-astra",
+      "author": "OpenAI News (US)",
+      "rank": 5,
+      "hot_score": 71.0,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-24T11:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
     },
     {
       "id": 1076,
@@ -578,29 +580,7 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-27T00:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
-    },
-    {
-      "id": 1036,
-      "item_hash": "aa40696574c8251ac401339043e75db6",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
-      "category": "AI与具身智能",
-      "title": "How Intentful uses dots to make more time for growth",
-      "summary": "Marina Petrova’s dot Aria helps research websites and build proposals, while proactively flagging messages and resolving issues.",
-      "url": "https://openai.com/business/customer-stories/intentful-dots",
-      "author": "OpenAI News (US)",
-      "rank": 6,
-      "hot_score": 69.8,
-      "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
-        "region": "US",
-        "sub_sector": "大模型与Agent"
-      },
-      "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-24T00:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
       "id": 1016,
@@ -622,20 +602,20 @@
       "region": "US",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-11-30T15:59:45+00:00",
-      "fetched_at": "2026-12-01T09:12:14.621607+00:00"
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     },
     {
-      "id": 1062,
-      "item_hash": "47586c20ef3cfc420c8da76813dfbbe0",
+      "id": 1061,
+      "item_hash": "6f2149b5e9c724e25b305e880d5c2973",
       "source_id": "ai_us_robotreport",
       "platform": "robot_report",
       "category": "AI与具身智能",
-      "title": "How Vention is cutting factory programming from weeks to minutes",
-      "summary": "Etienne Lacroix explains why AI deployment—not just better models—will define the future of industrial automation. The post How Vention is cutting factory programming from weeks to minutes appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/how-vention-is-cutting-factory-programming-from-weeks-to-minutes/",
-      "author": "The Robot Report Staff",
-      "rank": 7,
-      "hot_score": 68.6,
+      "title": "GXO doubling down on robotics in 2027",
+      "summary": "GXO didn't disclose which providers it would increase deployments with, but let's take a look at the existing technologies in its portfolio. The post GXO doubling down on robotics in 2027 appeared first on The Robot Report .",
+      "url": "https://www.therobotreport.com/gxo-doubling-down-on-robotics-in-2027/",
+      "author": "Brianna Wessling",
+      "rank": 6,
+      "hot_score": 69.8,
       "metrics": {
         "feed_url": "https://www.therobotreport.com/feed/",
         "region": "US",
@@ -643,8 +623,30 @@
       },
       "region": "US",
       "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-25T18:24:42+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "published_at": "2026-11-27T13:56:43+00:00",
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 1036,
+      "item_hash": "aa40696574c8251ac401339043e75db6",
+      "source_id": "ai_us_openai",
+      "platform": "openai_news",
+      "category": "AI与具身智能",
+      "title": "How Intentful uses dots to make more time for growth",
+      "summary": "Marina Petrova’s dot Aria helps research websites and build proposals, while proactively flagging messages and resolving issues.",
+      "url": "https://openai.com/business/customer-stories/intentful-dots",
+      "author": "OpenAI News (US)",
+      "rank": 6,
+      "hot_score": 69.8,
+      "metrics": {
+        "feed_url": "https://openai.com/news/rss.xml",
+        "region": "US",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "US",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-11-24T00:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:14.815734+00:00"
     },
     {
       "id": 1077,
@@ -666,29 +668,29 @@
       "region": "US",
       "sub_sector": "算力芯片与产业",
       "published_at": "2026-11-26T11:37:17+00:00",
-      "fetched_at": "2026-12-01T09:12:15.094314+00:00"
+      "fetched_at": "2026-12-01T10:32:15.015743+00:00"
     },
     {
-      "id": 1037,
-      "item_hash": "ab11df7996f6a67660c539d4aa250dda",
-      "source_id": "ai_us_openai",
-      "platform": "openai_news",
+      "id": 1017,
+      "item_hash": "a8290cf362975e4a3628a00ff028eaa7",
+      "source_id": "ai_us_techcrunch",
+      "platform": "techcrunch_ai",
       "category": "AI与具身智能",
-      "title": "Clay helps sales teams win with Codex and ChatGPT",
-      "summary": "ChatGPT and Codex integrations help Clay’s users research deals and turn data into go-to-market plays, with GPT-6 models handling the reasoning.",
-      "url": "https://openai.com/business/customer-stories/clay-plugins-openai",
-      "author": "OpenAI News (US)",
-      "rank": 7,
+      "title": "Taiwan’s Gigabyte says Nvidia servers reportedly in China were shipped to Malaysia",
+      "summary": "Gigabyte says an Nvidia AI servers reportedly found in China were originally shipped to a Malaysian customer.",
+      "url": "https://techcrunch.com/2026/11/30/taiwans-gigabyte-says-nvidia-server-reportedly-in-china-was-shipped-to-malaysia/",
+      "author": "Kate Park",
+      "rank": 9,
       "hot_score": 68.6,
       "metrics": {
-        "feed_url": "https://openai.com/news/rss.xml",
+        "feed_url": "https://techcrunch.com/category/artificial-intelligence/feed/",
         "region": "US",
-        "sub_sector": "大模型与Agent"
+        "sub_sector": "算力芯片与产业"
       },
       "region": "US",
-      "sub_sector": "大模型与Agent",
-      "published_at": "2026-11-24T00:00:00+00:00",
-      "fetched_at": "2026-12-01T09:12:14.947917+00:00"
+      "sub_sector": "算力芯片与产业",
+      "published_at": "2026-11-30T15:45:19+00:00",
+      "fetched_at": "2026-12-01T10:32:14.892503+00:00"
     }
   ],
   "cn_items": [
@@ -724,7 +726,7 @@
       "summary": "12 月 1 日，哔哩哔哩宣布推出AI开源先锋计划",
       "url": "https://www.qbitai.com/2026/12/514127.html",
       "author": "量子位的朋友们",
-      "rank": 1,
+      "rank": 3,
       "hot_score": 75.8,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -734,7 +736,51 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-12-01T05:02:59+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
+    },
+    {
+      "id": 3731,
+      "item_hash": "5045be895dd75d2cf26cc21480e39020",
+      "source_id": "ai_cn_qbitai",
+      "platform": "qbitai",
+      "category": "AI与具身智能",
+      "title": "阶跃发布全新旗舰Step 5，1T以下全球第一！5块钱直出《饥饿游戏》宣传片",
+      "summary": "用更少的Token，兑现更强的智能。",
+      "url": "https://www.qbitai.com/2026/12/514193.html",
+      "author": "Jay",
+      "rank": 1,
+      "hot_score": 75.8,
+      "metrics": {
+        "feed_url": "https://www.qbitai.com/feed",
+        "region": "CN",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "CN",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-12-01T09:39:13+00:00",
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
+    },
+    {
+      "id": 3732,
+      "item_hash": "bc799a47b2c9a2f0e0a6f0d6e20e86b6",
+      "source_id": "ai_cn_qbitai",
+      "platform": "qbitai",
+      "category": "AI与具身智能",
+      "title": "把GPT-6.2级视觉能力塞进0.5B模型！百度开源新作卷疯了",
+      "summary": "梗图、论文、CAD工程图全能重绘，还能拆开改",
+      "url": "https://www.qbitai.com/2026/12/514133.html",
+      "author": "一水",
+      "rank": 2,
+      "hot_score": 74.6,
+      "metrics": {
+        "feed_url": "https://www.qbitai.com/feed",
+        "region": "CN",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "CN",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-12-01T09:25:58+00:00",
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 883,
@@ -746,7 +792,7 @@
       "summary": "当大模型开始理解材料、结构与工艺，制造业下一幕正在开场",
       "url": "https://www.qbitai.com/2026/12/514071.html",
       "author": "思邈",
-      "rank": 3,
+      "rank": 5,
       "hot_score": 73.4,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -756,7 +802,7 @@
       "region": "CN",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-12-01T03:45:57+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 884,
@@ -768,7 +814,7 @@
       "summary": "不必从头训模型",
       "url": "https://www.qbitai.com/2026/12/514038.html",
       "author": "梦瑶",
-      "rank": 4,
+      "rank": 6,
       "hot_score": 72.2,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -778,7 +824,7 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-12-01T00:40:23+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 885,
@@ -790,7 +836,7 @@
       "summary": "全球AI前沿研究，又盯上了游戏",
       "url": "https://www.qbitai.com/2026/12/514008.html",
       "author": "闻乐",
-      "rank": 5,
+      "rank": 7,
       "hot_score": 71.0,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -800,7 +846,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-12-01T00:33:12+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 886,
@@ -812,7 +858,7 @@
       "summary": "11月28日，WISE2026商业之王大会在北京亦庄收官。",
       "url": "https://www.qbitai.com/2026/11/513962.html",
       "author": "量子位的朋友们",
-      "rank": 6,
+      "rank": 8,
       "hot_score": 69.8,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -822,7 +868,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T14:43:33+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 887,
@@ -834,7 +880,7 @@
       "summary": "",
       "url": "https://www.qbitai.com/2026/11/513919.html",
       "author": "听雨",
-      "rank": 7,
+      "rank": 9,
       "hot_score": 68.6,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -844,7 +890,7 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T08:52:41+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 227,
@@ -856,17 +902,17 @@
       "summary": "然后接下来第二章可能不做噢，可能有空会直接做第五章的内容，要出的话就是一整章直接出了，不过也是随缘了 不是很懂日语噢，可能会有些日语的发音错误 然后因为除了学级裁判部分狛枝是没有配音的，所以用的AI的声音",
       "url": "https://www.bilibili.com/video/BV1f81QzkEmG",
       "author": "哦呼w",
-      "rank": 19,
+      "rank": 27,
       "hot_score": 67.97,
       "metrics": {
-        "view": 745614,
-        "like": 47365,
-        "reply": 1109
+        "view": 784871,
+        "like": 49288,
+        "reply": 1143
       },
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.164649+00:00"
+      "fetched_at": "2026-12-01T10:32:14.124594+00:00"
     },
     {
       "id": 888,
@@ -878,7 +924,7 @@
       "summary": "覆盖山东全省各级医疗卫生机构的省级医疗人工智能公共服务平台，正式迎来核心循证底座模型。",
       "url": "https://www.qbitai.com/2026/11/513915.html",
       "author": "量子位的朋友们",
-      "rank": 8,
+      "rank": 10,
       "hot_score": 67.4,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -888,7 +934,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T08:37:57+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 889,
@@ -910,7 +956,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T07:57:12+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T09:52:14.225672+00:00"
     },
     {
       "id": 619,
@@ -953,7 +999,7 @@
       "region": "CN",
       "sub_sector": "算力芯片与产业",
       "published_at": "2026-11-30T07:03:30+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T09:52:14.225672+00:00"
     },
     {
       "id": 441,
@@ -965,7 +1011,7 @@
       "summary": "A股收评：超3900只个股飘绿，三大指数集体收跌；房地产、石油天然气、海运上涨，稀土爆发；通信设备、半导体、文化传媒下跌，物理AI重挫",
       "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740619.shtml",
       "author": "中国新闻网·财经",
-      "rank": 23,
+      "rank": 26,
       "hot_score": 63.8,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
@@ -973,7 +1019,28 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-12-01T07:09:07+00:00",
-      "fetched_at": "2026-12-01T09:12:14.144993+00:00"
+      "fetched_at": "2026-12-01T10:32:14.056417+00:00"
+    },
+    {
+      "id": 2627,
+      "item_hash": "c8fc3cead983ef04c4fea07a5a35b873",
+      "source_id": "hot_weibo",
+      "platform": "weibo",
+      "category": "社媒热榜",
+      "title": "美AI巨头罕见一致同意推迟模型训练",
+      "summary": "热度 250914",
+      "url": "https://s.weibo.com/weibo?q=%E7%BE%8EAI%E5%B7%A8%E5%A4%B4%E7%BD%95%E8%A7%81%E4%B8%80%E8%87%B4%E5%90%8C%E6%84%8F%E6%8E%A8%E8%BF%9F%E6%A8%A1%E5%9E%8B%E8%AE%AD%E7%BB%83",
+      "author": "",
+      "rank": 30,
+      "hot_score": 62.71,
+      "metrics": {
+        "raw_heat": 250914,
+        "label": ""
+      },
+      "region": "CN",
+      "sub_sector": "AI应用与生态",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:32:14.198783+00:00"
     },
     {
       "id": 443,
@@ -985,7 +1052,7 @@
       "summary": "记者 陈涵旸",
       "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740613.shtml",
       "author": "中国新闻网·财经",
-      "rank": 25,
+      "rank": 28,
       "hot_score": 61.4,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
@@ -993,7 +1060,7 @@
       "region": "CN",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-12-01T07:06:25+00:00",
-      "fetched_at": "2026-12-01T09:12:14.144993+00:00"
+      "fetched_at": "2026-12-01T10:32:14.056417+00:00"
     },
     {
       "id": 64,
@@ -1005,7 +1072,7 @@
       "summary": "中新网温州12月1日电(张益聪 许航)民乐悠扬伴着瓯柑情景剧；国风巡礼遇见赛博机器人表演；游园市集分布研学打卡线路……浙江温州生态园围绕本土特产——瓯柑，打造特色IP，已经成为温州人的“独家记忆”，面向全国来客的“金字招牌”。",
       "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740563.shtml",
       "author": "中国新闻网·财经",
-      "rank": 29,
+      "rank": 30,
       "hot_score": 60.2,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
@@ -1013,7 +1080,7 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-12-01T06:32:51+00:00",
-      "fetched_at": "2026-12-01T09:12:14.144993+00:00"
+      "fetched_at": "2026-12-01T09:32:14.114192+00:00"
     },
     {
       "id": 210,
@@ -1022,40 +1089,19 @@
       "platform": "weibo",
       "category": "社媒热榜",
       "title": "突然意识到豆包就是傻妞",
-      "summary": "热度 176264",
+      "summary": "热度 262340",
       "url": "https://s.weibo.com/weibo?q=%E7%AA%81%E7%84%B6%E6%84%8F%E8%AF%86%E5%88%B0%E8%B1%86%E5%8C%85%E5%B0%B1%E6%98%AF%E5%82%BB%E5%A6%9E",
       "author": "",
-      "rank": 40,
+      "rank": 30,
       "hot_score": 59.55,
       "metrics": {
-        "raw_heat": 176264,
+        "raw_heat": 262340,
         "label": ""
       },
       "region": "CN",
       "sub_sector": "大模型与Agent",
       "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
-    },
-    {
-      "id": 2627,
-      "item_hash": "c8fc3cead983ef04c4fea07a5a35b873",
-      "source_id": "hot_weibo",
-      "platform": "weibo",
-      "category": "社媒热榜",
-      "title": "美AI巨头罕见一致同意推迟模型训练",
-      "summary": "热度 260200 · 新",
-      "url": "https://s.weibo.com/weibo?q=%E7%BE%8EAI%E5%B7%A8%E5%A4%B4%E7%BD%95%E8%A7%81%E4%B8%80%E8%87%B4%E5%90%8C%E6%84%8F%E6%8E%A8%E8%BF%9F%E6%A8%A1%E5%9E%8B%E8%AE%AD%E7%BB%83",
-      "author": "",
-      "rank": 22,
-      "hot_score": 59.45,
-      "metrics": {
-        "raw_heat": 260200,
-        "label": "新"
-      },
-      "region": "CN",
-      "sub_sector": "AI应用与生态",
-      "published_at": null,
-      "fetched_at": "2026-12-01T09:12:14.208039+00:00"
+      "fetched_at": "2026-12-01T09:32:14.140086+00:00"
     },
     {
       "id": 245,
@@ -1067,7 +1113,7 @@
       "summary": "Matrix首页推荐Matrix是少数派的写作社区，我们主张分享真实的产品体验，有实用价值的经验与思考。我们会不定期挑选Matrix最优质的文章，展示来自用户的最真实的体验和观点。文章代表作者个人观点 ... 查看全文",
       "url": "https://sspai.com/post/119669",
       "author": "玉树芝兰",
-      "rank": 6,
+      "rank": 7,
       "hot_score": 59.0,
       "metrics": {
         "feed_url": "https://sspai.com/feed"
@@ -1075,7 +1121,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T06:57:52+00:00",
-      "fetched_at": "2026-12-01T09:12:14.279122+00:00"
+      "fetched_at": "2026-12-01T10:32:15.047634+00:00"
     },
     {
       "id": 1131,
@@ -1087,7 +1133,7 @@
       "summary": "中新社广州12月1日电 2026年读懂中国国际会议(广州)“智能经济驱动绿色工业革命”专题论坛12月1日在广州举行，与会嘉宾围绕“如何让中国绿色工业带着智能方案走出去”展开讨论。",
       "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740669.shtml",
       "author": "中国新闻网·财经",
-      "rank": 16,
+      "rank": 19,
       "hot_score": 57.8,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
@@ -1095,7 +1141,7 @@
       "region": "CN",
       "sub_sector": "大模型与Agent",
       "published_at": "2026-12-01T07:53:29+00:00",
-      "fetched_at": "2026-12-01T09:12:14.144993+00:00"
+      "fetched_at": "2026-12-01T10:32:14.056417+00:00"
     },
     {
       "id": 66,
@@ -1147,7 +1193,7 @@
       "summary": "中新社香港11月30日电 (记者 张语洽)秋日的维多利亚港畔，海风轻拂。人工智能的崛起、碎片化与视觉化阅读的浪潮，一次次冲刷着文学价值的堤岸。面对这些时代追问，文学评论家、香港大学中文学院荣誉教授许子东却对文学的未来流露出从容与乐观。",
       "url": "https://www.chinanews.com.cn/cul/2026/11-30/10740224.shtml",
       "author": "中国新闻网·文娱",
-      "rank": 15,
+      "rank": 16,
       "hot_score": 50.6,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/culture.xml"
@@ -1155,7 +1201,7 @@
       "region": "CN",
       "sub_sector": "AI应用与生态",
       "published_at": "2026-11-30T12:00:48+00:00",
-      "fetched_at": "2026-12-01T09:12:14.247527+00:00"
+      "fetched_at": "2026-12-01T10:32:14.146043+00:00"
     },
     {
       "id": 2371,
@@ -1241,6 +1287,26 @@
       "fetched_at": "2026-12-01T07:15:41.018277+00:00"
     },
     {
+      "id": 3636,
+      "item_hash": "504cab4c8decf9b78d1444c12417e0d1",
+      "source_id": "hot_douyin",
+      "platform": "douyin",
+      "category": "短视频热榜",
+      "title": "全网爆火AI短剧工作流全公开",
+      "summary": "抖音热度值 7665137",
+      "url": "https://www.douyin.com/search/%E5%85%A8%E7%BD%91%E7%88%86%E7%81%ABAI%E7%9F%AD%E5%89%A7%E5%B7%A5%E4%BD%9C%E6%B5%81%E5%85%A8%E5%85%AC%E5%BC%80",
+      "author": "",
+      "rank": 36,
+      "hot_score": 40.97,
+      "metrics": {
+        "hot_value": 7665137
+      },
+      "region": "CN",
+      "sub_sector": "AI应用与生态",
+      "published_at": null,
+      "fetched_at": "2026-12-01T10:12:14.810772+00:00"
+    },
+    {
       "id": 21,
       "item_hash": "25491aa14bae1b69add5844f8948d98f",
       "source_id": "rss_chinanews_society",
@@ -1259,72 +1325,517 @@
       "sub_sector": "AI应用与生态",
       "published_at": "2026-12-01T02:49:01+00:00",
       "fetched_at": "2026-12-01T07:52:43.231969+00:00"
-    },
-    {
-      "id": 436,
-      "item_hash": "1cd01f26452fd95f803eec9bb7f2e3d8",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人去油田上班了",
-      "summary": "头条热度 323185",
-      "url": "https://www.toutiao.com/trending/7713941263820948018/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713941263820948018%22%2C%22hot_board_impr_id%22%3A%222026120115154158456F1D8189E7538907%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%8E%BB%E6%B2%B9%E7%94%B0%E4%B8%8A%E7%8F%AD%E4%BA%86%22%7D&rank=&style_id=40132&topic_id=7713941263820948018",
-      "author": "",
-      "rank": 36,
-      "hot_score": 38.22,
-      "metrics": {
-        "hot_value": 323185,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:15:41.265147+00:00"
-    },
-    {
-      "id": 636,
-      "item_hash": "b8fb0844877a6bac0d840193e955bbbd",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人出口限令哪些公司会受影响",
-      "summary": "头条热度 213886",
-      "url": "https://www.toutiao.com/trending/7714170899552800292/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2213%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714170899552800292%22%2C%22hot_board_impr_id%22%3A%222026120115311481A682D3899C52E37772%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%87%BA%E5%8F%A3%E9%99%90%E4%BB%A4%E5%93%AA%E4%BA%9B%E5%85%AC%E5%8F%B8%E4%BC%9A%E5%8F%97%E5%BD%B1%E5%93%8D%22%7D&rank=&style_id=40132&topic_id=7714170899552800292",
-      "author": "",
-      "rank": 36,
-      "hot_score": 37.86,
-      "metrics": {
-        "hot_value": 213886,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:31:13.961634+00:00"
-    },
-    {
-      "id": 23,
-      "item_hash": "28f63143f4bdc90a3758a5c2c0303401",
-      "source_id": "rss_chinanews_society",
-      "platform": "chinanews",
-      "category": "社会新闻",
-      "title": "广东校园食堂的“AI守门人”：当技术“不讲情面”，守护才最有温度",
-      "summary": "中新网广州12月1日电(记者 孙秋霞)在广东湛江，校园餐智慧监管平台依托内置的AI预警模型，可自动识别证件过期、库存异常、操作违规等风险，并将预警信息第一时间推送至监管部门核查处置。当AI成为校园食堂守门人，它守住的，恰恰是制度执行中那一点最容易被“人情”消解的刚性。",
-      "url": "https://www.chinanews.com.cn/sh/2026/12-01/10740429.shtml",
-      "author": "中国新闻网·社会",
-      "rank": 28,
-      "hot_score": 37.4,
-      "metrics": {
-        "feed_url": "https://www.chinanews.com.cn/rss/society.xml"
-      },
-      "region": "CN",
-      "sub_sector": "投融资与政策",
-      "published_at": "2026-12-01T02:34:26+00:00",
-      "fetched_at": "2026-12-01T07:52:43.231969+00:00"
     }
   ],
-  "global_items": [],
+  "global_items": [
+    {
+      "id": 3166,
+      "item_hash": "fc5ca3daa4d6a2594352d71162c498d5",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Shared-Policy Dual-Humanoid Object Carrying via an End-to-End Whole-Body Control Pipeline",
+      "summary": "arXiv:2611.37971v1 Announce Type: new Abstract: Humanoids that manipulate objects in human environments must coordinate locomotion, posture, arm motion and contact; when two humanoids carry one object, their motions are additionally coupled through the object. We present an end-…",
+      "url": "https://arxiv.org/abs/2611.37971",
+      "author": "Jie Wu",
+      "rank": 1,
+      "hot_score": 75.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3168,
+      "item_hash": "840ced45bec8ed538f79b1ce94c78e0d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Robot Operator: Social Robot Based on Large Language Model and Machine Learning for Real-time Phone Fraud Prevention",
+      "summary": "arXiv:2611.37973v1 Announce Type: new Abstract: In the work, the real-time fraud prevention was considered in the study, and the humanoid robot acts as an operator to answer the VoIP phone call in home scenario. In the training phase, the K-Means machine learning method was adop…",
+      "url": "https://arxiv.org/abs/2611.37973",
+      "author": "Chen-jun Liu, Bo-wei Hsu, Yi-cheng Liu, Guan-ru Lai, An-Te Tsai, Lyn Chao-ling Chen",
+      "rank": 3,
+      "hot_score": 73.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3169,
+      "item_hash": "4bafcf89463577c934038d62f7bfb63d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "How Many Futures Are Enough? Redundancy-Aware Effective Multimodality for End-to-End Autonomous Driving",
+      "summary": "arXiv:2611.37974v1 Announce Type: new Abstract: Multimodal end-to-end planners can generate multiple plausible trajectories for the same driving scene, yet increasing the number of candidates does not necessarily increase the diversity of represented futures. Different trajector…",
+      "url": "https://arxiv.org/abs/2611.37974",
+      "author": "Yongzhi Liu, Xiao Yang, Yushu Qiu, Dian Zhou, Jinchang Xu, Zibo Ku, Dehui Chen, Guodong Yin, Weichao Zhuang",
+      "rank": 4,
+      "hot_score": 72.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3170,
+      "item_hash": "fccbca2d363711db5f15412cca41c50a",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "EIPNet: Leveraging Inertial Measurements for Event-based 6-DoF Camera Relocalization",
+      "summary": "arXiv:2611.38076v1 Announce Type: new Abstract: Event cameras are attractive sensors for 6-DoF camera relocalization thanks to their high temporal resolution, high dynamic range, and robustness to motion blur. Most event platforms, including the DAVIS240C used in standard benchm…",
+      "url": "https://arxiv.org/abs/2611.38076",
+      "author": "Ahmed Tabia",
+      "rank": 5,
+      "hot_score": 71.0,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "大模型与Agent"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "大模型与Agent",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3171,
+      "item_hash": "f9374b379caf23328d3d910d7a2f4f56",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "SDF-BA: Geometric Bundle Adjustment in Signed Distance Fields for LiDAR SLAM",
+      "summary": "arXiv:2611.38137v1 Announce Type: new Abstract: Signed distance fields (SDFs) provide continuous representations for dense geometric mapping, but in conventional tracking and fusion pipelines, pose errors can become embedded in the reconstructed geometry when observations are in…",
+      "url": "https://arxiv.org/abs/2611.38137",
+      "author": "Yingyu Wang, Tiancheng Li, Lan Wu, Liang Zhao, Shoudong Huang",
+      "rank": 6,
+      "hot_score": 69.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3172,
+      "item_hash": "861efa1fa330f604db391f2a43db530b",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "RT$^2$C: Closing the Tactile Feedback Loop in Real-Time Chunking for Dexterous Manipulation",
+      "summary": "arXiv:2611.38170v1 Announce Type: new Abstract: Dexterous manipulation demands rapid, continuous adaptation to changing contact forces, yet current vision-language-action (VLA) models with chunked execution struggle to respond to tactile feedback within an action chunk. When per…",
+      "url": "https://arxiv.org/abs/2611.38170",
+      "author": "Xingyu Ji, Tutian Tang, Wanli Xing, Wensi Huang, Cewu Lu, Kaifeng Zhang, Qiaojun Yu",
+      "rank": 7,
+      "hot_score": 68.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3173,
+      "item_hash": "cb8d48a57eb1c9f8ffa24b7151fea338",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Focus4Dex: Action-Guided Visual Information Selection and Utilization for Dexterous Manipulation",
+      "summary": "arXiv:2611.38172v1 Announce Type: new Abstract: Recent progress in robotic hardware and foundation models has enabled sophisticated dexterous skills, including tool use and deformable object manipulation. However, while existing methods predominantly investigate tactile and forc…",
+      "url": "https://arxiv.org/abs/2611.38172",
+      "author": "Wensi Huang, Yangkun Zhu, Tutian Tang, Wanli Xing, Xingyu Ji, Yang Li, Feng Zhao, Kaifeng Zhang, Qiaojun Yu, Weinan Zhang",
+      "rank": 8,
+      "hot_score": 67.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3174,
+      "item_hash": "0004d844e172d06cddde61ecabcf5364",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Same Scene, Different Story: Evaluating Robot Perception Across Scene Phases in the Wild",
+      "summary": "arXiv:2611.38184v1 Announce Type: new Abstract: Robots increasingly pick perception models off the shelf, and their errors propagate to the actions that follow. Yet these models are ranked task by task on separate leaderboards, not on the same scene as a robot changes it. We pre…",
+      "url": "https://arxiv.org/abs/2611.38184",
+      "author": "Jishnu Jaykumar P, Itay Kadosh, Narendhiran Vijayakumar, Srinanditha Kamath, Sai Haneesh Allu, Govind Tyagi Rangappa, Animesh Maheshwari, Jikai Wang, Yu Xiang",
+      "rank": 9,
+      "hot_score": 66.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3175,
+      "item_hash": "798ded6f036c8260b21950c484b96f8d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Dex-S0: A Hand-Object Interaction Controller to Map Coarse Behaviors into Fine-Grained Actions",
+      "summary": "arXiv:2611.38281v1 Announce Type: new Abstract: While agentic models excel at generating coarse robotic behaviors, their direct application to dexterous manipulation is bottlenecked by a lack of precision and physical grounding. These high-level models successfully plan macro-in…",
+      "url": "https://arxiv.org/abs/2611.38281",
+      "author": "Anas Houssaini, Francois Hogan, Kenneth Shaw, Mustafa Mukadam, Nur Muhammad Mahi Shafiullah, Homanga Bharadhwaj, Jitendra Malik, Julen Urain",
+      "rank": 10,
+      "hot_score": 65.0,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3176,
+      "item_hash": "06f088de57de40d0be2425eb071aab48",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Learned Differentiable Physics for Planning with and Designing Deformable-manipulation Tools",
+      "summary": "arXiv:2611.38321v1 Announce Type: new Abstract: Model-based planning requires dynamics models that are accurate across a wide range of scene configurations. For problems like deformable object manipulation, analytic approaches are often too inaccurate, but learning-based techniq…",
+      "url": "https://arxiv.org/abs/2611.38321",
+      "author": "Nielsen Cugito, Kelsey R. Allen",
+      "rank": 11,
+      "hot_score": 63.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3177,
+      "item_hash": "9abf8800c2f7ec9e9ad056eeadbb5303",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "AnSER: Learning Ankle and Stepping Exploitation for Robust Humanoid Control based on Reduced-Order Representations",
+      "summary": "arXiv:2611.38331v1 Announce Type: new Abstract: This paper presents AnSER, an end-to-end reinforcement learning (RL) framework for robust bipedal locomotion that unifies footstep planning and whole-body control within a single policy. The policy jointly predicts stepping paramet…",
+      "url": "https://arxiv.org/abs/2611.38331",
+      "author": "Yashuai Yan, Tobias Egle, Christian Ott, Dongheui Lee",
+      "rank": 12,
+      "hot_score": 62.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3178,
+      "item_hash": "27a46eb34ae7e191e61d277e4611eab2",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Patronus: A Hybrid-Modular Neuro-Symbolic Architecture for Agentic Driving in Long-Tail Scenarios",
+      "summary": "arXiv:2611.38400v1 Announce Type: new Abstract: Automated vehicles still fail in the long tail of rare and ambiguous situations, where a conservative planner either breaks a rule unsafely or freezes in place. Vision language action models (VLAs) can reason about such scenes, but…",
+      "url": "https://arxiv.org/abs/2611.38400",
+      "author": "Meghna Pal",
+      "rank": 13,
+      "hot_score": 61.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3179,
+      "item_hash": "1cafb2695c9b1db94ab07eda7faf0b9f",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "When Experience Helps or Hinders: Sharing and Policy Reuse in Robot Learning",
+      "summary": "arXiv:2611.38411v1 Announce Type: new Abstract: Robots can improve through practice, reuse strategies that worked before, and learn from other robots. Combining these sources of experience seems a natural way to improve performance, but can they sometimes work against one anothe…",
+      "url": "https://arxiv.org/abs/2611.38411",
+      "author": "Chongwen Dong, Mithun Paul Saint-Germain, Carlo daCunha",
+      "rank": 14,
+      "hot_score": 60.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3181,
+      "item_hash": "f253a5d131bae323242340c36f626028",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "SafeCasa: A Benchmark Dataset for Physical Safety in Household Robotic Manipulation",
+      "summary": "arXiv:2611.38430v1 Announce Type: new Abstract: Robot manipulation policies are commonly evaluated by task success, yet successful task completion does not necessarily imply safe execution. A robot may complete the assigned task while still exhibiting physically unsafe behaviors…",
+      "url": "https://arxiv.org/abs/2611.38430",
+      "author": "Yunsu Kim, Harim Lee, Sehoon Park, Doyoung Kim, Alexander W. Olson, Tanmana Sadhu, Ali Pesaranghader",
+      "rank": 16,
+      "hot_score": 57.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3182,
+      "item_hash": "ca56b339b647462c631d9b97e3ac2128",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "ReflexMem: Fast, Verified Memory for Agentic Vision-Language-Action Policies",
+      "summary": "arXiv:2611.38435v1 Announce Type: new Abstract: Vision-language-action (VLA) policies act on the current observation, yet many manipulation tasks hinge on facts that are no longer visible: how many times a lamp blinked, which bin holds an object, whether the last placement succe…",
+      "url": "https://arxiv.org/abs/2611.38435",
+      "author": "Jike Zhong, Yuxiang Lai, Ke Wang, Ming Li, Qianzhong Chen, Xi Xiao, Ethan Y. Don, Arpita Chowdhury, Shao-Yuan Lo, Konstantinos Psounis, Zheda Mai",
+      "rank": 17,
+      "hot_score": 56.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3184,
+      "item_hash": "dada4ad14b02e05e45d700c6eb1eb325",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Sharing Corrections across Tasks: A Study of Generalizable Action Editing for Pretrained Robot Policies",
+      "summary": "arXiv:2611.38517v1 Announce Type: new Abstract: Action-editing methods refine frozen robot policies via online reinforcement learning, typically one task at a time. We test whether a single shared editor transfers to editor-held-out tasks, on which the base policy was fine-tuned…",
+      "url": "https://arxiv.org/abs/2611.38517",
+      "author": "Guangyu Huang, Ye Lin, Mingyu Liu, Yue Hu, Haokai Zhang, Jinze Lu, Hengyu Zhao, Liyang Li, Jing Liu, Hao Chen, Chunhua Shen",
+      "rank": 19,
+      "hot_score": 54.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3185,
+      "item_hash": "f59ece81b40336e546fdc554af79177b",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "MobileCopilot: A Domain-Specific Language Framework for Agentic Mobile Robot Design",
+      "summary": "arXiv:2611.38523v1 Announce Type: new Abstract: Mobile robot development relies on separate descriptions of robot structure, environment, behavior, and evaluation, leaving developers to maintain consistency across them. We present MobileDSL, a unified domain-specific language fo…",
+      "url": "https://arxiv.org/abs/2611.38523",
+      "author": "Akihisa Watanabe, Jiawei Fang, Zhiyang Dou, Yuxin Ray Song, Zizhao Tong, Yunsheng Tian, Minghao Guo, Benjamin Jones, Wojciech Matusik",
+      "rank": 20,
+      "hot_score": 53.0,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3186,
+      "item_hash": "b50c07306493b72ae2d15cdbe39f4bb9",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Hold Before You Step: The Information Requirement of In-Place Push Recovery on Force-Sensorless Humanoids",
+      "summary": "arXiv:2611.38538v1 Announce Type: new Abstract: In-place push recovery preserves a humanoid's task stance. Without force/torque sensors, the controller must decide whether to hold using a delayed and noisy estimate, but how much delay and error it can tolerate is unclear. We mea…",
+      "url": "https://arxiv.org/abs/2611.38538",
+      "author": "Jeonghyeon Kim, Jaesang Kim, Shinsuk Park",
+      "rank": 21,
+      "hot_score": 51.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3187,
+      "item_hash": "6f221795ba2a0b5bee2cc3796046b30b",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Yuheng: Toward Universal Progress Modeling through In-Context Learning and Semantic Alignment",
+      "summary": "arXiv:2611.38542v1 Announce Type: new Abstract: Generalizable task progress estimation is essential for embodied policy refinement, execution monitoring, and robotics data curation. However, prevailing reward and progress models rely on elapsed time over successful demonstration…",
+      "url": "https://arxiv.org/abs/2611.38542",
+      "author": "Zihao Liu, Chunfeng Wang, Xinpan Meng, Siyi Lang, Yifan Bai, Xinyuan Chang, Zhiheng Ma",
+      "rank": 22,
+      "hot_score": 50.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3188,
+      "item_hash": "cc4da0f1ea08bc871e0ab0eea899f439",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "MARCH: Morphable Affine Robot with Cellular Hierarchy",
+      "summary": "arXiv:2611.38555v1 Announce Type: new Abstract: This paper presents an affine-transformation framework for coordinating the deformation of a morphable ground vehicle composed of mechanically interconnected powered and unpowered cells. Three boundary cells specify the desired glo…",
+      "url": "https://arxiv.org/abs/2611.38555",
+      "author": "Eric Lewis, Mile Chen, Hossein Rastgoftar",
+      "rank": 23,
+      "hot_score": 49.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3189,
+      "item_hash": "c01333fc8778c3856e3ecc7496d6efde",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Replanning in Planar Pushing with Learned Dynamics: Frequency, Timing, and Search Effort",
+      "summary": "arXiv:2611.38568v1 Announce Type: new Abstract: Choosing when to replan trades off access to new observations against search cost. We compare four signal-triggered rules on simulated planar pushing (PushT) using a curve of fixed periods and two controls: random replans matched t…",
+      "url": "https://arxiv.org/abs/2611.38568",
+      "author": "Shengwei Zhang, Haohua Liu, Shenkang Qian, Mo Shi",
+      "rank": 24,
+      "hot_score": 48.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
+    {
+      "id": 3190,
+      "item_hash": "5cab8ad7af59c2da95eb47c5ac5759b5",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "GC-Motion: Streaming Text-to-Motion with Granularity-Aware Conditioning and Contact-Guided Decoding",
+      "summary": "arXiv:2611.38624v1 Announce Type: new Abstract: Streaming text-to-motion generates continuous motion from instructions that arrive one at a time, without access to future prompts. Training such a model should assign each piece of text to the motion it describes, yet many motion …",
+      "url": "https://arxiv.org/abs/2611.38624",
+      "author": "Leo Fung,  Jamie, Jack Yu, Zhao Wang",
+      "rank": 25,
+      "hot_score": 47.0,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    }
+  ],
   "embodied_items": [
+    {
+      "id": 3166,
+      "item_hash": "fc5ca3daa4d6a2594352d71162c498d5",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Shared-Policy Dual-Humanoid Object Carrying via an End-to-End Whole-Body Control Pipeline",
+      "summary": "arXiv:2611.37971v1 Announce Type: new Abstract: Humanoids that manipulate objects in human environments must coordinate locomotion, posture, arm motion and contact; when two humanoids carry one object, their motions are additionally coupled through the object. We present an end-…",
+      "url": "https://arxiv.org/abs/2611.37971",
+      "author": "Jie Wu",
+      "rank": 1,
+      "hot_score": 75.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
+    },
     {
       "id": 1056,
       "item_hash": "8d8636e472527bd7e4f9258c2f210c56",
@@ -1345,7 +1856,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-12-01T05:34:29+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3167,
+      "item_hash": "2645ad9a0de7183068634588c2b42332",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Watch, Learn, Assist: Unlocking Autonomous Prosthetic Manipulation via Imitation Learning",
+      "summary": "arXiv:2611.37972v1 Announce Type: new Abstract: Object grasping and manipulation with a prosthetic hand remain challenging for individuals with transradial limb loss, particularly when multiple prosthetic degrees of freedom must be coordinated. We present a framework for autonom…",
+      "url": "https://arxiv.org/abs/2611.37972",
+      "author": "Martina Columbaro, Federico Vasile, Nicol\\`o Boccardo, Lorenzo Natale",
+      "rank": 2,
+      "hot_score": 74.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "US",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "US",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1057,
@@ -1367,7 +1900,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T21:27:48+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3168,
+      "item_hash": "840ced45bec8ed538f79b1ce94c78e0d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Robot Operator: Social Robot Based on Large Language Model and Machine Learning for Real-time Phone Fraud Prevention",
+      "summary": "arXiv:2611.37973v1 Announce Type: new Abstract: In the work, the real-time fraud prevention was considered in the study, and the humanoid robot acts as an operator to answer the VoIP phone call in home scenario. In the training phase, the K-Means machine learning method was adop…",
+      "url": "https://arxiv.org/abs/2611.37973",
+      "author": "Chen-jun Liu, Bo-wei Hsu, Yi-cheng Liu, Guan-ru Lai, An-Te Tsai, Lyn Chao-ling Chen",
+      "rank": 3,
+      "hot_score": 73.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1058,
@@ -1389,7 +1944,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T21:04:29+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3169,
+      "item_hash": "4bafcf89463577c934038d62f7bfb63d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "How Many Futures Are Enough? Redundancy-Aware Effective Multimodality for End-to-End Autonomous Driving",
+      "summary": "arXiv:2611.37974v1 Announce Type: new Abstract: Multimodal end-to-end planners can generate multiple plausible trajectories for the same driving scene, yet increasing the number of candidates does not necessarily increase the diversity of represented futures. Different trajector…",
+      "url": "https://arxiv.org/abs/2611.37974",
+      "author": "Yongzhi Liu, Xiao Yang, Yushu Qiu, Dian Zhou, Jinchang Xu, Zibo Ku, Dehui Chen, Guodong Yin, Weichao Zhuang",
+      "rank": 4,
+      "hot_score": 72.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1059,
@@ -1411,7 +1988,7 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T18:22:07+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
     },
     {
       "id": 884,
@@ -1423,7 +2000,7 @@
       "summary": "不必从头训模型",
       "url": "https://www.qbitai.com/2026/12/514038.html",
       "author": "梦瑶",
-      "rank": 4,
+      "rank": 6,
       "hot_score": 72.2,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -1433,7 +2010,7 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-12-01T00:40:23+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
     },
     {
       "id": 1060,
@@ -1455,7 +2032,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T17:35:20+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3171,
+      "item_hash": "f9374b379caf23328d3d910d7a2f4f56",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "SDF-BA: Geometric Bundle Adjustment in Signed Distance Fields for LiDAR SLAM",
+      "summary": "arXiv:2611.38137v1 Announce Type: new Abstract: Signed distance fields (SDFs) provide continuous representations for dense geometric mapping, but in conventional tracking and fusion pipelines, pose errors can become embedded in the reconstructed geometry when observations are in…",
+      "url": "https://arxiv.org/abs/2611.38137",
+      "author": "Yingyu Wang, Tiancheng Li, Lan Wu, Liang Zhao, Shoudong Huang",
+      "rank": 6,
+      "hot_score": 69.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1061,
@@ -1477,7 +2076,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-27T13:56:43+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3172,
+      "item_hash": "861efa1fa330f604db391f2a43db530b",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "RT$^2$C: Closing the Tactile Feedback Loop in Real-Time Chunking for Dexterous Manipulation",
+      "summary": "arXiv:2611.38170v1 Announce Type: new Abstract: Dexterous manipulation demands rapid, continuous adaptation to changing contact forces, yet current vision-language-action (VLA) models with chunked execution struggle to respond to tactile feedback within an action chunk. When per…",
+      "url": "https://arxiv.org/abs/2611.38170",
+      "author": "Xingyu Ji, Tutian Tang, Wanli Xing, Wensi Huang, Cewu Lu, Kaifeng Zhang, Qiaojun Yu",
+      "rank": 7,
+      "hot_score": 68.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1062,
@@ -1499,7 +2120,7 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-25T18:24:42+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
     },
     {
       "id": 887,
@@ -1511,7 +2132,7 @@
       "summary": "",
       "url": "https://www.qbitai.com/2026/11/513919.html",
       "author": "听雨",
-      "rank": 7,
+      "rank": 9,
       "hot_score": 68.6,
       "metrics": {
         "feed_url": "https://www.qbitai.com/feed",
@@ -1521,7 +2142,29 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-30T08:52:41+00:00",
-      "fetched_at": "2026-12-01T09:12:14.323559+00:00"
+      "fetched_at": "2026-12-01T10:32:14.186508+00:00"
+    },
+    {
+      "id": 3173,
+      "item_hash": "cb8d48a57eb1c9f8ffa24b7151fea338",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Focus4Dex: Action-Guided Visual Information Selection and Utilization for Dexterous Manipulation",
+      "summary": "arXiv:2611.38172v1 Announce Type: new Abstract: Recent progress in robotic hardware and foundation models has enabled sophisticated dexterous skills, including tool use and deformable object manipulation. However, while existing methods predominantly investigate tactile and forc…",
+      "url": "https://arxiv.org/abs/2611.38172",
+      "author": "Wensi Huang, Yangkun Zhu, Tutian Tang, Wanli Xing, Xingyu Ji, Yang Li, Feng Zhao, Kaifeng Zhang, Qiaojun Yu, Weinan Zhang",
+      "rank": 8,
+      "hot_score": 67.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1063,
@@ -1543,7 +2186,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-25T17:00:07+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3174,
+      "item_hash": "0004d844e172d06cddde61ecabcf5364",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Same Scene, Different Story: Evaluating Robot Perception Across Scene Phases in the Wild",
+      "summary": "arXiv:2611.38184v1 Announce Type: new Abstract: Robots increasingly pick perception models off the shelf, and their errors propagate to the actions that follow. Yet these models are ranked task by task on separate leaderboards, not on the same scene as a robot changes it. We pre…",
+      "url": "https://arxiv.org/abs/2611.38184",
+      "author": "Jishnu Jaykumar P, Itay Kadosh, Narendhiran Vijayakumar, Srinanditha Kamath, Sai Haneesh Allu, Govind Tyagi Rangappa, Animesh Maheshwari, Jikai Wang, Yu Xiang",
+      "rank": 9,
+      "hot_score": 66.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1064,
@@ -1565,7 +2230,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-24T18:03:37+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3175,
+      "item_hash": "798ded6f036c8260b21950c484b96f8d",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Dex-S0: A Hand-Object Interaction Controller to Map Coarse Behaviors into Fine-Grained Actions",
+      "summary": "arXiv:2611.38281v1 Announce Type: new Abstract: While agentic models excel at generating coarse robotic behaviors, their direct application to dexterous manipulation is bottlenecked by a lack of precision and physical grounding. These high-level models successfully plan macro-in…",
+      "url": "https://arxiv.org/abs/2611.38281",
+      "author": "Anas Houssaini, Francois Hogan, Kenneth Shaw, Mustafa Mukadam, Nur Muhammad Mahi Shafiullah, Homanga Bharadhwaj, Jitendra Malik, Julen Urain",
+      "rank": 10,
+      "hot_score": 65.0,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1065,
@@ -1587,7 +2274,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-24T14:48:57+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3176,
+      "item_hash": "06f088de57de40d0be2425eb071aab48",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Learned Differentiable Physics for Planning with and Designing Deformable-manipulation Tools",
+      "summary": "arXiv:2611.38321v1 Announce Type: new Abstract: Model-based planning requires dynamics models that are accurate across a wide range of scene configurations. For problems like deformable object manipulation, analytic approaches are often too inaccurate, but learning-based techniq…",
+      "url": "https://arxiv.org/abs/2611.38321",
+      "author": "Nielsen Cugito, Kelsey R. Allen",
+      "rank": 11,
+      "hot_score": 63.8,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1066,
@@ -1609,7 +2318,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-23T20:29:55+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3177,
+      "item_hash": "9abf8800c2f7ec9e9ad056eeadbb5303",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "AnSER: Learning Ankle and Stepping Exploitation for Robust Humanoid Control based on Reduced-Order Representations",
+      "summary": "arXiv:2611.38331v1 Announce Type: new Abstract: This paper presents AnSER, an end-to-end reinforcement learning (RL) framework for robust bipedal locomotion that unifies footstep planning and whole-body control within a single policy. The policy jointly predicts stepping paramet…",
+      "url": "https://arxiv.org/abs/2611.38331",
+      "author": "Yashuai Yan, Tobias Egle, Christian Ott, Dongheui Lee",
+      "rank": 12,
+      "hot_score": 62.6,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1067,
@@ -1631,7 +2362,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-23T15:16:26+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3178,
+      "item_hash": "27a46eb34ae7e191e61d277e4611eab2",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "Patronus: A Hybrid-Modular Neuro-Symbolic Architecture for Agentic Driving in Long-Tail Scenarios",
+      "summary": "arXiv:2611.38400v1 Announce Type: new Abstract: Automated vehicles still fail in the long tail of rare and ambiguous situations, where a conservative planner either breaks a rule unsafely or freezes in place. Vision language action models (VLAs) can reason about such scenes, but…",
+      "url": "https://arxiv.org/abs/2611.38400",
+      "author": "Meghna Pal",
+      "rank": 13,
+      "hot_score": 61.4,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1068,
@@ -1653,7 +2406,29 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-23T14:20:46+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
+    },
+    {
+      "id": 3179,
+      "item_hash": "1cafb2695c9b1db94ab07eda7faf0b9f",
+      "source_id": "ai_global_arxiv_ro",
+      "platform": "arxiv_robotics",
+      "category": "AI与具身智能",
+      "title": "When Experience Helps or Hinders: Sharing and Policy Reuse in Robot Learning",
+      "summary": "arXiv:2611.38411v1 Announce Type: new Abstract: Robots can improve through practice, reuse strategies that worked before, and learn from other robots. Combining these sources of experience seems a natural way to improve performance, but can they sometimes work against one anothe…",
+      "url": "https://arxiv.org/abs/2611.38411",
+      "author": "Chongwen Dong, Mithun Paul Saint-Germain, Carlo daCunha",
+      "rank": 14,
+      "hot_score": 60.2,
+      "metrics": {
+        "feed_url": "https://rss.arxiv.org/rss/cs.RO",
+        "region": "GLOBAL",
+        "sub_sector": "具身智能与机器人"
+      },
+      "region": "GLOBAL",
+      "sub_sector": "具身智能与机器人",
+      "published_at": "2026-12-01T05:00:00+00:00",
+      "fetched_at": "2026-12-01T10:32:15.606903+00:00"
     },
     {
       "id": 1069,
@@ -1675,7 +2450,7 @@
       "region": "US",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-11-21T22:25:35+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
+      "fetched_at": "2026-12-01T10:32:14.882277+00:00"
     },
     {
       "id": 64,
@@ -1687,7 +2462,7 @@
       "summary": "中新网温州12月1日电(张益聪 许航)民乐悠扬伴着瓯柑情景剧；国风巡礼遇见赛博机器人表演；游园市集分布研学打卡线路……浙江温州生态园围绕本土特产——瓯柑，打造特色IP，已经成为温州人的“独家记忆”，面向全国来客的“金字招牌”。",
       "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740563.shtml",
       "author": "中国新闻网·财经",
-      "rank": 29,
+      "rank": 30,
       "hot_score": 60.2,
       "metrics": {
         "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
@@ -1695,133 +2470,7 @@
       "region": "CN",
       "sub_sector": "具身智能与机器人",
       "published_at": "2026-12-01T06:32:51+00:00",
-      "fetched_at": "2026-12-01T09:12:14.144993+00:00"
-    },
-    {
-      "id": 1070,
-      "item_hash": "f5adf527e0720b19b3f26f8f79a8772f",
-      "source_id": "ai_us_robotreport",
-      "platform": "robot_report",
-      "category": "AI与具身智能",
-      "title": "Medtronic’s Hugo surgical robot ready for bigger operation",
-      "summary": "Globally, the Hugo surgical system is on track to surpass 50,000 cumulative procedures by the end of Medtronic's fiscal year. The post Medtronic&#8217;s Hugo surgical robot ready for bigger operation appeared first on The Robot Report .",
-      "url": "https://www.therobotreport.com/medtronics-hugo-surgical-robot-ready-for-bigger-operation/",
-      "author": "Brianna Wessling",
-      "rank": 15,
-      "hot_score": 59.0,
-      "metrics": {
-        "feed_url": "https://www.therobotreport.com/feed/",
-        "region": "US",
-        "sub_sector": "具身智能与机器人"
-      },
-      "region": "US",
-      "sub_sector": "具身智能与机器人",
-      "published_at": "2026-11-21T00:55:45+00:00",
-      "fetched_at": "2026-12-01T09:12:15.143862+00:00"
-    },
-    {
-      "id": 71,
-      "item_hash": "42c6fcb15008aa416e2ba15092f7eb90",
-      "source_id": "rss_chinanews_finance",
-      "platform": "chinanews_finance",
-      "category": "财经资讯",
-      "title": "腿式机器人出口管制措施出台——守安全红线，走合规出海之路",
-      "summary": "中新网北京12月1日电 2026年11月30日，商务部会同相关部门公布对部分腿式机器人的出口管制措施，并将于12月29日起正式实施。此次纳入管控范围的产品主要为四足机器人及相关物项。此次措施立足统筹高质量发展与高水平安全，着眼精准管控，为我国机器人行业合规出海保驾护航。",
-      "url": "https://www.chinanews.com.cn/cj/2026/12-01/10740492.shtml",
-      "author": "中国新闻网·财经",
-      "rank": 26,
-      "hot_score": 51.8,
-      "metrics": {
-        "feed_url": "https://www.chinanews.com.cn/rss/finance.xml"
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": "2026-12-01T03:26:23+00:00",
-      "fetched_at": "2026-12-01T08:09:28.997091+00:00"
-    },
-    {
-      "id": 123,
-      "item_hash": "672828077c87802311a1ec3084ccea27",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人去油田上班了",
-      "summary": "头条热度 435647",
-      "url": "https://www.toutiao.com/trending/7713941263820948018/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713941263820948018%22%2C%22hot_board_impr_id%22%3A%2220261201151211389245426AF7294BA71E%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%8E%BB%E6%B2%B9%E7%94%B0%E4%B8%8A%E7%8F%AD%E4%BA%86%22%7D&rank=&style_id=40132&topic_id=7713941263820948018",
-      "author": "",
-      "rank": 33,
-      "hot_score": 43.07,
-      "metrics": {
-        "hot_value": 435647,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:12:10.239251+00:00"
-    },
-    {
-      "id": 436,
-      "item_hash": "1cd01f26452fd95f803eec9bb7f2e3d8",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人去油田上班了",
-      "summary": "头条热度 323185",
-      "url": "https://www.toutiao.com/trending/7713941263820948018/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713941263820948018%22%2C%22hot_board_impr_id%22%3A%222026120115154158456F1D8189E7538907%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%8E%BB%E6%B2%B9%E7%94%B0%E4%B8%8A%E7%8F%AD%E4%BA%86%22%7D&rank=&style_id=40132&topic_id=7713941263820948018",
-      "author": "",
-      "rank": 36,
-      "hot_score": 38.22,
-      "metrics": {
-        "hot_value": 323185,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:15:41.265147+00:00"
-    },
-    {
-      "id": 636,
-      "item_hash": "b8fb0844877a6bac0d840193e955bbbd",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人出口限令哪些公司会受影响",
-      "summary": "头条热度 213886",
-      "url": "https://www.toutiao.com/trending/7714170899552800292/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2213%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227714170899552800292%22%2C%22hot_board_impr_id%22%3A%222026120115311481A682D3899C52E37772%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%87%BA%E5%8F%A3%E9%99%90%E4%BB%A4%E5%93%AA%E4%BA%9B%E5%85%AC%E5%8F%B8%E4%BC%9A%E5%8F%97%E5%BD%B1%E5%93%8D%22%7D&rank=&style_id=40132&topic_id=7714170899552800292",
-      "author": "",
-      "rank": 36,
-      "hot_score": 37.86,
-      "metrics": {
-        "hot_value": 213886,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:31:13.961634+00:00"
-    },
-    {
-      "id": 960,
-      "item_hash": "80d302a6c5cf787ca32c27c66b321d97",
-      "source_id": "hot_toutiao",
-      "platform": "toutiao",
-      "category": "社会新闻",
-      "title": "机器人去油田上班了",
-      "summary": "头条热度 129181",
-      "url": "https://www.toutiao.com/trending/7713941263820948018/?category_name=topic_innerflow&event_type=hot_board&log_pb=%7B%22category_name%22%3A%22topic_innerflow%22%2C%22cluster_type%22%3A%2215%22%2C%22enter_from%22%3A%22click_category%22%2C%22entrance_hotspot%22%3A%22outside%22%2C%22event_type%22%3A%22hot_board%22%2C%22hot_board_cluster_id%22%3A%227713941263820948018%22%2C%22hot_board_impr_id%22%3A%2220261201155244728DFCCCCDC587A12D56%22%2C%22jump_page%22%3A%22hot_board_page%22%2C%22location%22%3A%22news_hot_card%22%2C%22page_location%22%3A%22hot_board_page%22%2C%22source%22%3A%22trending_tab%22%2C%22style_id%22%3A%2240132%22%2C%22title%22%3A%22%E6%9C%BA%E5%99%A8%E4%BA%BA%E5%8E%BB%E6%B2%B9%E7%94%B0%E4%B8%8A%E7%8F%AD%E4%BA%86%22%7D&rank=&style_id=40132&topic_id=7713941263820948018",
-      "author": "",
-      "rank": 40,
-      "hot_score": 31.3,
-      "metrics": {
-        "hot_value": 129181,
-        "label": ""
-      },
-      "region": "CN",
-      "sub_sector": "具身智能与机器人",
-      "published_at": null,
-      "fetched_at": "2026-12-01T07:52:43.356374+00:00"
+      "fetched_at": "2026-12-01T09:32:14.114192+00:00"
     }
   ],
   "ai_sources": [
@@ -1833,7 +2482,7 @@
       "tier": "L1",
       "description": "美国硅谷 AI 创业、投融资与大模型前沿动态",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:14.628385+00:00",
+      "last_fetched_at": "2026-12-01T10:32:15.035786+00:00",
       "last_count": 20,
       "last_error": ""
     },
@@ -1845,7 +2494,7 @@
       "tier": "L1",
       "description": "OpenAI 官方模型发布、研究进展与政策动态",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:14.956786+00:00",
+      "last_fetched_at": "2026-12-01T10:32:14.830587+00:00",
       "last_count": 25,
       "last_error": ""
     },
@@ -1857,7 +2506,7 @@
       "tier": "L1",
       "description": "全球开源大模型、具身 VLA 与工程生态一线文章",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:15.155824+00:00",
+      "last_fetched_at": "2026-12-01T10:32:15.041319+00:00",
       "last_count": 25,
       "last_error": ""
     },
@@ -1869,7 +2518,7 @@
       "tier": "L1",
       "description": "美国与全球人形机器人、工业自动化与具身智能产业报道",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:15.163607+00:00",
+      "last_fetched_at": "2026-12-01T10:32:15.029717+00:00",
       "last_count": 15,
       "last_error": ""
     },
@@ -1881,8 +2530,8 @@
       "tier": "L1",
       "description": "全球具身智能、机器人控制与 VLA 最新学术论文雷达",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:15.146488+00:00",
-      "last_count": 0,
+      "last_fetched_at": "2026-12-01T10:32:15.621537+00:00",
+      "last_count": 25,
       "last_error": ""
     },
     {
@@ -1893,7 +2542,7 @@
       "tier": "L1",
       "description": "中国 AI 大模型、具身智能与算力产业深度追踪",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:14.308624+00:00",
+      "last_fetched_at": "2026-12-01T10:32:14.213099+00:00",
       "last_count": 0,
       "last_error": ""
     },
@@ -1905,8 +2554,56 @@
       "tier": "L1",
       "description": "中国人工智能、具身机器人与科技产业一线快讯",
       "last_status": "ok",
-      "last_fetched_at": "2026-12-01T09:12:14.330882+00:00",
+      "last_fetched_at": "2026-12-01T10:32:14.197561+00:00",
       "last_count": 10,
+      "last_error": ""
+    },
+    {
+      "source_id": "horizon_hn",
+      "name": "Hacker News · 硅谷开发者热榜",
+      "platform": "hackernews",
+      "category": "AI与具身智能",
+      "tier": "L1",
+      "description": "Horizon 融合信源：Hacker News 高信号技术、AI 与开源趋势",
+      "last_status": null,
+      "last_fetched_at": null,
+      "last_count": 0,
+      "last_error": ""
+    },
+    {
+      "source_id": "horizon_reddit_localllama",
+      "name": "Reddit r/LocalLLaMA · 开源模型",
+      "platform": "reddit_localllama",
+      "category": "AI与具身智能",
+      "tier": "L1",
+      "description": "Horizon 融合信源：Reddit r/LocalLLaMA 全球一线技术与社区讨论",
+      "last_status": null,
+      "last_fetched_at": null,
+      "last_count": 0,
+      "last_error": ""
+    },
+    {
+      "source_id": "horizon_reddit_robotics",
+      "name": "Reddit r/robotics · 具身机器人",
+      "platform": "reddit_robotics",
+      "category": "AI与具身智能",
+      "tier": "L1",
+      "description": "Horizon 融合信源：Reddit r/robotics 全球一线技术与社区讨论",
+      "last_status": null,
+      "last_fetched_at": null,
+      "last_count": 0,
+      "last_error": ""
+    },
+    {
+      "source_id": "horizon_github_ai",
+      "name": "GitHub Trending · AI 与具身开源雷达",
+      "platform": "github_ai",
+      "category": "AI与具身智能",
+      "tier": "L1",
+      "description": "Horizon 融合信源：近期高星活跃的 AI / LLM / Robotics 开源项目",
+      "last_status": null,
+      "last_fetched_at": null,
+      "last_count": 0,
       "last_error": ""
     }
   ]
