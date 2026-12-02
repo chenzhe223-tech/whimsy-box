@@ -9,7 +9,11 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
+    "gifenc": "^1.0.3",
     "lucide-react": "^0.460.0",
+    "mediabunny": "^1.66.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -35,7 +35,6 @@ import {
   downloadTextFile,
   exportPosterPng,
   getAspectPreset,
-  recordAnimatedVideo,
   renderRadarFrame,
   type AspectRatioId,
   type PaletteId,
@@ -44,6 +43,7 @@ import {
   type VisualStyleId,
 } from "../utils/visualThemes";
 import { ContentComposerPanel } from "./ContentComposerDrawer";
+import { VideoExportModal } from "./VideoExportModal";
 
 export interface PublishSeed {
   title: string;
@@ -167,8 +167,7 @@ export function PublishCenterView({
 
   const [progress, setProgress] = useState<number>(1);
   const [playing, setPlaying] = useState<boolean>(false);
-  const [recording, setRecording] = useState<boolean>(false);
-  const [recordPct, setRecordPct] = useState<number>(0);
+  const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [toast, setToast] = useState<string>("");
 
@@ -283,44 +282,12 @@ export function PublishCenterView({
     drawFrame(1);
     const stamp = todayStr.replace(/-/g, "");
     const tag = engineMode === "roadbook" ? "RoadbookMap" : styleId;
-    exportPosterPng(canvas, `WhimsyBox_${tag}_${paletteId}_${stamp}.png`);
+    exportPosterPng(canvas, `DAVYLAB_${tag}_${paletteId}_${stamp}.png`);
     setToast(
       engineMode === "roadbook"
         ? "高清纸艺动态地图静态海报 (.png) 已导出！"
         : "高清 PNG 信息海报已导出！"
     );
-  };
-
-  const handleRecordVideo = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || recording) return;
-    setRecording(true);
-    setRecordPct(0);
-    setPlaying(false);
-    try {
-      const stamp = todayStr.replace(/-/g, "");
-      const tag = engineMode === "roadbook" ? "RoadbookMap" : styleId;
-      await recordAnimatedVideo(
-        canvas,
-        (p) => {
-          setProgress(p);
-          drawFrame(p);
-        },
-        engineMode === "roadbook" ? 6800 : 5500,
-        `WhimsyBox_${tag}_${paletteId}_${stamp}.webm`,
-        (pct) => setRecordPct(pct)
-      );
-      setToast(
-        engineMode === "roadbook"
-          ? "Paper-Roadbook 信息动态地图视频（WebM 30fps）录制完成并已下载！"
-          : "动态信息视频（WebM 30fps）录制完成并已下载！"
-      );
-    } catch (err) {
-      setToast(`视频录制失败：${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setRecording(false);
-      setRecordPct(0);
-    }
   };
 
   const handleCopyMarkdown = async () => {
@@ -390,11 +357,10 @@ export function PublishCenterView({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={handleRecordVideo}
-            disabled={recording}
+            onClick={() => setExportModalOpen(true)}
           >
             <Film size={14} />
-            {recording ? `录制中 ${recordPct}%` : "生成动态视频 (.webm)"}
+            导出动态视频
           </button>
         </div>
       </div>
@@ -800,6 +766,20 @@ export function PublishCenterView({
           </div>
         </div>
       </div>
+
+      <VideoExportModal
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        workName={title || "MERIDIAN_动态海报"}
+        originalDimensions={{ width: aspect.width, height: aspect.height }}
+        renderLogicalFrame={(ctx, w, h, p) => {
+          if (engineMode === "roadbook") {
+            renderRoadbookMapFrame(ctx, w, h, roadbookContent, paletteId, p);
+          } else {
+            renderRadarFrame(ctx, w, h, content, styleId, paletteId, p);
+          }
+        }}
+      />
     </div>
   );
 }
