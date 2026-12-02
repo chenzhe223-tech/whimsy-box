@@ -771,6 +771,16 @@ export function PublishCenterView({
         open={exportModalOpen}
         onClose={() => setExportModalOpen(false)}
         workName={title || "MERIDIAN_动态海报"}
+        defaultNarration={
+          engineMode === "roadbook"
+            ? `${title}。${roadbookNodes
+                .map((n, i) => `第${i + 1}站，${n.location}，${n.actor}：${n.content}`)
+                .join("。")}。以上由 DAVYLAB 子午线情报雷达为您播报。`
+            : `${title}。${subtitle}。${bullets
+                .slice(0, 4)
+                .map((b, i) => `第${i + 1}条，${b.title}`)
+                .join("。")}。关注 DAVYLAB，获取每日热点洞察。`
+        }
         originalDimensions={{ width: aspect.width, height: aspect.height }}
         renderLogicalFrame={(ctx, w, h, p) => {
           if (engineMode === "roadbook") {

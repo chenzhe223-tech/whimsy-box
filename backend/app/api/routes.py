@@ -4,6 +4,7 @@ import sqlite3
 import time
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 
 from app.collectors.ai_radar import AI_SOURCE_IDS
 from app.collectors.horizon_sources import HORIZON_SOURCE_IDS
@@ -299,6 +300,31 @@ async def push_daily_digest(payload: dict[str, str]) -> dict[str, object]:
         raise HTTPException(status_code=400, detail="请提供合法的 http/https Webhook 地址")
     digest = build_daily_digest(database=db)
     return await push_digest_webhook(webhook_url, channel_type, digest)
+
+
+@router.post("/tts/synthesize")
+async def synthesize_tts_voiceover(payload: dict[str, str]) -> Response:
+    """使用免费开源 edge-tts 生成高拟真神经网络配音 MP3，供前端直接混音烧录进 MP4/WebM。"""
+    text = (payload.get("text") or "").strip()
+    voice = (payload.get("voice") or "zh-CN-YunxiNeural").strip()
+    rate = (payload.get("rate") or "+0%").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="旁白文本不能为空")
+    try:
+        import edge_tts
+
+        communicate = edge_tts.Communicate(text[:1200], voice=voice, rate=rate)
+        audio_chunks = bytearray()
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_chunks.extend(chunk["data"])
+        if not audio_chunks:
+            raise HTTPException(status_code=502, detail="语音合成返回为空")
+        return Response(content=bytes(audio_chunks), media_type="audio/mpeg")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"AI 语音合成失败: {exc}")
 
 
 @router.delete("/think/briefs/{brief_id}")

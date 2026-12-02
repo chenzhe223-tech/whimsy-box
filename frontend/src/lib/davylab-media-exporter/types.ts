@@ -4,6 +4,23 @@ export type AspectRatioOption = "9:16" | "3:4" | "16:9" | "1:1" | "original";
 export type QualityLevel = "standard" | "high" | "ultra";
 export type PlaybackSpeed = 0.5 | 1 | 1.5 | 2;
 
+export type BgmPresetId =
+  | "none"
+  | "tech_pulse"
+  | "editorial_piano"
+  | "star_groove"
+  | "ambient_horizon"
+  | "custom";
+
+export interface AudioMixConfig {
+  bgmPreset: BgmPresetId;
+  customBgmBuffer?: AudioBuffer | null;
+  bgmVolume: number; // 0..1
+  voiceoverBuffer?: AudioBuffer | null;
+  voiceoverVolume: number; // 0..1
+  autoDucking: boolean;
+}
+
 export interface ExportConfig {
   format: ExportFormat;
   resolution: ResolutionPreset;
@@ -13,6 +30,7 @@ export interface ExportConfig {
   playbackSpeed: PlaybackSpeed;
   quality: QualityLevel;
   includeAudio: boolean;
+  audioMix?: AudioMixConfig;
   workName: string;
   originalDimensions: { width: number; height: number };
 }
@@ -46,6 +64,7 @@ export interface ExportResult {
   sizeBytes: number;
   engineUsed: string;
   codecSummary: string;
+  hasRealAudio: boolean;
 }
 
 export interface BrowserCapabilities {

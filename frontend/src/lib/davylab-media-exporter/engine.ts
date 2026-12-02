@@ -8,6 +8,7 @@ import {
   canEncodeAudio,
   canEncodeVideo,
 } from "mediabunny";
+import { renderMixedAudioBuffer } from "./audioMixer";
 import {
   buildExportFilename,
   computeBitrate,
@@ -111,16 +112,27 @@ async function exportWithMediabunny(
 
   let audioSource: AudioBufferSource | null = null;
   let hasAudioTrack = false;
-  if (isMp4 && config.includeAudio) {
-    try {
-      const canAac = await canEncodeAudio("aac");
-      if (canAac) {
-        audioSource = new AudioBufferSource({ codec: "aac", bitrate: 128_000 });
-        output.addAudioTrack(audioSource);
-        hasAudioTrack = true;
+  let hasRealAudio = false;
+  let preparedAudioBuffer: AudioBuffer | null = null;
+
+  if (config.includeAudio) {
+    if (config.audioMix) {
+      const mixed = await renderMixedAudioBuffer(config.durationSec, config.audioMix);
+      preparedAudioBuffer = mixed.buffer;
+      hasRealAudio = mixed.hasRealAudio;
+    }
+    const targetAudioCodec = isMp4 ? "aac" : "opus";
+    if (isMp4 || hasRealAudio) {
+      try {
+        const canAudio = await canEncodeAudio(targetAudioCodec);
+        if (canAudio) {
+          audioSource = new AudioBufferSource({ codec: targetAudioCodec, bitrate: 128_000 });
+          output.addAudioTrack(audioSource);
+          hasAudioTrack = true;
+        }
+      } catch {
+        audioSource = null;
       }
-    } catch {
-      audioSource = null;
     }
   }
 
@@ -154,9 +166,9 @@ async function exportWithMediabunny(
   videoSource.close();
 
   if (audioSource && hasAudioTrack) {
-    const silentBuf = createSilentAudioBuffer(config.durationSec);
-    if (silentBuf) {
-      await audioSource.add(silentBuf);
+    const finalBuf = preparedAudioBuffer || createSilentAudioBuffer(config.durationSec);
+    if (finalBuf) {
+      await audioSource.add(finalBuf);
     }
     audioSource.close();
   }
@@ -194,8 +206,9 @@ async function exportWithMediabunny(
     sizeBytes: blob.size,
     engineUsed: engineName,
     codecSummary: isMp4
-      ? `H.264 (AVC) · YUV420P · Fast-Start${hasAudioTrack ? " · AAC" : ""}`
-      : "VP9 · WebM",
+      ? `H.264 (AVC) · YUV420P · Fast-Start${hasAudioTrack ? (hasRealAudio ? " · AAC(含配乐/旁白)" : " · AAC") : ""}`
+      : `VP9 · WebM${hasAudioTrack && hasRealAudio ? " · Opus(含配乐/旁白)" : ""}`,
+    hasRealAudio,
   };
 }
 
@@ -280,6 +293,7 @@ async function exportWebmWithMediaRecorder(
     sizeBytes: blob.size,
     engineUsed: "MediaRecorder WebM",
     codecSummary: mimeType,
+    hasRealAudio: false,
   };
 }
 
@@ -361,6 +375,7 @@ async function transcodeWebmToMp4ViaFfmpeg(
     sizeBytes: blob.size,
     engineUsed: "FFmpeg.wasm (H.264 Fallback)",
     codecSummary: "H.264 (libx264) · YUV420P · Fast-Start",
+    hasRealAudio: false,
   };
 }
 
@@ -446,6 +461,7 @@ async function exportGifWithWorker(
       sizeBytes: blob.size,
       engineUsed: "Web Worker + gifenc",
       codecSummary: `GIF89a · ${maxColors}色优化调色板 · 无限循环`,
+      hasRealAudio: false,
     };
   } finally {
     worker.terminate();

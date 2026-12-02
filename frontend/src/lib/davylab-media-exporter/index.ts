@@ -1,5 +1,11 @@
 export { DavyLabMediaExporter } from "./engine";
 export {
+  BGM_PRESETS,
+  decodeAudioBlob,
+  playAudioBufferPreview,
+  renderMixedAudioBuffer,
+} from "./audioMixer";
+export {
   buildExportFilename,
   computeBitrate,
   detectBrowserCapabilities,
@@ -8,6 +14,8 @@ export {
 } from "./capabilities";
 export type {
   AspectRatioOption,
+  AudioMixConfig,
+  BgmPresetId,
   BrowserCapabilities,
   ExportConfig,
   ExportFormat,
