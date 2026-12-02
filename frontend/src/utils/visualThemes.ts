@@ -5,7 +5,8 @@ export type VisualStyleId =
   | "cutpaper"
   | "blueprint"
   | "crosshatch"
-  | "bloomberg";
+  | "bloomberg"
+  | "star_tabloid";
 
 export type PaletteId =
   | "obsidian_cobalt"
@@ -14,7 +15,8 @@ export type PaletteId =
   | "riso_coral"
   | "titanium_violet"
   | "terracotta_sage"
-  | "matcha_ink";
+  | "matcha_ink"
+  | "velvet_rose";
 
 export type AspectRatioId = "9:16" | "3:4" | "16:9";
 
@@ -111,6 +113,13 @@ export const VISUAL_STYLES: VisualStylePreset[] = [
     inspiration: "Terminal Telemetry",
     desc: "顶部状态条 + 实时情报编号 + 多维热度柱状图，机构研报级专业感",
   },
+  {
+    id: "star_tabloid",
+    name: "星光娱记杂志风",
+    enName: "Star Tabloid",
+    inspiration: "Vogue / Entertainment Weekly",
+    desc: "舞台聚光扫光 + 闪耀星芒 + 爆/沸/热/瓜印章，专为娱乐八卦明星动态定制",
+  },
 ];
 
 export const COLOR_PALETTES: ColorPalettePreset[] = [
@@ -190,6 +199,17 @@ export const COLOR_PALETTES: ColorPalettePreset[] = [
     text: "#1C2520",
     muted: "#526058",
     border: "rgba(47, 93, 80, 0.18)",
+  },
+  {
+    id: "velvet_rose",
+    name: "绯红丝绒金",
+    bg: "#160912",
+    surface: "#24101E",
+    accent: "#F43F5E",
+    accent2: "#FBBF24",
+    text: "#FFF1F2",
+    muted: "#FDA4AF",
+    border: "rgba(244, 63, 94, 0.28)",
   },
 ];
 
@@ -421,6 +441,46 @@ function drawStyleBackdrop(
     ctx.font = "700 15px 'JetBrains Mono', monospace";
     ctx.fillStyle = p.accent2;
     ctx.fillText("MERIDIAN TERMINAL // LIVE INTELLIGENCE BY DAVYLAB", 44, 33);
+  } else if (style === "star_tabloid") {
+    // 舞台聚光扫光 + 顶部娱记头版条幅 + 闪耀四角星芒
+    ctx.save();
+    const beam1 = ctx.createRadialGradient(w * 0.18, 0, 10, w * 0.28, h * 0.35, w * 0.72);
+    beam1.addColorStop(0, `${p.accent}38`);
+    beam1.addColorStop(1, "transparent");
+    ctx.fillStyle = beam1;
+    ctx.fillRect(0, 0, w, h);
+
+    const beam2 = ctx.createRadialGradient(w * 0.86, h * 0.12, 10, w * 0.82, h * 0.28, w * 0.6);
+    beam2.addColorStop(0, `${p.accent2}30`);
+    beam2.addColorStop(1, "transparent");
+    ctx.fillStyle = beam2;
+    ctx.fillRect(0, 0, w, h);
+
+    // 顶部丝绒杂志条幅
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(0, 0, w, 44);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 14px 'Inter', 'PingFang SC', sans-serif";
+    ctx.fillText("★  STAR TABLOID  ·  娱乐八卦明星动态头版速报  ·  MERIDIAN BY DAVYLAB  ★", 36, 28);
+
+    // 动态闪烁四角星芒
+    const stars: Array<[number, number, number]> = [
+      [w * 0.88, h * 0.14, 14 + Math.sin(t * Math.PI * 4) * 3],
+      [w * 0.82, h * 0.21, 8 + Math.cos(t * Math.PI * 4) * 2],
+      [w * 0.1, h * 0.88, 11 + Math.sin(t * Math.PI * 3) * 2.5],
+    ];
+    for (const [sx, sy, sr] of stars) {
+      ctx.fillStyle = p.accent2;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sr);
+      ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
+      ctx.quadraticCurveTo(sx, sy, sx, sy + sr);
+      ctx.quadraticCurveTo(sx, sy, sx - sr, sy);
+      ctx.quadraticCurveTo(sx, sy, sx, sy - sr);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   }
 }
 
@@ -442,7 +502,7 @@ export function renderRadarFrame(
 
   const isWide = width > height;
   const padX = isWide ? 64 : 56;
-  const topStart = styleId === "bloomberg" ? 86 : 64;
+  const topStart = styleId === "bloomberg" || styleId === "star_tabloid" ? 80 : 64;
 
   ctx.save();
   drawStyleBackdrop(ctx, width, height, styleId, p, progress);
@@ -541,6 +601,20 @@ export function renderRadarFrame(
     ctx.fillStyle = p.accent;
     ctx.font = "700 14px 'PingFang SC', sans-serif";
     ctx.fillText(b.tag || "热点情报", textX, y + 30);
+
+    // 星光娱记杂志风专属「爆 / 沸 / 热 / 瓜 / 新」角标印章
+    if (styleId === "star_tabloid") {
+      const stamps = ["爆", "沸", "热", "瓜", "新"];
+      const stLabel = stamps[idx % stamps.length];
+      const stX = width - padX - 42;
+      const stY = y + 14;
+      drawRoundedRect(ctx, stX, stY, 26, 24, 6);
+      ctx.fillStyle = idx === 0 ? "#E11D48" : idx === 1 ? "#F97316" : p.accent2;
+      ctx.fill();
+      ctx.fillStyle = idx <= 1 ? "#FFFFFF" : "#18181B";
+      ctx.font = "800 13px 'PingFang SC', sans-serif";
+      ctx.fillText(stLabel, stX + 6.5, stY + 17);
+    }
 
     ctx.fillStyle = p.text;
     ctx.font = `700 ${isWide ? 21 : 23}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;

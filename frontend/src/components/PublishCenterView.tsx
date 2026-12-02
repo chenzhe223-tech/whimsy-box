@@ -180,9 +180,18 @@ export function PublishCenterView({
       subtitle: string;
       kicker?: string;
       topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed";
+      recommendedStyle?: VisualStyleId;
+      recommendedPalette?: PaletteId;
       items: RawItem[];
     }) => {
       if (payload.kicker) setKicker(payload.kicker);
+      if (payload.recommendedStyle) {
+        setEngineMode("poster");
+        setStyleId(payload.recommendedStyle);
+      }
+      if (payload.recommendedPalette) {
+        setPaletteId(payload.recommendedPalette);
+      }
       setTitle(payload.title);
       setSubtitle(payload.subtitle);
       if (payload.items.length > 0) {
@@ -410,7 +419,7 @@ export function PublishCenterView({
             <section className="pub-card">
               <div className="pub-card-title">
                 <Sparkles size={15} />
-                <span>1. 视觉与动画风格（7 种高定预设）</span>
+                <span>1. 视觉与动画风格（8 种高定预设）</span>
               </div>
               <div className="style-grid">
                 {VISUAL_STYLES.map((st) => (
@@ -468,7 +477,7 @@ export function PublishCenterView({
           <section className="pub-card">
             <div className="pub-card-title">
               <Palette size={15} />
-              <span>2. 高级感配色方案（7 套大师调色盘）</span>
+              <span>2. 高级感配色方案（8 套大师调色盘）</span>
             </div>
             <div className="palette-grid">
               {COLOR_PALETTES.map((pal) => (

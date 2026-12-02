@@ -3,6 +3,7 @@ import { Check, Layers, RefreshCw, Sparkles } from "lucide-react";
 import { fetchAiOverview, fetchItems } from "../api/client";
 import type { RawItem } from "../types/api";
 import { getPlatformLabel } from "../utils/exportBrief";
+import type { PaletteId, VisualStyleId } from "../utils/visualThemes";
 
 interface ContentComposerPanelProps {
   pinnedItems: RawItem[];
@@ -12,6 +13,8 @@ interface ContentComposerPanelProps {
     subtitle: string;
     kicker: string;
     topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed";
+    recommendedStyle?: VisualStyleId;
+    recommendedPalette?: PaletteId;
     items: RawItem[];
   }) => void;
 }
@@ -152,7 +155,9 @@ export function ContentComposerPanel({
     customTitle?: string,
     customSub?: string,
     customKicker?: string,
-    topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed"
+    topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed",
+    recommendedStyle?: VisualStyleId,
+    recommendedPalette?: PaletteId
   ) => {
     const map = new Map(pool.map((i) => [i.item_hash, i]));
     const picked = hashes.map((h) => map.get(h)).filter((x): x is RawItem => Boolean(x));
@@ -192,20 +197,40 @@ export function ContentComposerPanel({
       subtitle: autoSub,
       kicker: autoKicker,
       topicType: inferredType,
+      recommendedStyle,
+      recommendedPalette,
       items: picked,
     });
   };
 
   const runPreset = (
-    preset: "ent_pure" | "finance_pure" | "ai_us_cn" | "embodied" | "society_pure" | "all_mix" | "pinned"
+    preset: "ent_gossip" | "ent_pure" | "finance_pure" | "ai_us_cn" | "embodied" | "society_pure" | "all_mix" | "pinned"
   ) => {
     let picked: RawItem[] = [];
     let title = "";
     let subtitle = "";
     let kicker = "";
     let topicType: "ai" | "ent" | "finance" | "society" | "tech" | "mixed" = "mixed";
+    let recommendedStyle: VisualStyleId | undefined;
+    let recommendedPalette: PaletteId | undefined;
 
-    if (preset === "ent_pure") {
+    if (preset === "ent_gossip") {
+      const pureEnt = pool.filter(isPureEntertainment);
+      const starFirst = pureEnt.filter(
+        (i) =>
+          i.platform === "gnews_cn_ent" ||
+          i.platform === "weibo" ||
+          hasAny(i.title, ["明星", "演员", "歌手", "剧集", "电影", "综艺", "演唱会", "恋情", "官宣", "星光", "红毯", "巩俐", "票房"])
+      );
+      picked = (starFirst.length >= 3 ? starFirst : pureEnt).slice(0, 5);
+      title = "娱乐八卦 · 今日明星动态头版速报";
+      subtitle = "直击影视热剧、明星动态、综艺名场面与红毯焦点 · 娱记专刊";
+      kicker = "★ STAR TABLOID · 娱乐八卦";
+      topicType = "ent";
+      recommendedStyle = "star_tabloid";
+      recommendedPalette = "velvet_rose";
+      setActiveMod("娱乐综艺");
+    } else if (preset === "ent_pure") {
       picked = pool.filter(isPureEntertainment).slice(0, 5);
       title = "今日娱乐与文娱热榜 · 专刊速递";
       subtitle = "精选纯净影视、综艺、明星与文娱爆款话题 · 零科技财经混杂";
@@ -275,7 +300,7 @@ export function ContentComposerPanel({
     if (picked.length === 0) return;
     const hashes = picked.map((i) => i.item_hash);
     setSelectedHashes(hashes);
-    applyHashes(hashes, title, subtitle, kicker, topicType);
+    applyHashes(hashes, title, subtitle, kicker, topicType, recommendedStyle, recommendedPalette);
   };
 
   return (
@@ -292,6 +317,9 @@ export function ContentComposerPanel({
 
       {/* 严格纯净专题 + 显式综合混编预设 */}
       <div className="preset-row">
+        <button type="button" className="preset-pill" onClick={() => runPreset("ent_gossip")}>
+          ✨ 娱乐八卦 · 明星动态
+        </button>
         <button type="button" className="preset-pill" onClick={() => runPreset("ent_pure")}>
           🎬 纯娱乐专题
         </button>

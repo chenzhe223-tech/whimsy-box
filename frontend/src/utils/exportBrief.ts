@@ -33,6 +33,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   gnews_world: "全球突发头条",
   gnews_world_biz: "全球财经快讯",
   bbc_world: "BBC 全球要闻",
+  gnews_cn_ent: "娱记·明星快讯",
 };
 
 export interface PlatformTheme {
@@ -74,6 +75,7 @@ export const PLATFORM_THEMES: Record<string, PlatformTheme> = {
   gnews_world: { dot: "#2563eb", bg: "rgba(37, 99, 235, 0.11)", text: "#1d4ed8" },
   gnews_world_biz: { dot: "#059669", bg: "rgba(5, 150, 105, 0.11)", text: "#047857" },
   bbc_world: { dot: "#991b1b", bg: "rgba(153, 27, 27, 0.11)", text: "#991b1b" },
+  gnews_cn_ent: { dot: "#db2777", bg: "rgba(219, 39, 119, 0.12)", text: "#be185d" },
 };
 
 export function getPlatformTheme(platform: string): PlatformTheme {

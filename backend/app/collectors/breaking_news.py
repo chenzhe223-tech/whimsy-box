@@ -134,4 +134,13 @@ def build_breaking_news_collectors() -> list[BreakingNewsCollector]:
             default_region="GLOBAL",
             description="BBC 全球权威实时突发新闻电讯",
         ),
+        BreakingNewsCollector(
+            source_id="breaking_gnews_cn_ent",
+            name="Google News · 中文娱乐明星快讯",
+            platform="gnews_cn_ent",
+            category="娱乐综艺",
+            feed_url="https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+            default_region="CN",
+            description="明星动态、影视剧集、综艺八卦、演唱会与红毯实时娱乐快讯",
+        ),
     ]
