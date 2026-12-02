@@ -7,11 +7,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.collectors.ai_radar import AI_SOURCE_IDS
+from app.collectors.breaking_news import compute_age_hours
 from app.collectors.horizon_sources import HORIZON_SOURCE_IDS
 from app.collectors.registry import registry
 from app.db.database import db
 from app.engine.horizon_digest import build_daily_digest
 from app.engine.scorer import rebuild_topic_clusters
+
+
+def _freshness_rank_key(item) -> float:
+    age_h = compute_age_hours(item.published_at or item.fetched_at)
+    bonus = 0.0
+    if age_h is not None:
+        if age_h <= 6.0:
+            bonus = 14.0
+        elif age_h <= 18.0:
+            bonus = 6.0
+        elif age_h > 36.0:
+            bonus = -28.0
+    return float(item.hot_score) + bonus
 
 
 async def export_static_api(out_dir: Path, collect_live: bool = True) -> None:
@@ -29,8 +43,13 @@ async def export_static_api(out_dir: Path, collect_live: bool = True) -> None:
     target_ai_ids = set(AI_SOURCE_IDS) | set(HORIZON_SOURCE_IDS)
     ai_sources = [s for s in sources if s.source_id in target_ai_ids]
     stats = db.get_stats()
-    total_items, items = db.list_items(sort_by="hot_score", limit=120)
-    ai_overview = db.get_ai_overview(ai_sources=ai_sources, limit=30)
+    total_items, raw_recent = db.list_items(hours=24, sort_by="hot_score", limit=240)
+    if len(raw_recent) < 30:
+        total_items, raw_recent = db.list_items(sort_by="hot_score", limit=200)
+    items = sorted(raw_recent, key=_freshness_rank_key, reverse=True)[:140]
+    ai_overview = db.get_ai_overview(ai_sources=ai_sources, hours=48, limit=30)
+    if ai_overview.total_ai_items < 10:
+        ai_overview = db.get_ai_overview(ai_sources=ai_sources, limit=30)
     total_clusters, clusters = db.list_clusters(limit=40)
     digest_payload = build_daily_digest(database=db, min_signal=6.5, limit=20)
     generated_at = datetime.now(timezone.utc).isoformat()

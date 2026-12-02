@@ -28,6 +28,11 @@ export const PLATFORM_LABELS: Record<string, string> = {
   github_ai: "GitHub 开源",
   reddit_localllama: "r/LocalLLaMA",
   reddit_robotics: "r/robotics",
+  gnews_cn: "谷歌·中文突发",
+  gnews_cn_biz: "谷歌·财经突发",
+  gnews_world: "全球突发头条",
+  gnews_world_biz: "全球财经快讯",
+  bbc_world: "BBC 全球要闻",
 };
 
 export interface PlatformTheme {
@@ -64,6 +69,11 @@ export const PLATFORM_THEMES: Record<string, PlatformTheme> = {
   github_ai: { dot: "#0f172a", bg: "rgba(15, 23, 42, 0.10)", text: "#1e293b" },
   reddit_localllama: { dot: "#ef4444", bg: "rgba(239, 68, 68, 0.10)", text: "#b91c1c" },
   reddit_robotics: { dot: "#0284c7", bg: "rgba(2, 132, 199, 0.10)", text: "#0369a1" },
+  gnews_cn: { dot: "#dc2626", bg: "rgba(220, 38, 38, 0.11)", text: "#b91c1c" },
+  gnews_cn_biz: { dot: "#d97706", bg: "rgba(217, 119, 6, 0.12)", text: "#b45309" },
+  gnews_world: { dot: "#2563eb", bg: "rgba(37, 99, 235, 0.11)", text: "#1d4ed8" },
+  gnews_world_biz: { dot: "#059669", bg: "rgba(5, 150, 105, 0.11)", text: "#047857" },
+  bbc_world: { dot: "#991b1b", bg: "rgba(153, 27, 27, 0.11)", text: "#991b1b" },
 };
 
 export function getPlatformTheme(platform: string): PlatformTheme {

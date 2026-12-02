@@ -412,8 +412,18 @@ export async function fetchItems(params: ListItemsParams = {}): Promise<ItemList
     if (params.platform) list = list.filter((i) => i.platform === params.platform);
     if (params.category) list = list.filter((i) => i.category === params.category);
     if (params.source_id) list = list.filter((i) => i.source_id === params.source_id);
+    if (params.hours && params.hours > 0) {
+      const cutoffMs = Date.now() - params.hours * 3600 * 1000;
+      const within = list.filter((i) => {
+        const ts = Date.parse(i.published_at || i.fetched_at || "");
+        return Number.isFinite(ts) && ts >= cutoffMs;
+      });
+      if (within.length > 0) list = within;
+    }
     if (params.sort_by === "fetched_at") {
-      list.sort((a, b) => (b.fetched_at || "").localeCompare(a.fetched_at || ""));
+      list.sort((a, b) =>
+        (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+      );
     } else {
       list.sort((a, b) => b.hot_score - a.hot_score);
     }

@@ -5,6 +5,7 @@ import time
 
 from app.collectors.ai_radar import build_ai_radar_collectors
 from app.collectors.base import BaseCollector
+from app.collectors.breaking_news import build_breaking_news_collectors
 from app.collectors.horizon_sources import build_horizon_collectors
 from app.collectors.hot_boards import build_default_hot_collectors
 from app.collectors.rss_news import build_default_rss_collectors
@@ -15,6 +16,7 @@ from app.models.item import FetchResult, SourceMeta
 class CollectorRegistry:
     def __init__(self, collectors: list[BaseCollector] | None = None) -> None:
         items = collectors if collectors is not None else [
+            *build_breaking_news_collectors(),
             *build_default_hot_collectors(),
             *build_default_rss_collectors(),
             *build_ai_radar_collectors(),

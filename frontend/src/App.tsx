@@ -396,7 +396,7 @@ export default function App() {
               {!backendOnline
                 ? "后端离线"
                 : staticMode
-                  ? `云端快照在线（每3h刷新） · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
+                  ? `云端实时快照（每小时自动刷新） · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
                   : `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
             </span>
           </div>
