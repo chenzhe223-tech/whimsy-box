@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from app.collectors.ai_radar import classify_ai_region_and_sector
+from app.collectors.ai_radar import classify_ai_region_and_sector, refine_item_category
 from app.core.config import settings
 from app.models.brief import DeepThinkResult, TopicBriefOut, TopicBriefSummary
 from app.models.cluster import ClusterDetailOut, ScoreBreakdown, SpreadHop, TopicClusterOut
@@ -86,12 +86,13 @@ class Database:
             author, rank, hot_score, metrics_json, region, sub_sector, published_at, fetched_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(item_hash) DO UPDATE SET
+            category = excluded.category,
             summary = CASE WHEN excluded.summary != '' THEN excluded.summary ELSE raw_items.summary END,
             rank = COALESCE(excluded.rank, raw_items.rank),
             hot_score = MAX(raw_items.hot_score, excluded.hot_score),
             metrics_json = CASE WHEN excluded.metrics_json != '{}' THEN excluded.metrics_json ELSE raw_items.metrics_json END,
-            region = CASE WHEN excluded.region != '' THEN excluded.region ELSE raw_items.region END,
-            sub_sector = CASE WHEN excluded.sub_sector != '' THEN excluded.sub_sector ELSE raw_items.sub_sector END,
+            region = excluded.region,
+            sub_sector = excluded.sub_sector,
             fetched_at = excluded.fetched_at
         """
         with self._connect() as conn:
@@ -108,6 +109,12 @@ class Database:
                     if is_ai:
                         region = region or auto_region
                         sub_sector = sub_sector or auto_sector
+                refined_category = refine_item_category(
+                    item.title,
+                    item.summary,
+                    item.category,
+                    sub_sector=sub_sector,
+                )
 
                 before = conn.execute(
                     "SELECT 1 FROM raw_items WHERE item_hash = ?",
@@ -119,7 +126,7 @@ class Database:
                         item.item_hash,
                         item.source_id,
                         item.platform,
-                        item.category,
+                        refined_category,
                         item.title.strip(),
                         item.summary.strip(),
                         item.url.strip(),

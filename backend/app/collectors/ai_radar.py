@@ -265,9 +265,141 @@ CN_SIGNALS = (
 _AI_WORD_RE = re.compile(r"(?<![a-z0-9])ai(?![a-z0-9])", re.IGNORECASE)
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
 
+ENTERTAINMENT_NOISE_FOR_AI = (
+    "整活",
+    "小剧场",
+    "吐槽",
+    "鬼畜",
+    "搞笑",
+    "沙雕",
+    "放映厅",
+    "星光大赏",
+    "演唱会",
+    "电视剧",
+    "票房",
+    "恋情",
+    "塌房",
+    "综艺",
+    "灭霸",
+    "猫和老鼠",
+    "谈文学",
+)
+
+FINANCE_REFINE_KEYWORDS = (
+    "巴菲特",
+    "buffett",
+    "道指",
+    "纳斯达克",
+    "标普",
+    "美股",
+    "a股",
+    "港股",
+    "股市",
+    "股价",
+    "财报",
+    "营收",
+    "市值",
+    "央行",
+    "美联储",
+    "降息",
+    "利率",
+    "ipo",
+    "基金",
+    "黄金",
+    "汇率",
+    "房价",
+    "涨停",
+    "概念股",
+    "券商",
+    "银行",
+    "earnings",
+    "stock market",
+    "wall street",
+)
+
+TECH_GADGET_KEYWORDS = (
+    "华为mate",
+    "mate x",
+    "iphone",
+    "手机测评",
+    "测评",
+    "上手体验",
+    "屏幕太",
+    "鸿蒙",
+    "数码",
+    "显卡",
+    "笔记本",
+)
+
+ENTERTAINMENT_REFINE_KEYWORDS = (
+    "电影",
+    "票房",
+    "电视剧",
+    "综艺",
+    "明星",
+    "演员",
+    "歌手",
+    "演唱会",
+    "春晚",
+    "星光大赏",
+    "影评",
+    "剧集",
+    "动漫",
+    "番剧",
+    "游戏",
+    "电竞",
+    "音乐",
+    "专辑",
+    "红毯",
+    "相声",
+    "脱口秀",
+    "搞笑",
+    "整活",
+    "小剧场",
+    "吐槽",
+    "鬼畜",
+    "开机",
+    "杀青",
+    "定档",
+    "播完",
+    "恋情",
+    "剧透",
+    "提线木偶",
+)
+
 
 def _contains_any(text: str, keywords: tuple[str, ...]) -> bool:
     return any(kw in text for kw in keywords)
+
+
+def refine_item_category(
+    title: str,
+    summary: str = "",
+    current_category: str = "",
+    sub_sector: str = "",
+) -> str:
+    """基于标题与摘要语义修正频道归属，避免 B站/外电硬编码分类导致专题文不对题。"""
+    title_l = title.lower()
+    combined = f"{title} {summary[:120]}".lower()
+
+    if sub_sector and not _contains_any(title_l, ENTERTAINMENT_NOISE_FOR_AI):
+        return "AI与具身智能"
+
+    if _contains_any(title_l, ENTERTAINMENT_REFINE_KEYWORDS):
+        return "娱乐综艺"
+
+    if _contains_any(title_l, TECH_GADGET_KEYWORDS):
+        return "科技资讯"
+
+    if _contains_any(combined, FINANCE_REFINE_KEYWORDS):
+        return "财经资讯"
+
+    if current_category == "娱乐综艺" and any(
+        k in title_l for k in ("文学", "历史", "教授", "政策", "医院", "学校", "受贿", "法院")
+    ):
+        return "社会新闻"
+
+    return current_category
 
 
 def classify_ai_region_and_sector(
@@ -277,12 +409,18 @@ def classify_ai_region_and_sector(
     force_ai: bool = False,
 ) -> tuple[bool, str, str]:
     """自动识别条目是否属于 AI/具身智能范畴，并输出 (is_ai, region, sub_sector)。"""
-    combined = f"{title} {summary}".lower()
+    title_lower = title.lower()
+    combined = f"{title} {summary[:220]}".lower()
+
+    # 娱乐整活/搞笑/文学访谈等非专业 AI 内容直接排除
+    if not force_ai and _contains_any(title_lower, ENTERTAINMENT_NOISE_FOR_AI):
+        return False, "", ""
 
     is_embodied = _contains_any(combined, EMBODIED_KEYWORDS)
     is_compute = _contains_any(combined, COMPUTE_KEYWORDS)
     is_llm = _contains_any(combined, LLM_AGENT_KEYWORDS)
-    is_general_ai = _contains_any(combined, GENERAL_AI_KEYWORDS) or bool(_AI_WORD_RE.search(combined))
+    # 独立词 'ai' 仅在标题中匹配，避免摘要/URL 里的杂散字母误判
+    is_general_ai = _contains_any(title_lower, GENERAL_AI_KEYWORDS) or bool(_AI_WORD_RE.search(title_lower))
 
     is_ai = force_ai or is_embodied or is_compute or is_llm or is_general_ai
     if not is_ai:

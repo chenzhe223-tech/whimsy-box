@@ -58,15 +58,32 @@ interface PublishCenterViewProps {
   recentItems: RawItem[];
 }
 
-function itemsToBullets(items: RawItem[]): PublishBullet[] {
-  return items.slice(0, 5).map((item) => ({
-    tag: [item.region, item.sub_sector || item.category || getPlatformLabel(item.platform)]
-      .filter(Boolean)
-      .slice(0, 2)
-      .join(" · "),
-    title: item.title,
-    score: item.hot_score || 80,
-  }));
+function itemsToBullets(
+  items: RawItem[],
+  topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed"
+): PublishBullet[] {
+  return items.slice(0, 5).map((item) => {
+    const plat = getPlatformLabel(item.platform);
+    let tag = "";
+    if (topicType === "ent") {
+      tag = `娱乐 · ${plat}`;
+    } else if (topicType === "finance") {
+      tag = `财经 · ${plat}`;
+    } else if (topicType === "society") {
+      tag = `社会 · ${plat}`;
+    } else if (topicType === "tech") {
+      tag = `科技 · ${plat}`;
+    } else if (topicType === "ai" || item.category === "AI与具身智能") {
+      tag = [item.region, item.sub_sector || plat].filter(Boolean).slice(0, 2).join(" · ");
+    } else {
+      tag = [item.category || plat, plat].filter((v, i, a) => Boolean(v) && a.indexOf(v) === i).join(" · ");
+    }
+    return {
+      tag,
+      title: item.title,
+      score: item.hot_score || 80,
+    };
+  });
 }
 
 const DEFAULT_ROADBOOK_NODES: RoadbookNode[] = [
@@ -158,12 +175,18 @@ export function PublishCenterView({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const applyItemsPayload = useCallback(
-    (payload: { title: string; subtitle: string; kicker?: string; items: RawItem[] }) => {
+    (payload: {
+      title: string;
+      subtitle: string;
+      kicker?: string;
+      topicType?: "ai" | "ent" | "finance" | "society" | "tech" | "mixed";
+      items: RawItem[];
+    }) => {
       if (payload.kicker) setKicker(payload.kicker);
       setTitle(payload.title);
       setSubtitle(payload.subtitle);
       if (payload.items.length > 0) {
-        setBullets(itemsToBullets(payload.items));
+        setBullets(itemsToBullets(payload.items, payload.topicType));
         const extractedNodes = extractRoadbookNodesFromItems(payload.items);
         setRoadbookNodes(extractedNodes);
       }

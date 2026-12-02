@@ -2,7 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.collectors.ai_radar import AiRSSCollector, classify_ai_region_and_sector
+from app.collectors.ai_radar import (
+    AiRSSCollector,
+    classify_ai_region_and_sector,
+    refine_item_category,
+)
 from app.collectors.base import make_item_hash, utc_now_iso
 from app.db.database import Database
 from app.models.item import RawItemCreate
@@ -39,6 +43,14 @@ def test_ai_region_and_sector_classification() -> None:
 
     is_ai5, _, _ = classify_ai_region_and_sector("周末公园郁金香盛开吸引游客打卡")
     assert is_ai5 is False
+
+    # 娱乐整活与数码测评不应混入 AI 产业或错误频道
+    is_meme_ai, _, _ = classify_ai_region_and_sector("灭霸吐槽老师，结果全校都听见了【AI整活放映厅】")
+    assert is_meme_ai is False
+    assert refine_item_category("灭霸吐槽老师，结果全校都听见了【AI整活放映厅】", "", "娱乐综艺", "") == "娱乐综艺"
+    assert refine_item_category("「小白」华为Mate X8体验：这屏幕太舒服了", "", "娱乐综艺", "") == "科技资讯"
+    assert refine_item_category("Jensen Huang tells US Congress about Nvidia chip exports", "", "社会新闻", "算力芯片与产业") == "AI与具身智能"
+    assert refine_item_category("道指六连涨 巴菲特投资组合曝光", "", "社会新闻", "") == "财经资讯"
 
 
 def test_ai_rss_collector_and_overview(tmp_path: Path) -> None:
