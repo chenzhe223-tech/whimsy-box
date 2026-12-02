@@ -127,10 +127,10 @@ export function PublishCenterView({
   const todayStr = new Date().toISOString().slice(0, 10);
 
   const [engineMode, setEngineMode] = useState<"poster" | "roadbook">("poster");
-  const [kicker, setKicker] = useState("WHIMSY-BOX INTELLIGENCE RADAR");
+  const [kicker, setKicker] = useState("MERIDIAN · 子午线全球情报雷达");
   const [title, setTitle] = useState("全球与中美 AI · 具身智能热点速递");
   const [subtitle, setSubtitle] = useState("硅谷 → 纽约 → 北京 → 杭州 · 跨模块实时追踪");
-  const [footer, setFooter] = useState("By DAVYLAB · Whimsy-Box RADAR");
+  const [footer, setFooter] = useState("MERIDIAN 子午线 · By DAVYLAB");
   const [bullets, setBullets] = useState<PublishBullet[]>([
     { tag: "US · 具身智能", title: "北美人形机器人加速进入产线实测，灵巧手与 VLA 成为核心分水岭", score: 94.2 },
     { tag: "CN · 大模型与Agent", title: "国产开源推理模型与多智能体框架迭代提速，API 成本下探", score: 91.5 },
@@ -141,7 +141,7 @@ export function PublishCenterView({
   const [roadbookNodes, setRoadbookNodes] = useState<RoadbookNode[]>(DEFAULT_ROADBOOK_NODES);
   const [vehicle, setVehicle] = useState<RoadbookVehicle>("plane");
   const [roadbookDisclaimer, setRoadbookDisclaimer] = useState(
-    "方位真实，距离已压缩，比例不按真实 · By DAVYLAB"
+    "方位真实，距离已压缩，比例不按真实 · MERIDIAN 子午线 · By DAVYLAB"
   );
 
   const [styleId, setStyleId] = useState<VisualStyleId>("nocturne");

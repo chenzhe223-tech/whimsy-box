@@ -28,7 +28,7 @@ import { AiRadarView } from "./components/AiRadarView";
 import { FeedDistributionStrip } from "./components/AnalyticsCharts";
 import { ApiAccessModal } from "./components/ApiAccessModal";
 import { BriefDrawer } from "./components/BriefDrawer";
-import { DavyLabLogo } from "./components/DavyLabLogo";
+import { MeridianLogo } from "./components/DavyLabLogo";
 import { HotItemCard } from "./components/HotItemCard";
 import { PublishCenterView, type PublishSeed } from "./components/PublishCenterView";
 import { SearchBar } from "./components/SearchBar";
@@ -232,14 +232,14 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="brand">
-          <DavyLabLogo size={36} />
+          <MeridianLogo size={38} />
           <div>
             <div className="brand-title">
-              <span>Whimsy-Box</span>
-              <span className="brand-badge">RADAR</span>
+              <span style={{ letterSpacing: "0.06em" }}>MERIDIAN</span>
+              <span className="brand-badge">子午线</span>
               <span className="davylab-tag">BY DAVYLAB</span>
             </div>
-            <div className="brand-sub">DAVYLAB 出品 · 全域热点、AI 与动态视觉智能台</div>
+            <div className="brand-sub">全球与中美热点 · AI 与具身智能情报雷达（Whimsy-Box）</div>
           </div>
         </div>
 
@@ -521,8 +521,8 @@ export default function App() {
       </main>
 
       <footer className="davylab-footer">
-        <DavyLabLogo size={18} />
-        <span>Whimsy-Box RADAR · Crafted by <strong>DAVYLAB</strong></span>
+        <MeridianLogo size={19} />
+        <span><strong>MERIDIAN</strong> 子午线情报雷达 · Crafted by <strong>DAVYLAB</strong> · Whimsy-Box Suite</span>
       </footer>
 
       <BriefDrawer

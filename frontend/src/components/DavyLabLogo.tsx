@@ -1,4 +1,4 @@
-export function DavyLabLogo({ size = 34 }: { size?: number }) {
+export function MeridianLogo({ size = 36 }: { size?: number }) {
   return (
     <svg
       width={size}
@@ -6,44 +6,87 @@ export function DavyLabLogo({ size = 34 }: { size?: number }) {
       viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      aria-label="DAVYLAB Brand Logo"
+      aria-label="MERIDIAN Radar Logo by DAVYLAB"
       style={{ flexShrink: 0, display: "block" }}
     >
       <defs>
-        <linearGradient id="dlBgInline" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#0F172A" />
-          <stop offset="100%" stopColor="#1D4ED8" />
+        <linearGradient id="mBgInline" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#050914" />
+          <stop offset="55%" stopColor="#0F1F44" />
+          <stop offset="100%" stopColor="#1E3A8A" />
         </linearGradient>
-        <linearGradient id="dlArcInline" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#A78BFA" />
+        <linearGradient id="mRingInline" x1="12" y1="12" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="50%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#818CF8" />
         </linearGradient>
+        <linearGradient id="mSweepInline" x1="32" y1="32" x2="50" y2="14" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#F59E0B" stopOpacity="0" />
+          <stop offset="100%" stopColor="#FBBF24" stopOpacity="0.55" />
+        </linearGradient>
+        <radialGradient
+          id="mGlowInline"
+          cx="0"
+          cy="0"
+          r="1"
+          gradientUnits="userSpaceOnUse"
+          gradientTransform="translate(43 21) scale(11)"
+        >
+          <stop offset="0%" stopColor="#FDE047" stopOpacity="0.95" />
+          <stop offset="45%" stopColor="#F59E0B" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+        </radialGradient>
       </defs>
-      <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#dlBgInline)" />
+      <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#mBgInline)" />
       <rect
         x="3"
         y="3"
         width="58"
         height="58"
         rx="14"
-        stroke="#FFFFFF"
-        strokeOpacity="0.18"
+        stroke="#E2E8F0"
+        strokeOpacity="0.22"
+        strokeWidth="1.3"
+      />
+      <path d="M32 32 L32 12 A20 20 0 0 1 50 22 Z" fill="url(#mSweepInline)" />
+      <circle cx="32" cy="32" r="19.5" stroke="url(#mRingInline)" strokeWidth="2.1" />
+      <ellipse
+        cx="32"
+        cy="32"
+        rx="9.5"
+        ry="19.5"
+        stroke="#93C5FD"
+        strokeOpacity="0.72"
         strokeWidth="1.5"
       />
-      <path
-        d="M18 17H31C40.3888 17 48 23.7157 48 32C48 40.2843 40.3888 47 31 47H18V17Z"
-        stroke="#F8FAFC"
-        strokeWidth="4.2"
-        strokeLinejoin="round"
+      <line
+        x1="32"
+        y1="12.5"
+        x2="32"
+        y2="51.5"
+        stroke="#E2E8F0"
+        strokeOpacity="0.6"
+        strokeWidth="1.3"
       />
       <path
-        d="M25 25.5H30.5C35.2 25.5 39 28.4 39 32C39 35.6 35.2 38.5 30.5 38.5H25"
-        stroke="url(#dlArcInline)"
-        strokeWidth="3.2"
-        strokeLinecap="round"
+        d="M13 32 Q32 38 51 32"
+        stroke="#38BDF8"
+        strokeOpacity="0.78"
+        strokeWidth="1.5"
+        fill="none"
       />
-      <circle cx="46" cy="18" r="4.5" fill="#38BDF8" />
-      <circle cx="46" cy="18" r="2" fill="#FFFFFF" />
+      <path
+        d="M16 23 Q32 27.5 48 23"
+        stroke="#94A3B8"
+        strokeOpacity="0.38"
+        strokeWidth="1.1"
+        fill="none"
+      />
+      <circle cx="43" cy="21" r="10" fill="url(#mGlowInline)" />
+      <circle cx="43" cy="21" r="3.6" fill="#FBBF24" />
+      <circle cx="43" cy="21" r="1.6" fill="#FFFFFF" />
     </svg>
   );
 }
+
+export const DavyLabLogo = MeridianLogo;

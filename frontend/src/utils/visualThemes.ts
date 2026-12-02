@@ -420,7 +420,7 @@ function drawStyleBackdrop(
     ctx.fillRect(0, 52, w, 3);
     ctx.font = "700 15px 'JetBrains Mono', monospace";
     ctx.fillStyle = p.accent2;
-    ctx.fillText("WHIMSY-BOX TERMINAL // LIVE INTELLIGENCE FEED", 44, 33);
+    ctx.fillText("MERIDIAN TERMINAL // LIVE INTELLIGENCE BY DAVYLAB", 44, 33);
   }
 }
 
@@ -572,33 +572,31 @@ export function renderRadarFrame(
     ctx.restore();
   });
 
-  // 4. 底部 DAVYLAB 品牌徽标与落款
+  // 4. 底部 MERIDIAN 子午线品牌徽标与落款
   const footerY = height - 38;
-  // 绘制精工几何 DAVYLAB 小徽标
   ctx.save();
   const lx = padX;
   const ly = footerY - 17;
   drawRoundedRect(ctx, lx, ly, 22, 22, 6);
-  ctx.fillStyle = p.accent;
+  ctx.fillStyle = "#0F1F44";
   ctx.fill();
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = 1.8;
+  ctx.strokeStyle = "#38BDF8";
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(lx + 6, ly + 6);
-  ctx.lineTo(lx + 11, ly + 6);
-  ctx.arc(lx + 11, ly + 11, 5, -Math.PI / 2, Math.PI / 2);
-  ctx.lineTo(lx + 6, ly + 16);
-  ctx.closePath();
+  ctx.arc(lx + 11, ly + 11, 7, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = p.accent2;
   ctx.beginPath();
-  ctx.arc(lx + 17, ly + 6, 2, 0, Math.PI * 2);
+  ctx.ellipse(lx + 11, ly + 11, 3.2, 7, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#FBBF24";
+  ctx.beginPath();
+  ctx.arc(lx + 15.5, ly + 6.5, 2.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   ctx.fillStyle = p.muted;
   ctx.font = "600 15px 'Inter', 'PingFang SC', sans-serif";
-  ctx.fillText(content.footer || "By DAVYLAB · Whimsy-Box RADAR", padX + 30, footerY);
+  ctx.fillText(content.footer || "MERIDIAN 子午线 · By DAVYLAB", padX + 30, footerY);
 
   const styleTag = `${getStylePreset(styleId).enName} · ${p.name}`;
   const stW = ctx.measureText(styleTag).width;
