@@ -47,17 +47,10 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   );
   const [customInstruction, setCustomInstruction] = useState("");
   const [selectedFormats, setSelectedFormats] = useState<string[]>([
-    "微信贴图",
-    "系列漫画",
     "微信公众号文章",
-    "短视频",
   ]);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([
     "微信",
-    "抖音",
-    "小红书",
-    "X",
-    "INS",
   ]);
   const [comicEpisodes, setComicEpisodes] = useState<number>(3);
   const [handoffTool, setHandoffTool] = useState<AiHandoffTool>("Antigravity");
@@ -94,9 +87,14 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     void loadHistory();
   }, [loadHistory]);
 
-  const toggleChip = (list: string[], value: string, setter: (v: string[]) => void) => {
+  const toggleChip = (
+    list: string[],
+    value: string,
+    setter: (v: string[]) => void,
+    minCount = 1
+  ) => {
     if (list.includes(value)) {
-      if (list.length > 1) setter(list.filter((x) => x !== value));
+      if (list.length > minCount) setter(list.filter((x) => x !== value));
     } else {
       setter([...list, value]);
     }
@@ -242,7 +240,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
         {/* 交付形态 + 漫画连载 + 目标上传渠道 */}
         <div className="studio-config-grid">
           <div className="studio-config-group">
-            <span className="studio-config-label">全量交付形态：</span>
+            <span className="studio-config-label">交付形态（按需勾选）：</span>
             <div className="studio-chip-group">
               {CONTENT_FORMAT_OPTIONS.map((fmt) => (
                 <button
@@ -277,7 +275,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                   key={ch}
                   type="button"
                   className={`studio-chip ${selectedChannels.includes(ch) ? "active" : ""}`}
-                  onClick={() => toggleChip(selectedChannels, ch, setSelectedChannels)}
+                  onClick={() => toggleChip(selectedChannels, ch, setSelectedChannels, 0)}
                 >
                   {ch}
                 </button>
@@ -290,11 +288,12 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
-            一次生成全量资产（贴图 + 漫画 + 公众号 + 短视频 + 5渠道矩阵），并编译为 ChatGPT / Codex / Claude / Gemini / Antigravity / WorkBuddy 移交指令
+            将严格按当前勾选生成精准指令：{selectedFormats.join(" + ")}
+            {selectedChannels.length > 0 ? ` ｜ 渠道：${selectedChannels.join(" / ")}` : " ｜ 仅生成内容主体"}
           </span>
           <button type="submit" className="btn btn-primary" disabled={generating}>
             <Sparkles size={14} className={generating ? "spin" : ""} />
-            {generating ? "全量素材生成中..." : "生成全量素材与 AI 移交包"}
+            {generating ? "正在生成精准指令..." : "生成选题包与精准 AI 指令"}
           </button>
         </div>
       </form>
@@ -408,9 +407,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                 <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <div className="handoff-head">
                     <div>
-                      <div className="panel-title">选择目标 AI 成稿工具（自动切换专属移交协议）</div>
+                      <div className="panel-title">选择目标 AI 成稿工具（按已选形态实时编译精简指令）</div>
                       <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 2 }}>
-                        一键复制下方总控指令粘贴给对应 AI 工具，即可直接加工出全量成稿（贴图 + 系列漫画 + 公众号 + 短视频 + 5 渠道文案）
+                        当前指令范围：{selectedFormats.join(" + ")}
+                        {selectedChannels.length > 0 ? ` ｜ 渠道：${selectedChannels.join(" / ")}` : ""}
+                        {" "}· 约 {compiledHandoffPrompt.length} 字（增减上方交付形态勾选即可实时更新，不再大而全）
                       </div>
                     </div>
                     <button type="button" className="btn btn-primary" onClick={handleCopyHandoff}>
