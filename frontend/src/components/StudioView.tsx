@@ -23,6 +23,7 @@ import {
   CONTENT_FORMAT_OPTIONS,
   buildAiHandoffPrompt,
   buildFullAssetPackageJson,
+  buildScopedMarkdown,
   type AiHandoffTool,
 } from "../utils/aiHandoffBuilder";
 import { downloadMarkdown, formatRelativeTime } from "../utils/exportBrief";
@@ -151,13 +152,17 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     }
   };
 
+  const compiledScopedMd = activeBrief
+    ? buildScopedMarkdown(activeBrief, selectedFormats, selectedChannels)
+    : "";
+
   const compiledHandoffPrompt = activeBrief
     ? buildAiHandoffPrompt(activeBrief, handoffTool, selectedFormats, selectedChannels)
     : "";
 
   const handleCopyMd = async () => {
-    if (!activeBrief) return;
-    await navigator.clipboard.writeText(activeBrief.markdown_output);
+    if (!compiledScopedMd) return;
+    await navigator.clipboard.writeText(compiledScopedMd);
     setCopiedMd(true);
     setTimeout(() => setCopiedMd(false), 1800);
   };
@@ -170,12 +175,13 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   };
 
   const handleDownloadMd = () => {
-    if (!activeBrief) return;
+    if (!activeBrief || !compiledScopedMd) return;
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const safeTitle = activeBrief.topic_title.slice(0, 20).replace(/[\\/:*?"<>|]/g, "_");
+    const fmtTag = selectedFormats.join("_").slice(0, 18);
     downloadMarkdown(
-      activeBrief.markdown_output,
-      `[DAVYLAB]_${today}_${safeTitle}_全量选题交付包.md`
+      compiledScopedMd,
+      `[DAVYLAB]_${today}_${safeTitle}_${fmtTag}.md`
     );
   };
 

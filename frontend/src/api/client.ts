@@ -17,6 +17,7 @@ import type {
   TopicCluster,
 } from "../types/api";
 import { collectLiveInBrowser } from "./liveBrowserCollector";
+import { buildScopedMarkdown } from "../utils/aiHandoffBuilder";
 
 interface StaticRadarSnapshot {
   schema: string;
@@ -121,6 +122,7 @@ function buildLocalBrowserBrief(
     custom_topic?: string;
     persona?: string;
     custom_instruction?: string;
+    content_formats?: string[];
     target_channels?: string[];
     comic_episodes?: number;
   },
@@ -387,20 +389,10 @@ function buildLocalBrowserBrief(
     channel_matrix: channels.map((c) => channelTemplates[c]).filter(Boolean),
   };
 
-  const markdownOutput = [
-    `# DAVYLAB 深度选题与全量交付包：${topicTitle}`,
-    "",
-    `> 引擎：browser-synthesizer（云端静态模式） ｜ 出品品牌：**By DAVYLAB**`,
-    "",
-    "## 一、已核验核心事实",
-    ...confirmedFacts.map((f) => `- ${f}`),
-    "",
-    "## 二、微信公众号标题候选",
-    ...result.wechat_mp.title_candidates.map((t, i) => `${i + 1}. ${t}`),
-    "",
-    "## 三、短视频前 3 秒钩子",
-    result.wechat_video.hook_3s,
-  ].join("\n");
+  const requestedFormats =
+    payload.content_formats && payload.content_formats.length > 0
+      ? payload.content_formats
+      : ["微信公众号文章"];
 
   const brief: TopicBrief = {
     id: Date.now(),
@@ -412,9 +404,10 @@ function buildLocalBrowserBrief(
     engine_mode: "browser_synthesizer",
     model_used: "davylab-local-studio",
     result,
-    markdown_output: markdownOutput,
+    markdown_output: "",
     created_at: nowIso,
   };
+  brief.markdown_output = buildScopedMarkdown(brief, requestedFormats, channels);
 
   const existing = loadLocalBriefs();
   saveLocalBriefs([brief, ...existing]);
