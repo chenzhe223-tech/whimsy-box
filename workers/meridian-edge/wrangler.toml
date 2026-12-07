@@ -1,0 +1,6 @@
+name = "meridian-radar-edge"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+# 部署命令：npx wrangler deploy
+# 免费额度：每天 100,000 次请求，全球边缘节点 <300ms 实时抓取，零休眠

@@ -16,6 +16,7 @@ import type {
   TopicBriefSummary,
   TopicCluster,
 } from "../types/api";
+import { collectLiveInBrowser } from "./liveBrowserCollector";
 
 interface StaticRadarSnapshot {
   schema: string;
@@ -30,6 +31,11 @@ interface StaticRadarSnapshot {
 
 let cachedSnapshot: StaticRadarSnapshot | null = null;
 let usingStaticSnapshot = false;
+let liveBrowserRefreshed = false;
+
+export function isLiveBrowserRefreshed(): boolean {
+  return liveBrowserRefreshed;
+}
 
 const LOCAL_BRIEFS_KEY = "davylab_whimsy_local_briefs_v1";
 const LOCAL_FEEDS_KEY = "davylab_whimsy_local_feeds_v1";
@@ -459,25 +465,99 @@ export async function searchItems(params: {
   }
 }
 
+function mergeLiveItemsIntoSnapshot(
+  snap: StaticRadarSnapshot,
+  liveItems: RawItem[],
+  collectedAt: string
+): number {
+  if (liveItems.length === 0) return 0;
+  const existingTitles = new Set(snap.items.items.map((i) => i.title.trim().toLowerCase()));
+  let newlyAdded = 0;
+
+  const mergedMap = new Map<string, RawItem>();
+  // 新抓取的实时热点优先排前
+  for (const item of liveItems) {
+    mergedMap.set(item.item_hash, item);
+    if (!existingTitles.has(item.title.trim().toLowerCase())) {
+      newlyAdded += 1;
+    }
+  }
+  for (const old of snap.items.items) {
+    if (!mergedMap.has(old.item_hash)) {
+      mergedMap.set(old.item_hash, old);
+    }
+  }
+
+  const allMerged = Array.from(mergedMap.values()).sort((a, b) => b.hot_score - a.hot_score);
+  const byCategory: Record<string, number> = {};
+  const byPlatform: Record<string, number> = {};
+  for (const it of allMerged) {
+    byCategory[it.category] = (byCategory[it.category] || 0) + 1;
+    byPlatform[it.platform] = (byPlatform[it.platform] || 0) + 1;
+  }
+
+  // 同步更新 AI 专栏 US/CN/GLOBAL/具身智能 分布
+  const aiItems = allMerged.filter((i) => i.category === "AI与具身智能" || Boolean(i.sub_sector));
+  const aiByRegion: Record<string, number> = { US: 0, CN: 0, GLOBAL: 0 };
+  const aiBySector: Record<string, number> = {};
+  const aiByPlat: Record<string, number> = {};
+  const usItems: RawItem[] = [];
+  const cnItems: RawItem[] = [];
+  const globalItems: RawItem[] = [];
+  const embodiedItems: RawItem[] = [];
+
+  for (const it of aiItems) {
+    const reg = it.region === "US" || it.region === "CN" ? it.region : "GLOBAL";
+    aiByRegion[reg] = (aiByRegion[reg] || 0) + 1;
+    const sec = it.sub_sector || "AI应用与生态";
+    aiBySector[sec] = (aiBySector[sec] || 0) + 1;
+    aiByPlat[it.platform] = (aiByPlat[it.platform] || 0) + 1;
+    if (reg === "US" && usItems.length < 30) usItems.push(it);
+    if (reg === "CN" && cnItems.length < 30) cnItems.push(it);
+    if (reg === "GLOBAL" && globalItems.length < 30) globalItems.push(it);
+    if (sec === "具身智能与机器人" && embodiedItems.length < 30) embodiedItems.push(it);
+  }
+
+  snap.generated_at = collectedAt;
+  snap.items = { total: allMerged.length, items: allMerged.slice(0, 220) };
+  snap.stats = {
+    total_items: allMerged.length,
+    by_category: byCategory,
+    by_platform: byPlatform,
+    last_fetched_at: collectedAt,
+  };
+  snap.ai = {
+    ...snap.ai,
+    total_ai_items: aiItems.length,
+    by_region: aiByRegion,
+    by_sub_sector: aiBySector,
+    by_platform: aiByPlat,
+    us_items: usItems,
+    cn_items: cnItems,
+    global_items: globalItems,
+    embodied_items: embodiedItems,
+  };
+  liveBrowserRefreshed = true;
+  return newlyAdded;
+}
+
 export async function triggerCollect(sourceId?: string): Promise<FetchResult[]> {
   const qs = sourceId ? `?source_id=${encodeURIComponent(sourceId)}` : "";
   try {
     return await requestJson(`/api/collect/run${qs}`, { method: "POST" });
   } catch {
-    // 静态托管模式：强制拉取最新云端快照（零 405 报错）
+    // 静态托管模式：先刷新云端快照，再立即发起浏览器端全网并发实时抓取！
     const snap = await loadStaticSnapshot(true);
-    const targetSources = sourceId
-      ? snap.sources.filter((s) => s.source_id === sourceId)
-      : snap.sources;
-    return targetSources.map((s) => ({
-      source_id: s.source_id,
-      platform: s.platform,
-      status: "ok",
-      fetched_count: s.last_count || 10,
-      inserted_count: 0,
-      error_message: "",
-      duration_ms: 120,
-    }));
+    const live = await collectLiveInBrowser(false);
+    const newlyAdded = mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+    if (live.okSources > 0) {
+      return live.results.map((r, idx) =>
+        idx === 0 && r.status === "ok"
+          ? { ...r, inserted_count: Math.max(newlyAdded, r.inserted_count) }
+          : r
+      );
+    }
+    return live.results;
   }
 }
 
@@ -751,14 +831,8 @@ export async function collectAiSources(): Promise<FetchResult[]> {
     return await requestJson("/api/ai/collect", { method: "POST" });
   } catch {
     const snap = await loadStaticSnapshot(true);
-    return snap.ai.ai_sources.map((s) => ({
-      source_id: s.source_id,
-      platform: s.platform,
-      status: "ok",
-      fetched_count: s.last_count || 12,
-      inserted_count: 0,
-      error_message: "",
-      duration_ms: 110,
-    }));
+    const live = await collectLiveInBrowser(true);
+    mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+    return live.results;
   }
 }

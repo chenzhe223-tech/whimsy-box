@@ -19,6 +19,7 @@ import {
   fetchItems,
   fetchSources,
   fetchStats,
+  isLiveBrowserRefreshed,
   isStaticSnapshotMode,
   liveFederatedSearch,
   searchItems,
@@ -72,6 +73,8 @@ export default function App() {
   const [feedsModalOpen, setFeedsModalOpen] = useState<boolean>(false);
   const [apiModalOpen, setApiModalOpen] = useState<boolean>(false);
   const [staticMode, setStaticMode] = useState<boolean>(false);
+  const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
+  const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"feed" | "ai" | "radar" | "studio" | "publish">("feed");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
@@ -98,6 +101,7 @@ export default function App() {
       setStats(statData);
       setGoldenCount(goldenRes.total);
       setStaticMode(isStaticSnapshotMode());
+      setLiveRefreshed(isLiveBrowserRefreshed());
     } catch (err) {
       setBackendOnline(false);
       setBanner({
@@ -147,6 +151,32 @@ export default function App() {
   useEffect(() => {
     void loadMetadata();
   }, [loadMetadata]);
+
+  // 静态快照超过 30 分钟未更新时，自动发起一次浏览器端全网实时直采，确保打开即见今日最新热点
+  useEffect(() => {
+    if (!staticMode || autoRefreshAttempted || !stats?.last_fetched_at) return;
+    const ageMin = (Date.now() - Date.parse(stats.last_fetched_at)) / 60000;
+    if (Number.isFinite(ageMin) && ageMin > 30) {
+      setAutoRefreshAttempted(true);
+      void (async () => {
+        setCollectingSourceId("__all__");
+        try {
+          const results = await triggerCollect();
+          const ok = results.filter((r) => r.status === "ok").length;
+          const fetched = results.reduce((acc, r) => acc + r.fetched_count, 0);
+          if (ok > 0 && fetched > 0) {
+            setBanner({
+              type: "info",
+              text: `检测到云端快照滞后，已自动完成浏览器实时直采：${ok}/${results.length} 实时信源在线，抓取 ${fetched} 条最新热点！`,
+            });
+            await Promise.all([loadMetadata(), loadFeed()]);
+          }
+        } finally {
+          setCollectingSourceId(null);
+        }
+      })();
+    }
+  }, [staticMode, autoRefreshAttempted, stats?.last_fetched_at, loadMetadata, loadFeed]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -395,9 +425,11 @@ export default function App() {
               <span className={`status-dot ${backendOnline ? "" : "offline"}`} />
               {!backendOnline
                 ? "后端离线"
-                : staticMode
-                  ? `云端实时快照（每小时自动刷新） · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
-                  : `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
+                : liveRefreshed
+                  ? `实时直采在线 · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
+                  : staticMode
+                    ? `云端快照 · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
+                    : `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
             </span>
           </div>
 

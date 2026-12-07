@@ -1,0 +1,2 @@
+# LOCKED FILES (禁止修改的稳定文件，每行一个相对路径，支持通配符如 src/core/*)
+# package.json

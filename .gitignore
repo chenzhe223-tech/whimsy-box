@@ -38,3 +38,5 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/settings.json
+# Handoff generated packet
+.handoff/HANDOFF_PACKET.md

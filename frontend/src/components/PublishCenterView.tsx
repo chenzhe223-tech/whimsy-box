@@ -13,9 +13,16 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Wand2,
+  X,
 } from "lucide-react";
 import type { RawItem } from "../types/api";
 import { getPlatformLabel } from "../utils/exportBrief";
+import {
+  EXTERNAL_POSTER_PLATFORMS,
+  buildExternalPosterPrompt,
+  type ExternalPosterPlatform,
+} from "../utils/posterPromptBuilder";
 import {
   extractRoadbookNodesFromItems,
   renderRoadbookMapFrame,
@@ -168,6 +175,9 @@ export function PublishCenterView({
   const [progress, setProgress] = useState<number>(1);
   const [playing, setPlaying] = useState<boolean>(false);
   const [exportModalOpen, setExportModalOpen] = useState<boolean>(false);
+  const [aiPromptModalOpen, setAiPromptModalOpen] = useState<boolean>(false);
+  const [extPosterPlatform, setExtPosterPlatform] = useState<ExternalPosterPlatform>("jimeng");
+  const [copiedExtPrompt, setCopiedExtPrompt] = useState<boolean>(false);
   const [copiedMd, setCopiedMd] = useState<boolean>(false);
   const [toast, setToast] = useState<string>("");
 
@@ -347,12 +357,15 @@ export function PublishCenterView({
             </button>
           </div>
 
+          <button type="button" className="btn" onClick={() => setAiPromptModalOpen(true)}>
+            <Wand2 size={14} /> 外部 AI 海报指令
+          </button>
           <button type="button" className="btn" onClick={handleCopyMarkdown}>
             {copiedMd ? <Check size={14} /> : <Copy size={14} />}
             {copiedMd ? "已复制文案" : "复制文案"}
           </button>
           <button type="button" className="btn btn-success" onClick={handleExportPng}>
-            <ImageIcon size={14} /> 一键生图 (.png)
+            <ImageIcon size={14} /> 原生生图 (.png)
           </button>
           <button
             type="button"
@@ -790,6 +803,105 @@ export function PublishCenterView({
           }
         }}
       />
+
+      {/* 外部 AI 海报编辑指令一键生成弹窗（双轨并行：原生构建 + 外部 AI 移交） */}
+      {aiPromptModalOpen && (
+        <div className="drawer-backdrop" onClick={() => setAiPromptModalOpen(false)}>
+          <div
+            className="drawer export-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label="外部 AI 海报编辑指令"
+          >
+            <div className="drawer-header">
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Wand2 size={17} />
+                <div>
+                  <strong>一键生成外部 AI 海报编辑指令</strong>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)", fontWeight: 400 }}>
+                    实时同步当前热点内容、风格、十六进制色板与画幅，直接粘贴至外部 AI 平台出图
+                  </div>
+                </div>
+              </div>
+              <button type="button" className="btn-icon" onClick={() => setAiPromptModalOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="drawer-body" style={{ gap: 12 }}>
+              <div className="handoff-tool-grid">
+                {EXTERNAL_POSTER_PLATFORMS.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    className={`handoff-tool-card ${extPosterPlatform === pl.id ? "active" : ""}`}
+                    onClick={() => setExtPosterPlatform(pl.id)}
+                  >
+                    <div className="handoff-tool-name">{pl.name}</div>
+                    <div className="handoff-tool-proto">{pl.desc}</div>
+                  </button>
+                ))}
+              </div>
+              <pre className="md-preview" style={{ maxHeight: 380 }}>
+                {buildExternalPosterPrompt({
+                  platform: extPosterPlatform,
+                  engineMode,
+                  content,
+                  roadbook: roadbookContent,
+                  styleId,
+                  paletteId,
+                  ratioId,
+                })}
+              </pre>
+            </div>
+            <div className="drawer-footer">
+              <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                支持即梦 / 豆包 / ChatGPT / Nano Banana / Midjourney / Lovart
+              </span>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const text = buildExternalPosterPrompt({
+                      platform: extPosterPlatform,
+                      engineMode,
+                      content,
+                      roadbook: roadbookContent,
+                      styleId,
+                      paletteId,
+                      ratioId,
+                    });
+                    downloadTextFile(text, `DAVYLAB_PosterPrompt_${extPosterPlatform}_${todayStr}.md`);
+                  }}
+                >
+                  <Download size={13} /> 下载 .md 指令
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={async () => {
+                    const text = buildExternalPosterPrompt({
+                      platform: extPosterPlatform,
+                      engineMode,
+                      content,
+                      roadbook: roadbookContent,
+                      styleId,
+                      paletteId,
+                      ratioId,
+                    });
+                    await navigator.clipboard.writeText(text);
+                    setCopiedExtPrompt(true);
+                    setTimeout(() => setCopiedExtPrompt(false), 1800);
+                  }}
+                >
+                  {copiedExtPrompt ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedExtPrompt ? "已复制海报指令" : "一键复制海报指令"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
