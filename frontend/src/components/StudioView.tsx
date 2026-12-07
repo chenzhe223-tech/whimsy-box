@@ -445,17 +445,83 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   {activeBrief.result.wechat_stickers ? (
                     <div className="panel">
-                      <div className="panel-title" style={{ color: "var(--accent)", marginBottom: 6 }}>
-                        微信贴图与表情配图包 · {activeBrief.result.wechat_stickers.pack_theme}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          flexWrap: "wrap",
+                          marginBottom: 8,
+                        }}
+                      >
+                        <div className="panel-title" style={{ color: "var(--accent)", margin: 0 }}>
+                          微信公众号贴图发布包 · {activeBrief.result.wechat_stickers.pack_theme}
+                        </div>
+                        {activeBrief.result.wechat_stickers.post_caption && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              const pk = activeBrief.result.wechat_stickers!;
+                              const text = `${pk.post_title || ""}\n\n${pk.post_caption || ""}\n\n${(pk.hashtags || []).join(" ")}`.trim();
+                              void navigator.clipboard.writeText(text);
+                            }}
+                          >
+                            <Copy size={12.5} /> 复制贴图标题与正文
+                          </button>
+                        )}
                       </div>
+
+                      {activeBrief.result.wechat_stickers.post_title && (
+                        <div className="comic-meta-box" style={{ marginBottom: 10 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <strong>贴图标题（≤16字）：</strong>
+                            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
+                              {activeBrief.result.wechat_stickers.post_title}
+                            </span>
+                            <span className="pill pill-platform">
+                              {activeBrief.result.wechat_stickers.post_title.length}/16 字
+                            </span>
+                          </div>
+                          {activeBrief.result.wechat_stickers.title_candidates &&
+                            activeBrief.result.wechat_stickers.title_candidates.length > 1 && (
+                              <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 4 }}>
+                                <strong>备选标题：</strong>
+                                {activeBrief.result.wechat_stickers.title_candidates.join(" ｜ ")}
+                              </div>
+                            )}
+                          {activeBrief.result.wechat_stickers.post_caption && (
+                            <pre
+                              style={{
+                                margin: "8px 0 0",
+                                whiteSpace: "pre-wrap",
+                                fontFamily: "inherit",
+                                fontSize: 12.5,
+                                lineHeight: 1.6,
+                                color: "var(--ink)",
+                              }}
+                            >
+                              {activeBrief.result.wechat_stickers.post_caption}
+                            </pre>
+                          )}
+                          {activeBrief.result.wechat_stickers.hashtags &&
+                            activeBrief.result.wechat_stickers.hashtags.length > 0 && (
+                              <div style={{ fontSize: 12, color: "var(--accent)", marginTop: 6 }}>
+                                {activeBrief.result.wechat_stickers.hashtags.join(" ")}
+                              </div>
+                            )}
+                        </div>
+                      )}
+
                       <div style={{ fontSize: 12, color: "var(--ink-muted)", marginBottom: 10 }}>
-                        画风规范：{activeBrief.result.wechat_stickers.art_style}
+                        视觉规范：{activeBrief.result.wechat_stickers.art_style}
                       </div>
                       <div className="sticker-grid">
                         {activeBrief.result.wechat_stickers.stickers.map((st) => (
                           <div key={st.index} className="sticker-card">
                             <div className="sticker-top">
-                              <span className="pill pill-platform">#{st.index} {st.emotion}</span>
+                              <span className="pill pill-platform">图 {st.index} · {st.emotion}</span>
                               <span style={{ fontWeight: 700, fontSize: 13 }}>“{st.caption_text}”</span>
                             </div>
                             <div className="sticker-prompt">{st.visual_prompt}</div>
@@ -465,7 +531,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                       </div>
                     </div>
                   ) : (
-                    <div className="empty-state">该历史选题包尚未包含贴图资产，请重新点击上方「生成全量素材与 AI 移交包」。</div>
+                    <div className="empty-state">该历史选题包尚未包含贴图资产，请重新点击上方「生成选题包与精准 AI 指令」。</div>
                   )}
 
                   {activeBrief.result.comic_series && (

@@ -62,11 +62,15 @@ class WeChatStickerItem(BaseModel):
     emotion: str
     caption_text: str
     visual_prompt: str
-    spec: str = "240x240 PNG 透明底 + 粗白边描边"
+    spec: str = "1080×1440 (3:4 竖版高清 · 公众号贴图)"
 
 
 class WeChatStickerPack(BaseModel):
     pack_theme: str
+    post_title: str = ""
+    title_candidates: list[str] = Field(default_factory=list)
+    post_caption: str = ""
+    hashtags: list[str] = Field(default_factory=list)
     art_style: str
     brand_mark: str = "By DAVYLAB"
     stickers: list[WeChatStickerItem] = Field(default_factory=list)

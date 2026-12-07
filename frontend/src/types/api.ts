@@ -216,6 +216,10 @@ export interface WeChatStickerItem {
 
 export interface WeChatStickerPack {
   pack_theme: string;
+  post_title?: string;
+  title_candidates?: string[];
+  post_caption?: string;
+  hashtags?: string[];
   art_style: string;
   brand_mark: string;
   stickers: WeChatStickerItem[];

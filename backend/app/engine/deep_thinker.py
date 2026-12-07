@@ -347,46 +347,73 @@ def _build_extended_production_assets(
 ) -> tuple[WeChatStickerPack, ComicSeriesPack, list[ChannelAdaptation]]:
     """生成全量视觉与多渠道资产：微信贴图包、系列漫画分镜、以及 微信/抖音/小红书/X/INS 渠道分发矩阵。"""
     short_topic = topic_title[:16]
+    def _fit16(text: str) -> str:
+        t = text.strip()
+        return t if len(t) <= 16 else t[:15] + "…"
+
+    core_kw = topic_title.strip()[:9]
+    title_candidates = [
+        _fit16(f"{core_kw}：看懂这3个真相"),
+        _fit16(f"别急！{core_kw}背后另有隐情"),
+        _fit16(f"{core_kw}刷屏，普通人怎么看"),
+    ]
+    post_title = title_candidates[0]
+    fact_line = (
+        mp_pack.evidence_cards[0][:36]
+        if mp_pack.evidence_cards
+        else f"围绕「{core_kw}」的讨论正在跨平台发酵。"
+    )
+    post_caption = (
+        f"全网都在刷「{core_kw}」，但真正关键的信号被大多数人忽略了。\n\n"
+        f"01 事实锚点：{fact_line}\n"
+        f"02 底层逻辑：{logic.core_essence[:48]}\n"
+        f"03 行动参考：先区分短期情绪与长期趋势，划到最后一张收藏避坑清单。\n\n"
+        f"你怎么看这件事？评论区聊聊 👇\n"
+        f"— By DAVYLAB"
+    )
     sticker_pack = WeChatStickerPack(
-        pack_theme=f"「{short_topic}」热点情绪微信贴图包（6 枚）",
-        art_style="日系扁平粗线插画 + 柔和高级莫兰迪配色 + 240x240px 透明底粗白边，右下角微小 DAVYLAB 标识",
+        pack_theme=f"「{core_kw}」微信公众号贴图组图（5 张 3:4 竖版引流卡）",
+        post_title=post_title,
+        title_candidates=title_candidates,
+        post_caption=post_caption,
+        hashtags=["#深度洞察", "#热点拆解", f"#{core_kw}", "#DAVYLAB"],
+        art_style="微信公众号贴图（小绿书）高端杂志编辑风 · 3:4 竖版 (1080×1440px)，深海蓝/暖白留白对比、大字视觉锚点、强首图点击欲与滑屏节奏，底部统一 By DAVYLAB 品牌落款",
         brand_mark="By DAVYLAB",
         stickers=[
             WeChatStickerItem(
                 index=1,
-                emotion="吃瓜震惊",
-                caption_text="真的假的？！",
-                visual_prompt=f"Cute minimalist editorial mascot holding a glowing radar magnifying glass looking shocked about '{short_topic}', bold clean ink outline, white die-cut sticker border, transparent background, 240x240",
+                emotion="首图引流封面",
+                caption_text=post_title,
+                visual_prompt=f"High-CTR WeChat editorial photo-post cover (3:4 vertical, 1080x1440), minimalist Swiss magazine typography, deep navy #0F172A & warm ivory #F8FAFC with amber accent, bold visual focal metaphor for '{short_topic}', crisp breathing whitespace, subtle 'By DAVYLAB' footer",
+                spec="1080×1440 (3:4 竖版封面)",
             ),
             WeChatStickerItem(
                 index=2,
-                emotion="冷静算账",
-                caption_text="先算笔账",
-                visual_prompt=f"Minimalist character wearing round glasses tapping a retro calculator with rising chart holograms, calm analytical expression, clean vector sticker art, white border, transparent background",
+                emotion="核心事实卡片",
+                caption_text="30秒看懂关键事实",
+                visual_prompt=f"Clean editorial infographic card (3:4 vertical, 1080x1440), structured timeline & key verified facts layout about '{short_topic}', soft paper grain background, sharp typographic hierarchy, modern financial-magazine aesthetic, By DAVYLAB",
+                spec="1080×1440 (3:4 竖版内页)",
             ),
             WeChatStickerItem(
                 index=3,
-                emotion="一键转发",
-                caption_text="速转群友",
-                visual_prompt="Playful character launching a paper airplane carrying a breaking-news scroll, dynamic motion lines, crisp sticker illustration, white border, transparent background",
+                emotion="反差洞察卡片",
+                caption_text="表面吃瓜 vs 底层真账",
+                visual_prompt=f"Split-screen comparison editorial card (3:4 vertical, 1080x1440), left muted gray 'Surface Noise' vs right vibrant cobalt 'Core Reality' for '{short_topic}', sleek minimalist icons, high readability for mobile swipe, By DAVYLAB",
+                spec="1080×1440 (3:4 竖版内页)",
             ),
             WeChatStickerItem(
                 index=4,
-                emotion="避坑警报",
-                caption_text="别急着跟风",
-                visual_prompt="Mascot holding a warm amber caution flag with radar rings behind, friendly witty tone, flat vector sticker style, thick white outline, transparent background",
+                emotion="普通人行动清单",
+                caption_text="3条可落地判断标准",
+                visual_prompt=f"Minimalist numbered checklist card (3:4 vertical, 1080x1440), 3 crisp rounded glass cards with numbered badges 01/02/03 on warm off-white canvas, tailored to '{short_topic}', bookmark-worthy design, By DAVYLAB",
+                spec="1080×1440 (3:4 竖版内页)",
             ),
             WeChatStickerItem(
                 index=5,
-                emotion="深度点赞",
-                caption_text="看透本质了",
-                visual_prompt="Mascot giving a thumbs up with a glowing lightbulb halo, editorial risograph texture accent, white sticker border, transparent background",
-            ),
-            WeChatStickerItem(
-                index=6,
-                emotion="持续蹲守",
-                caption_text="蹲后续更新",
-                visual_prompt="Mascot sitting on a floating paper island watching a radar screen with tea cup, cozy studio lighting, crisp sticker art, white outline, transparent background",
+                emotion="金句收尾+关注引流",
+                caption_text="收藏转发 · 评论区见",
+                visual_prompt=f"Refined editorial closing quote card (3:4 vertical, 1080x1440), large serif pull-quote framing on deep indigo card, subtle radar motif, clean 'Follow & Save' visual cue, By DAVYLAB signature mark",
+                spec="1080×1440 (3:4 竖版尾卡)",
             ),
         ],
     )
@@ -596,17 +623,22 @@ def render_brief_markdown(
                 "",
                 "---",
                 "",
-                f"## 六、微信贴图与表情配图包（{result.wechat_stickers.pack_theme}）",
-                f"- **画风规范**：{result.wechat_stickers.art_style}",
+                f"## 六、微信公众号贴图发布包（{result.wechat_stickers.pack_theme}）",
+                f"- **贴图标题（≤16字）**：{result.wechat_stickers.post_title}",
+                f"- **备选标题（≤16字）**：{' ｜ '.join(result.wechat_stickers.title_candidates)}",
+                f"- **视觉规范**：{result.wechat_stickers.art_style}",
                 f"- **品牌落款**：{result.wechat_stickers.brand_mark}",
                 "",
-                "| 编号 | 情绪 | 贴图配文 | AI 生图提示词 (Prompt) | 规格 |",
+                "### 贴图正文文案（精炼高级吸睛版）",
+                result.wechat_stickers.post_caption,
+                "",
+                "| 顺序 | 卡片角色 | 图上主文案 | AI 生图提示词 (Prompt) | 规格 |",
                 "| :--- | :--- | :--- | :--- | :--- |",
             ]
         )
         for st in result.wechat_stickers.stickers:
             lines.append(
-                f"| #{st.index} | {st.emotion} | {st.caption_text} | {st.visual_prompt} | {st.spec} |"
+                f"| 图 {st.index} | {st.emotion} | {st.caption_text} | {st.visual_prompt} | {st.spec} |"
             )
 
     if result.comic_series:

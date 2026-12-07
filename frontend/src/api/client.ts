@@ -307,19 +307,76 @@ function buildLocalBrowserBrief(
       pinned_comment_cta: `你对「${shortTopic}」怎么看？评论区扣 1 看好 / 扣 2 观望！`,
       share_trigger: "3 条避坑判断标准具备强社交货币属性，适合一键转发群聊。",
     },
-    wechat_stickers: {
-      pack_theme: `「${shortTopic}」热点情绪微信贴图包（6 枚）`,
-      art_style: "日系扁平粗线插画 + 240x240px 透明底粗白边，右下角微小 DAVYLAB 标识",
-      brand_mark: "By DAVYLAB",
-      stickers: [
-        { index: 1, emotion: "吃瓜震惊", caption_text: "真的假的？！", visual_prompt: `Minimalist mascot holding glowing radar glass shocked about '${shortTopic}', bold ink outline, white sticker border, transparent bg`, spec: "240x240 PNG 透明底" },
-        { index: 2, emotion: "冷静算账", caption_text: "先算笔账", visual_prompt: "Cute editorial character with round glasses tapping calculator with chart hologram, clean vector sticker, white border, transparent bg", spec: "240x240 PNG 透明底" },
-        { index: 3, emotion: "一键转发", caption_text: "速转群友", visual_prompt: "Playful character launching paper airplane carrying breaking news scroll, crisp sticker art, white border, transparent bg", spec: "240x240 PNG 透明底" },
-        { index: 4, emotion: "避坑警报", caption_text: "别急着跟风", visual_prompt: "Mascot holding amber caution flag with radar rings behind, flat vector sticker, thick white outline, transparent bg", spec: "240x240 PNG 透明底" },
-        { index: 5, emotion: "看透本质", caption_text: "懂了懂了", visual_prompt: "Mascot giving thumbs up with glowing lightbulb halo, risograph accent, white sticker border, transparent bg", spec: "240x240 PNG 透明底" },
-        { index: 6, emotion: "蹲守后续", caption_text: "蹲后续更新", visual_prompt: "Mascot sitting on floating paper island watching radar screen with tea cup, crisp sticker art, white border, transparent bg", spec: "240x240 PNG 透明底" },
-      ],
-    },
+    wechat_stickers: (() => {
+      const fit16 = (s: string) => {
+        const t = s.trim();
+        return t.length <= 16 ? t : `${t.slice(0, 15)}…`;
+      };
+      const kw = topicTitle.trim().slice(0, 9);
+      const titles = [
+        fit16(`${kw}：看懂这3个真相`),
+        fit16(`别急！${kw}背后另有隐情`),
+        fit16(`${kw}刷屏，普通人怎么看`),
+      ];
+      const mainTitle = titles[0];
+      const factLead = (confirmedFacts[0] || `围绕「${kw}」的讨论正在跨平台发酵。`).slice(0, 38);
+      return {
+        pack_theme: `「${kw}」微信公众号贴图组图（5 张 3:4 竖版引流卡）`,
+        post_title: mainTitle,
+        title_candidates: titles,
+        post_caption: [
+          `全网都在刷「${kw}」，但真正关键的信号被大多数人忽略了。`,
+          "",
+          `01 事实锚点：${factLead}`,
+          `02 底层判断：表面是舆论热度，背后是产业周期与普通人选择权的重新洗牌。`,
+          `03 实操建议：先区分短期噪音与长期趋势，划到最后一张收藏避坑清单。`,
+          "",
+          `你怎么看这件事？评论区聊聊 👇`,
+          `— By DAVYLAB`,
+        ].join("\n"),
+        hashtags: ["#深度洞察", "#热点拆解", `#${kw}`, "#DAVYLAB"],
+        art_style:
+          "微信公众号贴图（小绿书）高端杂志编辑风 · 3:4 竖版 (1080×1440px)，深海蓝/暖白高级留白、大字视觉锚点、强首图点击欲与滑屏完读节奏，底部统一 By DAVYLAB 落款",
+        brand_mark: "By DAVYLAB",
+        stickers: [
+          {
+            index: 1,
+            emotion: "首图引流封面",
+            caption_text: mainTitle,
+            visual_prompt: `High-CTR WeChat editorial photo-post cover (3:4 vertical, 1080x1440), minimalist Swiss magazine typography, deep navy #0F172A & warm ivory #F8FAFC with amber accent, bold visual metaphor for '${shortTopic}', crisp breathing whitespace, subtle 'By DAVYLAB' footer`,
+            spec: "1080×1440 (3:4 竖版封面)",
+          },
+          {
+            index: 2,
+            emotion: "核心事实卡片",
+            caption_text: "30秒看懂关键事实",
+            visual_prompt: `Clean editorial infographic card (3:4 vertical, 1080x1440), structured timeline & key verified facts layout about '${shortTopic}', soft paper grain background, sharp typographic hierarchy, modern financial-magazine aesthetic, By DAVYLAB`,
+            spec: "1080×1440 (3:4 竖版内页)",
+          },
+          {
+            index: 3,
+            emotion: "反差洞察卡片",
+            caption_text: "表面吃瓜 vs 底层真账",
+            visual_prompt: `Split-screen comparison editorial card (3:4 vertical, 1080x1440), left muted gray 'Surface Noise' vs right cobalt 'Core Reality' for '${shortTopic}', sleek minimalist icons, high mobile swipe readability, By DAVYLAB`,
+            spec: "1080×1440 (3:4 竖版内页)",
+          },
+          {
+            index: 4,
+            emotion: "普通人行动清单",
+            caption_text: "3条可落地判断标准",
+            visual_prompt: `Minimalist numbered checklist card (3:4 vertical, 1080x1440), 3 crisp rounded cards with 01/02/03 badges on warm off-white canvas, tailored to '${shortTopic}', bookmark-worthy layout, By DAVYLAB`,
+            spec: "1080×1440 (3:4 竖版内页)",
+          },
+          {
+            index: 5,
+            emotion: "金句收尾+关注引流",
+            caption_text: "收藏转发 · 评论区见",
+            visual_prompt: `Refined editorial closing quote card (3:4 vertical, 1080x1440), large serif pull-quote on deep indigo card, subtle radar motif, clean 'Save & Follow' visual cue, By DAVYLAB signature mark`,
+            spec: "1080×1440 (3:4 竖版尾卡)",
+          },
+        ],
+      };
+    })(),
     comic_series: {
       series_title: `《雷达观察局》系列漫画：${shortTopic}`,
       is_series: epCount > 1,

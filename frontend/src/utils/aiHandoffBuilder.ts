@@ -80,10 +80,12 @@ function buildDeliverableSpecs(formats: string[], channels: string[]): Deliverab
   if (formats.includes("微信贴图")) {
     specs.push({
       key: "wechat_stickers",
-      file: "wechat_stickers_prompts.json",
-      shortLabel: "微信贴图包（6 枚）",
-      detail: "6 枚微信贴图生图提示词、情绪文案与 240×240 透明底粗白边规范",
-      rule: "贴图严格遵循透明底 + 粗白边 + 240×240 尺寸规范",
+      file: "wechat_photo_post_kit.md",
+      shortLabel: "微信公众号贴图（标题≤16字 + 正文 + 3:4 竖版引流组图）",
+      detail:
+        "微信公众号「贴图（小绿书/图文）」发布包：贴图标题（严格≤16字，含3个备选）+ 精炼高级吸睛正文文案与标签 + 5张 3:4 竖版高引流贴图生图指令（1080×1440px）",
+      rule:
+        "微信公众号贴图非聊天表情包：标题必须严格≤16字；正文需精炼、高级、吸睛、适合滑屏配图阅读；组图严格采用 3:4 竖版 (1080×1440px)，契合资讯主题且具备封面强吸睛与引流转化特征",
     });
   }
   if (formats.includes("系列漫画")) {
@@ -163,13 +165,28 @@ function buildCoreSpecBody(
   }
 
   if (formats.includes("微信贴图") && r.wechat_stickers) {
+    const pack = r.wechat_stickers;
+    const postTitle = pack.post_title || brief.topic_title.slice(0, 16);
     lines.push(
       "",
-      nextSec(`交付要求：微信贴图包（${r.wechat_stickers.pack_theme}）`),
-      `- 统一画风：${r.wechat_stickers.art_style}`,
-      ...r.wechat_stickers.stickers.map(
+      nextSec(`交付要求：微信公众号贴图模块（${pack.pack_theme}）`),
+      `- 场景定位：微信公众号「贴图（小绿书/图文）」发文，非聊天表情包；须契合资讯主题，兼具强吸睛、高点击率与引流转化特征`,
+      `- 贴图标题（硬性要求 ≤16 字）：**${postTitle}**（当前 ${postTitle.length}/16 字）`,
+      ...(pack.title_candidates && pack.title_candidates.length > 0
+        ? [`- 备选标题（均 ≤16 字）：${pack.title_candidates.join(" ｜ ")}`]
+        : []),
+      `- 视觉规范：${pack.art_style}`,
+      ...(pack.post_caption
+        ? ["", "### 贴图配套正文文案（精炼 · 高级 · 吸睛，可直接发布或按同水准润色）", pack.post_caption]
+        : []),
+      ...(pack.hashtags && pack.hashtags.length > 0
+        ? [`- 推荐话题标签：${pack.hashtags.join(" ")}`]
+        : []),
+      "",
+      "### 逐张 3:4 竖版贴图生图指令（1080×1440px，按滑屏叙事节奏出图）",
+      ...pack.stickers.map(
         (st) =>
-          `- 贴图 #${st.index}【${st.emotion} / 配文“${st.caption_text}”】(${st.spec})：\`${st.visual_prompt}\``
+          `- 图 ${st.index}【${st.emotion} / 图上主文案“${st.caption_text}”】(${st.spec})：\`${st.visual_prompt}\``
       )
     );
   }
