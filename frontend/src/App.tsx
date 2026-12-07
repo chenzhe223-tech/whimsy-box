@@ -31,11 +31,11 @@ import { ApiAccessModal } from "./components/ApiAccessModal";
 import { BriefDrawer } from "./components/BriefDrawer";
 import { MeridianLogo } from "./components/DavyLabLogo";
 import { HotItemCard } from "./components/HotItemCard";
+import { L2SubscriptionsView } from "./components/L2SubscriptionsView";
 import { PublishCenterView, type PublishSeed } from "./components/PublishCenterView";
 import { SearchBar } from "./components/SearchBar";
 import { SourceSidebar } from "./components/SourceSidebar";
 import { StudioView, type StudioSeed } from "./components/StudioView";
-import { SubscriptionsModal } from "./components/SubscriptionsModal";
 import { TrendRadarView } from "./components/TrendRadarView";
 import type { RawItem, SourceMeta, StatsResponse, TopicCluster } from "./types/api";
 import {
@@ -70,13 +70,12 @@ export default function App() {
 
   const [pinnedItems, setPinnedItems] = useState<RawItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [feedsModalOpen, setFeedsModalOpen] = useState<boolean>(false);
   const [apiModalOpen, setApiModalOpen] = useState<boolean>(false);
   const [staticMode, setStaticMode] = useState<boolean>(false);
   const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"feed" | "ai" | "radar" | "studio" | "publish">("feed");
+  const [activeTab, setActiveTab] = useState<"feed" | "l2" | "ai" | "radar" | "studio" | "publish">("feed");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
 
@@ -338,8 +337,9 @@ export default function App() {
 
           <button
             type="button"
-            className="btn"
-            onClick={() => setFeedsModalOpen(true)}
+            className={`btn ${activeTab === "l2" ? "btn-primary" : ""}`}
+            onClick={() => setActiveTab("l2")}
+            title="独立查看已订阅的公众号与标杆源全部内容（不与全网热点混合）"
           >
             <Rss size={13.5} />
             L2 订阅
@@ -376,8 +376,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`workspace ${activeTab === "ai" || activeTab === "publish" ? "workspace-wide" : ""}`}>
-        {activeTab !== "ai" && activeTab !== "publish" && (
+      <main className={`workspace ${activeTab === "ai" || activeTab === "publish" || activeTab === "l2" ? "workspace-wide" : ""}`}>
+        {activeTab !== "ai" && activeTab !== "publish" && activeTab !== "l2" && (
           <SourceSidebar
             sources={sources}
             stats={stats}
@@ -446,7 +446,29 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "publish" ? (
+          {activeTab === "l2" ? (
+            <L2SubscriptionsView
+              pinnedHashes={pinnedSet}
+              onTogglePin={togglePin}
+              onSendItemToStudio={(it) => {
+                setStudioSeed({
+                  clusterId: null,
+                  itemHashes: [it.item_hash],
+                  topicTitle: it.title,
+                });
+                setActiveTab("studio");
+              }}
+              onSendToPublish={(pubTitle, pubSubtitle, pubItems) => {
+                setPublishSeed({
+                  title: pubTitle,
+                  subtitle: pubSubtitle,
+                  items: pubItems,
+                  ts: Date.now(),
+                });
+                setActiveTab("publish");
+              }}
+            />
+          ) : activeTab === "publish" ? (
             <PublishCenterView
               seed={publishSeed}
               pinnedItems={pinnedItems}
@@ -565,15 +587,6 @@ export default function App() {
           setPinnedItems((prev) => prev.filter((p) => p.item_hash !== hash))
         }
         onClearAll={() => setPinnedItems([])}
-      />
-
-      <SubscriptionsModal
-        open={feedsModalOpen}
-        onClose={() => setFeedsModalOpen(false)}
-        onCollected={(msg) => {
-          setBanner({ type: "info", text: msg });
-          void Promise.all([loadMetadata(), loadFeed()]);
-        }}
       />
 
       <ApiAccessModal

@@ -39,6 +39,7 @@ export function isLiveBrowserRefreshed(): boolean {
 
 const LOCAL_BRIEFS_KEY = "davylab_whimsy_local_briefs_v1";
 const LOCAL_FEEDS_KEY = "davylab_whimsy_local_feeds_v1";
+const LOCAL_FEED_ITEMS_KEY = "davylab_whimsy_local_feed_items_v1";
 
 export function getApiBase(): string {
   const custom = typeof window !== "undefined" ? localStorage.getItem("whimsy_api_base") : "";
@@ -410,11 +411,20 @@ export async function fetchItems(params: ListItemsParams = {}): Promise<ItemList
   if (params.limit) qs.set("limit", String(params.limit));
   if (params.offset) qs.set("offset", String(params.offset));
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const wantCustomFeed = Boolean(params.source_id && params.source_id.startsWith("custom_feed_"));
   try {
-    return await requestJson(`/api/items${suffix}`);
+    const res = await requestJson<ItemListResponse>(`/api/items${suffix}`);
+    if (!wantCustomFeed) {
+      const filtered = res.items.filter((i) => !i.source_id.startsWith("custom_feed_"));
+      return { total: filtered.length, items: filtered };
+    }
+    return res;
   } catch {
     const snap = await loadStaticSnapshot();
     let list = [...snap.items.items];
+    if (!wantCustomFeed) {
+      list = list.filter((i) => !i.source_id.startsWith("custom_feed_"));
+    }
     if (params.platform) list = list.filter((i) => i.platform === params.platform);
     if (params.category) list = list.filter((i) => i.category === params.category);
     if (params.source_id) list = list.filter((i) => i.source_id === params.source_id);
@@ -648,15 +658,298 @@ export async function addCustomFeed(payload: {
   }
 }
 
-export async function deleteCustomFeed(feedId: number): Promise<{ deleted: boolean }> {
+function loadLocalFeedItemsMap(): Record<string, RawItem[]> {
   try {
-    return await requestJson(`/api/feeds/${feedId}`, { method: "DELETE" });
+    const raw = localStorage.getItem(LOCAL_FEED_ITEMS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, RawItem[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalFeedItemsMap(map: Record<string, RawItem[]>): void {
+  try {
+    localStorage.setItem(LOCAL_FEED_ITEMS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function stripHtmlTags(raw: string): string {
+  return (raw || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hashFeedItem(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `l2_${(h >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+export function isWechatSingleArticleUrl(url: string): boolean {
+  return /mp\.weixin\.qq\.com\/s(\/|\?)/i.test(url.trim());
+}
+
+function parseXmlFeedItems(xmlText: string, feed: CustomFeed, nowIso: string): RawItem[] {
+  if (typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+  const rssNodes = Array.from(doc.querySelectorAll("item"));
+  const atomNodes = rssNodes.length > 0 ? [] : Array.from(doc.querySelectorAll("entry"));
+  const nodes = rssNodes.length > 0 ? rssNodes : atomNodes;
+
+  return nodes
+    .slice(0, 50)
+    .map((node, idx) => {
+      const title = (node.querySelector("title")?.textContent || "").trim();
+      const linkEl = node.querySelector("link");
+      const link = (linkEl?.getAttribute("href") || linkEl?.textContent || "").trim();
+      const desc = stripHtmlTags(
+        node.querySelector("description, summary, content")?.textContent || ""
+      ).slice(0, 260);
+      const rawDate = (
+        node.querySelector("pubDate, published, updated")?.textContent || ""
+      ).trim();
+      const parsedTs = rawDate ? Date.parse(rawDate) : NaN;
+      const pubIso = Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString() : nowIso;
+      const author = (node.querySelector("author name, author, creator")?.textContent || feed.name).trim();
+      if (!title) return null;
+      return {
+        id: Date.now() + idx,
+        item_hash: hashFeedItem(`${feed.id}|${link || title}`),
+        source_id: `custom_feed_${feed.id}`,
+        platform: feed.platform,
+        category: feed.category || "公众号标杆",
+        title,
+        summary: desc || `${feed.name} · 订阅内容`,
+        url: link || feed.feed_url,
+        author: author || feed.name,
+        rank: idx + 1,
+        hot_score: Math.max(60, 92 - idx * 1.2),
+        metrics: {
+          feed_id: feed.id,
+          feed_name: feed.name,
+          feed_url: feed.feed_url,
+          live_l2: true,
+        },
+        region: "CN",
+        sub_sector: feed.category || "公众号标杆",
+        published_at: pubIso,
+        fetched_at: nowIso,
+      } as RawItem;
+    })
+    .filter((x): x is RawItem => Boolean(x));
+}
+
+async function fetchRss2JsonForFeed(
+  targetRssUrl: string,
+  feed: CustomFeed,
+  nowIso: string
+): Promise<RawItem[]> {
+  const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetRssUrl)}&count=50`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9500);
+  try {
+    const resp = await fetch(apiUrl, { signal: ctrl.signal });
+    if (!resp.ok) throw new Error(`RSS 网关 HTTP ${resp.status}`);
+    const data = (await resp.json()) as {
+      status?: string;
+      message?: string;
+      items?: Array<{
+        title?: string;
+        link?: string;
+        pubDate?: string;
+        author?: string;
+        description?: string;
+        content?: string;
+      }>;
+    };
+    if (data.status !== "ok" || !Array.isArray(data.items)) {
+      throw new Error(data.message || "该链接暂未返回有效 RSS/Atom 内容");
+    }
+    return data.items
+      .filter((entry) => Boolean(entry.title))
+      .slice(0, 50)
+      .map((entry, idx) => {
+        const title = String(entry.title || "").trim();
+        const rawDate = entry.pubDate ? entry.pubDate.replace(" ", "T") + "Z" : "";
+        const parsedTs = rawDate ? Date.parse(rawDate) : NaN;
+        const pubIso = Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString() : nowIso;
+        const summary = stripHtmlTags(entry.description || entry.content || "").slice(0, 260);
+        const link = String(entry.link || feed.feed_url).trim();
+        return {
+          id: Date.now() + idx,
+          item_hash: hashFeedItem(`${feed.id}|${link || title}`),
+          source_id: `custom_feed_${feed.id}`,
+          platform: feed.platform,
+          category: feed.category || "公众号标杆",
+          title,
+          summary: summary || `${feed.name} · 订阅文章`,
+          url: link,
+          author: String(entry.author || feed.name).trim() || feed.name,
+          rank: idx + 1,
+          hot_score: Math.max(60, 92 - idx * 1.2),
+          metrics: {
+            feed_id: feed.id,
+            feed_name: feed.name,
+            feed_url: feed.feed_url,
+            live_l2: true,
+          },
+          region: "CN",
+          sub_sector: feed.category || "公众号标杆",
+          published_at: pubIso,
+          fetched_at: nowIso,
+        };
+      });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function collectSingleCustomFeed(
+  feed: CustomFeed
+): Promise<{ result: FetchResult; items: RawItem[] }> {
+  const started = Date.now();
+  const nowIso = new Date().toISOString();
+  const map = loadLocalFeedItemsMap();
+  const prevItems = map[String(feed.id)] || [];
+  const prevKeys = new Set(prevItems.map((i) => i.url || i.title));
+
+  let fetched: RawItem[] = [];
+  let errorMsg = "";
+
+  try {
+    if (isWechatSingleArticleUrl(feed.feed_url)) {
+      // 微信单篇链接无法直接反查全号历史：保留原文直达 + 通过公众号名称聚合公开收录文章
+      const searchRss = `https://news.google.com/rss/search?q=${encodeURIComponent(feed.name)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`;
+      const related = await fetchRss2JsonForFeed(searchRss, feed, nowIso).catch(() => []);
+      const pinned: RawItem = {
+        id: Date.now(),
+        item_hash: hashFeedItem(`${feed.id}|${feed.feed_url}`),
+        source_id: `custom_feed_${feed.id}`,
+        platform: feed.platform,
+        category: feed.category || "公众号标杆",
+        title: `【已绑定文章】${feed.name}（点击查看原文）`,
+        summary:
+          "检测到您粘贴的是微信单篇文章链接。若需自动同步该公众号全部历史与最新群发文章，请替换为 WeWe-RSS / We-MP-RSS / RSSHub 订阅链接。",
+        url: feed.feed_url,
+        author: feed.name,
+        rank: 1,
+        hot_score: 95,
+        metrics: {
+          feed_id: feed.id,
+          feed_name: feed.name,
+          feed_url: feed.feed_url,
+          live_l2: true,
+          single_article_link: true,
+        },
+        region: "CN",
+        sub_sector: feed.category || "公众号标杆",
+        published_at: nowIso,
+        fetched_at: nowIso,
+      };
+      fetched = [pinned, ...related];
+    } else {
+      try {
+        fetched = await fetchRss2JsonForFeed(feed.feed_url, feed, nowIso);
+      } catch (rssErr) {
+        // 尝试直接拉取支持 CORS 的 RSS/Atom XML（如自建 WeWe-RSS / RSSHub）
+        const directResp = await fetch(feed.feed_url);
+        if (!directResp.ok) throw rssErr;
+        const xmlText = await directResp.text();
+        fetched = parseXmlFeedItems(xmlText, feed, nowIso);
+        if (fetched.length === 0) throw rssErr;
+      }
+    }
+  } catch (err) {
+    errorMsg = err instanceof Error ? err.message : String(err);
+  }
+
+  // 合并历史缓存并按发布时间倒序去重
+  const mergedMap = new Map<string, RawItem>();
+  for (const item of [...fetched, ...prevItems]) {
+    const key = item.url || item.item_hash;
+    if (!mergedMap.has(key)) mergedMap.set(key, item);
+  }
+  const merged = Array.from(mergedMap.values()).sort((a, b) =>
+    (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+  );
+
+  map[String(feed.id)] = merged.slice(0, 80);
+  saveLocalFeedItemsMap(map);
+
+  const newlyInserted = fetched.filter((i) => !prevKeys.has(i.url || i.title)).length;
+  return {
+    items: map[String(feed.id)],
+    result: {
+      source_id: `custom_feed_${feed.id}`,
+      platform: feed.platform,
+      status: errorMsg && fetched.length === 0 ? "error" : "ok",
+      fetched_count: fetched.length,
+      inserted_count: newlyInserted,
+      error_message: errorMsg,
+      duration_ms: Date.now() - started,
+    },
+  };
+}
+
+export async function fetchCustomFeedItems(feedId?: number): Promise<RawItem[]> {
+  const localMap = loadLocalFeedItemsMap();
+  const localItems =
+    feedId !== undefined
+      ? localMap[String(feedId)] || []
+      : Object.values(localMap).flat();
+
+  try {
+    if (feedId !== undefined) {
+      const res = await requestJson<ItemListResponse>(
+        `/api/items?source_id=custom_feed_${feedId}&sort_by=fetched_at&limit=100`
+      );
+      const byKey = new Map<string, RawItem>();
+      for (const item of [...res.items, ...localItems]) {
+        const key = item.url || item.item_hash;
+        if (!byKey.has(key)) byKey.set(key, item);
+      }
+      return Array.from(byKey.values()).sort((a, b) =>
+        (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+      );
+    }
+  } catch {
+    // 静态/离线模式直接返回本地独立存储的 L2 订阅内容
+  }
+  return [...localItems].sort((a, b) =>
+    (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+  );
+}
+
+export async function deleteCustomFeed(feedId: number): Promise<{ deleted: boolean }> {
+  const removeLocalCache = () => {
+    const map = loadLocalFeedItemsMap();
+    delete map[String(feedId)];
+    saveLocalFeedItemsMap(map);
+  };
+  try {
+    const res = await requestJson<{ deleted: boolean }>(`/api/feeds/${feedId}`, {
+      method: "DELETE",
+    });
+    removeLocalCache();
+    return res;
   } catch {
     const existing = await fetchCustomFeeds();
     localStorage.setItem(
       LOCAL_FEEDS_KEY,
       JSON.stringify(existing.filter((f) => f.id !== feedId))
     );
+    removeLocalCache();
     return { deleted: true };
   }
 }
@@ -666,15 +959,8 @@ export async function collectCustomFeeds(): Promise<FetchResult[]> {
     return await requestJson("/api/feeds/collect", { method: "POST" });
   } catch {
     const feeds = await fetchCustomFeeds();
-    return feeds.map((f) => ({
-      source_id: `custom_feed_${f.id}`,
-      platform: f.platform,
-      status: "ok",
-      fetched_count: 0,
-      inserted_count: 0,
-      error_message: "",
-      duration_ms: 80,
-    }));
+    const settled = await Promise.all(feeds.map((f) => collectSingleCustomFeed(f)));
+    return settled.map((s) => s.result);
   }
 }
 
