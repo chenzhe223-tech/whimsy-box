@@ -80,6 +80,7 @@ export function DouyinRadarView({
   const [apifyLoading, setApifyLoading] = useState<"last" | "sync" | null>(null);
   const [apifyNotice, setApifyNotice] = useState<{ type: "info" | "error"; text: string } | null>(null);
   const [apifyCachedCount, setApifyCachedCount] = useState(() => loadCachedApifyDouyinItems().length);
+  const [apifyActiveCount, setApifyActiveCount] = useState(0);
 
   const handleFetchApify = async (mode: "last" | "sync") => {
     setApifyDouyinConfig(apifyCfg);
@@ -106,6 +107,9 @@ export function DouyinRadarView({
     try {
       const { douyinItems, crossPlatformItems, sourceMode: mode } = await fetchDouyinRadarData(force);
       setSourceMode(mode);
+      setApifyActiveCount(
+        douyinItems.filter((it) => String(it.metrics?.provider || "").toLowerCase() === "apify").length
+      );
       setReport(analyzeDouyinTrends(douyinItems, crossPlatformItems));
     } finally {
       setLoading(false);
@@ -161,7 +165,15 @@ export function DouyinRadarView({
               className="btn"
               onClick={() => setApifyOpen((v) => !v)}
             >
-              🔌 Apify 深度源 ({apifyCachedCount > 0 ? `已缓存 ${apifyCachedCount}` : "未配置"})
+              🔌 Apify 深度源 (
+              {apifyCachedCount > 0
+                ? `已接入 · ${Math.max(apifyActiveCount, apifyCachedCount)}条`
+                : apifyActiveCount > 0
+                  ? `云端已接入 · ${apifyActiveCount}条`
+                  : apifyCfg.token.trim()
+                    ? "本地已配置"
+                    : "可选配置"}
+              )
             </button>
             <button
               type="button"
@@ -182,7 +194,7 @@ export function DouyinRadarView({
               Apify 抖音热门音乐 / 视频深度接入（支持 Douyin Trending Sounds Scraper 等任意 Actor）
             </div>
             <p style={{ fontSize: 11.5, color: "var(--ink-muted)", margin: 0, lineHeight: 1.55 }}>
-              每月享 $5 永久免费额度。推荐优先点击「读取上次缓存（0算力）」，需要新榜单时再手动触发采集。Token 仅保存在你当前浏览器本地，绝不写入代码库（若已部署 Cloudflare Worker 并设置 <code>APIFY_TOKEN</code> Secret，Token 可留空）。
+              每月享 $5 永久免费额度。若已通过 GitHub Actions Secret 配置 <code>APIFY_TOKEN</code>，云端会自动同步最新数据，无需在浏览器重复填写；此处仅用于本机手动按需拉取（Token 仅存本地浏览器，绝不写入代码库）。
             </p>
             <div className="dy-apify-grid">
               <input
