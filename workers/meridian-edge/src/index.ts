@@ -279,8 +279,90 @@ async function collectAllLive(): Promise<{ items: RawItem[]; fetchedAt: string }
   return { items: all, fetchedAt: nowIso };
 }
 
+interface WorkerEnv {
+  APIFY_TOKEN?: string;
+  APIFY_DOUYIN_VIDEO_ACTOR?: string;
+  APIFY_DOUYIN_MUSIC_ACTOR?: string;
+}
+
+async function fetchApifyActorRows(
+  actorId: string,
+  token: string,
+  mode: "last" | "sync"
+): Promise<any[]> {
+  const normId = actorId.trim().replace(/\//g, "~");
+  if (!normId || !token) return [];
+  if (mode === "last") {
+    const lastResp = await fetch(
+      `https://api.apify.com/v2/acts/${normId}/runs/last/dataset/items?token=${encodeURIComponent(token)}&limit=35&clean=true`
+    );
+    if (lastResp.ok) {
+      const data = await lastResp.json();
+      if (Array.isArray(data) && data.length > 0) return data;
+    }
+  }
+  const syncResp = await fetch(
+    `https://api.apify.com/v2/acts/${normId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&limit=35&clean=true`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }
+  );
+  if (!syncResp.ok) return [];
+  const data = await syncResp.json();
+  return Array.isArray(data) ? data : [];
+}
+
+function normalizeApifyRows(rows: any[], kind: "hot_video" | "hot_music", nowIso: string): RawItem[] {
+  return rows
+    .slice(0, 35)
+    .map((r, i) => {
+      const isMusic = kind === "hot_music";
+      const titleRaw = isMusic
+        ? String(r.title || r.musicTitle || r.soundName || r.name || "").trim()
+        : String(r.desc || r.title || r.text || r.videoTitle || r.word || "").trim();
+      if (!titleRaw) return null;
+      const author = String(
+        typeof r.author === "object" && r.author
+          ? r.author.nickname || r.author.name || ""
+          : r.authorName || r.artist || r.author || ""
+      ).trim();
+      const digg = Number(r.statistics?.digg_count || r.diggCount || r.likes || r.likeCount || 0);
+      const userCount = Number(r.user_count || r.useCount || r.usageCount || r.hot_value || r.hotValue || digg || 0);
+      const url = String(
+        r.url ||
+          r.webVideoUrl ||
+          r.shareUrl ||
+          r.playUrl ||
+          `https://www.douyin.com/search/${encodeURIComponent(titleRaw.slice(0, 40))}`
+      ).trim();
+      return {
+        id: (isMusic ? 700 : 600) + i,
+        item_hash: hashKey(`apify_${kind}|${titleRaw}|${author}`),
+        source_id: isMusic ? "hot_douyin_music" : "hot_douyin_aweme",
+        platform: "douyin",
+        category: "短视频热榜",
+        title: isMusic ? `🎵 ${titleRaw}${author ? ` - ${author}` : ""}` : titleRaw.slice(0, 120),
+        summary: isMusic
+          ? `Apify 抖音起量 BGM · 使用量 ${userCount}`
+          : `Apify 抖音爆款视频 · 热度 ${userCount}${digg ? ` · 点赞 ${digg}` : ""}`,
+        url,
+        author,
+        rank: i + 1,
+        hot_score: Math.max(50, Number((98 - i * 1.3).toFixed(2))),
+        metrics: { hot_value: userCount, digg_count: digg, user_count: userCount, dimension: kind, provider: "apify" },
+        region: "CN",
+        sub_sector: "",
+        published_at: nowIso,
+        fetched_at: nowIso,
+      } as RawItem;
+    })
+    .filter((x): x is RawItem => Boolean(x));
+}
+
 export default {
-  async fetch(request: Request): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -288,6 +370,30 @@ export default {
     if (url.pathname === "/api/health") {
       return new Response(JSON.stringify({ status: "ok", service: "meridian-edge-worker" }), {
         headers: CORS_HEADERS,
+      });
+    }
+    if (url.pathname === "/api/douyin/apify") {
+      const nowIso = new Date().toISOString();
+      const token = env.APIFY_TOKEN || "";
+      const videoActor = url.searchParams.get("video_actor") || env.APIFY_DOUYIN_VIDEO_ACTOR || "";
+      const musicActor = url.searchParams.get("music_actor") || env.APIFY_DOUYIN_MUSIC_ACTOR || "";
+      const mode = url.searchParams.get("mode") === "sync" ? "sync" : "last";
+      if (!token) {
+        return new Response(
+          JSON.stringify({ error: "Worker 未配置 APIFY_TOKEN Secret", items: [] }),
+          { status: 400, headers: CORS_HEADERS }
+        );
+      }
+      const [vRows, mRows] = await Promise.all([
+        videoActor ? fetchApifyActorRows(videoActor, token, mode) : Promise.resolve([]),
+        musicActor ? fetchApifyActorRows(musicActor, token, mode) : Promise.resolve([]),
+      ]);
+      const items = [
+        ...normalizeApifyRows(vRows, "hot_video", nowIso),
+        ...normalizeApifyRows(mRows, "hot_music", nowIso),
+      ];
+      return new Response(JSON.stringify({ generated_at: nowIso, mode, total: items.length, items }), {
+        headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" },
       });
     }
     if (url.pathname === "/api/douyin/radar") {

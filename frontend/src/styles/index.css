@@ -3319,3 +3319,25 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+.dy-apify-box {
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dy-apify-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .dy-apify-grid {
+    grid-template-columns: 1fr;
+  }
+}

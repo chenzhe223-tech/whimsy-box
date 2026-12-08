@@ -10,7 +10,13 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { fetchDouyinRadarData } from "../api/client";
+import {
+  fetchApifyDouyinData,
+  fetchDouyinRadarData,
+  getApifyDouyinConfig,
+  loadCachedApifyDouyinItems,
+  setApifyDouyinConfig,
+} from "../api/client";
 import type { RawItem } from "../types/api";
 import {
   analyzeDouyinTrends,
@@ -68,6 +74,32 @@ export function DouyinRadarView({
   const [activeDim, setActiveDim] = useState<"predictions" | DouyinDimension>("predictions");
   const [selectedTrack, setSelectedTrack] = useState<"全部赛道" | DouyinTrack>("全部赛道");
 
+  // Apify 深度数据源配置（仅存本地浏览器）
+  const [apifyOpen, setApifyOpen] = useState(false);
+  const [apifyCfg, setApifyCfg] = useState(() => getApifyDouyinConfig());
+  const [apifyLoading, setApifyLoading] = useState<"last" | "sync" | null>(null);
+  const [apifyNotice, setApifyNotice] = useState<{ type: "info" | "error"; text: string } | null>(null);
+  const [apifyCachedCount, setApifyCachedCount] = useState(() => loadCachedApifyDouyinItems().length);
+
+  const handleFetchApify = async (mode: "last" | "sync") => {
+    setApifyDouyinConfig(apifyCfg);
+    setApifyLoading(mode);
+    setApifyNotice(null);
+    try {
+      const res = await fetchApifyDouyinData(mode, apifyCfg);
+      setApifyCachedCount(loadCachedApifyDouyinItems().length);
+      setApifyNotice({ type: "info", text: res.message });
+      await loadData(false);
+    } catch (err) {
+      setApifyNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setApifyLoading(null);
+    }
+  };
+
   const loadData = useCallback(async (force = false) => {
     if (force) setRefreshing(true);
     else setLoading(true);
@@ -123,16 +155,94 @@ export function DouyinRadarView({
               {report?.executiveForecast || "正在生成多维度趋势预测..."}
             </p>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={refreshing}
-            onClick={() => void loadData(true)}
-          >
-            <RefreshCw size={14} className={refreshing ? "spin" : ""} />
-            {refreshing ? "刷新多维数据..." : "刷新实时信号"}
-          </button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setApifyOpen((v) => !v)}
+            >
+              🔌 Apify 深度源 ({apifyCachedCount > 0 ? `已缓存 ${apifyCachedCount}` : "未配置"})
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={refreshing}
+              onClick={() => void loadData(true)}
+            >
+              <RefreshCw size={14} className={refreshing ? "spin" : ""} />
+              {refreshing ? "刷新多维数据..." : "刷新实时信号"}
+            </button>
+          </div>
         </div>
+
+        {/* Apify 抖音热门视频 & 热门音乐接入面板 */}
+        {apifyOpen && (
+          <div className="dy-apify-box">
+            <div style={{ fontSize: 12.5, fontWeight: 600 }}>
+              Apify 抖音热门音乐 / 视频深度接入（支持 Douyin Trending Sounds Scraper 等任意 Actor）
+            </div>
+            <p style={{ fontSize: 11.5, color: "var(--ink-muted)", margin: 0, lineHeight: 1.55 }}>
+              每月享 $5 永久免费额度。推荐优先点击「读取上次缓存（0算力）」，需要新榜单时再手动触发采集。Token 仅保存在你当前浏览器本地，绝不写入代码库（若已部署 Cloudflare Worker 并设置 <code>APIFY_TOKEN</code> Secret，Token 可留空）。
+            </p>
+            <div className="dy-apify-grid">
+              <input
+                className="search-input"
+                style={{ paddingLeft: 10, paddingRight: 10, height: 34, fontSize: 12 }}
+                placeholder="热门视频 Actor ID（如：clockworks/douyin-scraper）"
+                value={apifyCfg.videoActor}
+                onChange={(e) => setApifyCfg({ ...apifyCfg, videoActor: e.target.value })}
+              />
+              <input
+                className="search-input"
+                style={{ paddingLeft: 10, paddingRight: 10, height: 34, fontSize: 12 }}
+                placeholder="热门音乐 Actor ID（如：xxx/douyin-trending-sounds-scraper）"
+                value={apifyCfg.musicActor}
+                onChange={(e) => setApifyCfg({ ...apifyCfg, musicActor: e.target.value })}
+              />
+              <input
+                type="password"
+                className="search-input"
+                style={{ paddingLeft: 10, paddingRight: 10, height: 34, fontSize: 12 }}
+                placeholder="Apify API Token（apify_api_...，仅存本机）"
+                value={apifyCfg.token}
+                onChange={(e) => setApifyCfg({ ...apifyCfg, token: e.target.value })}
+              />
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={apifyLoading !== null}
+                onClick={() => void handleFetchApify("last")}
+              >
+                {apifyLoading === "last" ? "读取中..." : "读取上次缓存 Dataset（0算力）"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-teal"
+                disabled={apifyLoading !== null}
+                onClick={() => void handleFetchApify("sync")}
+              >
+                {apifyLoading === "sync" ? "实时采集中(约20-60s)..." : "触发一次实时采集"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setApifyDouyinConfig(apifyCfg);
+                  setApifyNotice({ type: "info", text: "已保存 Apify 配置到本地浏览器。" });
+                }}
+              >
+                仅保存配置
+              </button>
+            </div>
+            {apifyNotice && (
+              <div className={`banner ${apifyNotice.type === "error" ? "banner-error" : "banner-info"}`} style={{ margin: 0 }}>
+                <span>{apifyNotice.text}</span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 4 维关键指标卡 */}
         {report && (

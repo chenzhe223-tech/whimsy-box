@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     dailyhot_api_base: str = ""
     tikhub_api_key: str = ""
     tikhub_api_base: str = "https://api.tikhub.io"
+    apify_token: str = ""
+    apify_douyin_video_actor: str = ""
+    apify_douyin_music_actor: str = ""
+    apify_prefer_last_run: bool = True
     tavily_api_key: str = ""
     llm_api_key: str = ""
     llm_base_url: str = "https://api.openai.com/v1"

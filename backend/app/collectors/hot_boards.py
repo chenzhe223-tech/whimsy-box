@@ -203,6 +203,15 @@ class DouyinAwemeHotCollector(BaseCollector):
 
     async def collect(self) -> list[RawItemCreate]:
         async with self.create_client() as client:
+            if settings.apify_token and settings.apify_douyin_video_actor:
+                rows = await _fetch_apify_dataset(
+                    client,
+                    settings.apify_douyin_video_actor,
+                    settings.apify_token,
+                    prefer_last_run=settings.apify_prefer_last_run,
+                )
+                if rows:
+                    return _parse_apify_douyin_videos(self, rows)
             resp = await client.get(self.ENDPOINT)
             resp.raise_for_status()
             return self.parse_payload(resp.json())
@@ -256,9 +265,193 @@ class DouyinMusicHotCollector(BaseCollector):
 
     async def collect(self) -> list[RawItemCreate]:
         async with self.create_client() as client:
+            if settings.apify_token and settings.apify_douyin_music_actor:
+                rows = await _fetch_apify_dataset(
+                    client,
+                    settings.apify_douyin_music_actor,
+                    settings.apify_token,
+                    prefer_last_run=settings.apify_prefer_last_run,
+                )
+                if rows:
+                    return _parse_apify_douyin_music(self, rows)
             resp = await client.get(self.ENDPOINT)
             resp.raise_for_status()
             return self.parse_payload(resp.json())
+
+
+def _normalize_actor_id(actor_id: str) -> str:
+    return actor_id.strip().replace("/", "~")
+
+
+async def _fetch_apify_dataset(
+    client: Any,
+    actor_id: str,
+    token: str,
+    prefer_last_run: bool = True,
+    limit: int = 35,
+) -> list[dict[str, Any]]:
+    norm_id = _normalize_actor_id(actor_id)
+    if prefer_last_run:
+        last_url = (
+            f"https://api.apify.com/v2/acts/{norm_id}/runs/last/dataset/items"
+            f"?token={quote(token)}&limit={limit}&clean=true"
+        )
+        try:
+            r = await client.get(last_url, timeout=15.0)
+            if r.status_code == 200:
+                payload = r.json()
+                if isinstance(payload, list) and payload:
+                    return payload
+        except Exception:
+            pass
+
+    sync_url = (
+        f"https://api.apify.com/v2/acts/{norm_id}/run-sync-get-dataset-items"
+        f"?token={quote(token)}&limit={limit}&clean=true"
+    )
+    r = await client.post(sync_url, json={}, timeout=90.0)
+    r.raise_for_status()
+    payload = r.json()
+    return payload if isinstance(payload, list) else []
+
+
+def _parse_apify_douyin_videos(
+    collector: BaseCollector, rows: list[dict[str, Any]]
+) -> list[RawItemCreate]:
+    fetched_at = utc_now_iso()
+    items: list[RawItemCreate] = []
+    for idx, row in enumerate(rows[:35], start=1):
+        desc = str(
+            row.get("desc")
+            or row.get("title")
+            or row.get("text")
+            or row.get("videoTitle")
+            or row.get("word")
+            or ""
+        ).strip()
+        if not desc:
+            continue
+        author_raw = row.get("author")
+        author = (
+            str(author_raw.get("nickname") or author_raw.get("name") or "")
+            if isinstance(author_raw, dict)
+            else str(row.get("authorName") or author_raw or "")
+        ).strip()
+        stats = row.get("statistics") if isinstance(row.get("statistics"), dict) else {}
+        digg = int(
+            stats.get("digg_count")
+            or row.get("diggCount")
+            or row.get("likes")
+            or row.get("likeCount")
+            or 0
+        )
+        comment = int(
+            stats.get("comment_count")
+            or row.get("commentCount")
+            or row.get("comments")
+            or 0
+        )
+        share = int(
+            stats.get("share_count")
+            or row.get("shareCount")
+            or row.get("shares")
+            or 0
+        )
+        hot_val = int(row.get("hot_value") or row.get("hotValue") or digg or 0)
+        aweme_id = str(row.get("aweme_id") or row.get("awemeId") or row.get("id") or "")
+        url = str(
+            row.get("url")
+            or row.get("webVideoUrl")
+            or row.get("shareUrl")
+            or (f"https://www.douyin.com/video/{aweme_id}" if aweme_id else f"https://www.douyin.com/search/{quote(desc[:40])}")
+        ).strip()
+        summary_parts = [f"Apify 抖音爆款视频 · 热度 {hot_val}"]
+        if digg:
+            summary_parts.append(f"点赞 {digg}")
+        if comment:
+            summary_parts.append(f"评论 {comment}")
+        if share:
+            summary_parts.append(f"转发 {share}")
+        items.append(
+            RawItemCreate(
+                item_hash=make_item_hash(collector.platform, f"apify_vid|{aweme_id or desc}", url),
+                source_id=collector.source_id,
+                platform=collector.platform,
+                category=collector.category,
+                title=desc[:120],
+                summary=" · ".join(summary_parts),
+                url=url,
+                author=author,
+                rank=idx,
+                hot_score=_rank_to_score(idx, hot_val),
+                metrics={
+                    "hot_value": hot_val,
+                    "digg_count": digg,
+                    "comment_count": comment,
+                    "share_count": share,
+                    "dimension": "hot_video",
+                    "provider": "apify",
+                },
+                fetched_at=fetched_at,
+            )
+        )
+    return items
+
+
+def _parse_apify_douyin_music(
+    collector: BaseCollector, rows: list[dict[str, Any]]
+) -> list[RawItemCreate]:
+    fetched_at = utc_now_iso()
+    items: list[RawItemCreate] = []
+    for idx, row in enumerate(rows[:30], start=1):
+        title = str(
+            row.get("title")
+            or row.get("musicTitle")
+            or row.get("soundName")
+            or row.get("name")
+            or ""
+        ).strip()
+        if not title:
+            continue
+        author = str(row.get("author") or row.get("artist") or row.get("authorName") or "").strip()
+        user_count = int(
+            row.get("user_count")
+            or row.get("useCount")
+            or row.get("usageCount")
+            or row.get("hot_value")
+            or row.get("hotValue")
+            or 0
+        )
+        duration_sec = int(row.get("duration") or row.get("durationSec") or 0)
+        url = str(
+            row.get("url")
+            or row.get("playUrl")
+            or row.get("musicUrl")
+            or f"https://www.douyin.com/search/{quote(title + ' BGM')}"
+        ).strip()
+        items.append(
+            RawItemCreate(
+                item_hash=make_item_hash(collector.platform, f"apify_music|{title}|{author}", url),
+                source_id=collector.source_id,
+                platform=collector.platform,
+                category=collector.category,
+                title=f"🎵 {title}" + (f" - {author}" if author else ""),
+                summary=f"Apify 抖音起量 BGM · 使用量 {user_count}" + (f" · 时长 {duration_sec}s" if duration_sec else ""),
+                url=url,
+                author=author,
+                rank=idx,
+                hot_score=_rank_to_score(idx, user_count),
+                metrics={
+                    "hot_value": user_count,
+                    "user_count": user_count,
+                    "duration_sec": duration_sec,
+                    "dimension": "hot_music",
+                    "provider": "apify",
+                },
+                fetched_at=fetched_at,
+            )
+        )
+    return items
 
 
 class ToutiaoHotCollector(BaseCollector):
