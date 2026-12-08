@@ -26,6 +26,16 @@ import {
   buildScopedMarkdown,
   type AiHandoffTool,
 } from "../utils/aiHandoffBuilder";
+import {
+  GOLDEN_DURATION_OPTIONS,
+  VIDEO_CAST_OPTIONS,
+  VIDEO_PLATFORM_OPTIONS,
+  buildVideoProductionPrompt,
+  type GoldenDurationSec,
+  type VideoAspectRatio,
+  type VideoCastMode,
+  type VideoPlatformId,
+} from "../utils/videoStudioPromptBuilder";
 import { downloadMarkdown, formatRelativeTime } from "../utils/exportBrief";
 import { downloadTextFile } from "../utils/visualThemes";
 
@@ -55,6 +65,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   ]);
   const [comicEpisodes, setComicEpisodes] = useState<number>(3);
   const [handoffTool, setHandoffTool] = useState<AiHandoffTool>("Antigravity");
+  const [handoffTargetMode, setHandoffTargetMode] = useState<"general" | "video">("general");
+  const [videoPlatform, setVideoPlatform] = useState<VideoPlatformId>("google_flow");
+  const [videoDuration, setVideoDuration] = useState<GoldenDurationSec>(45);
+  const [videoAspect, setVideoAspect] = useState<VideoAspectRatio>("9:16");
+  const [videoCastMode, setVideoCastMode] = useState<VideoCastMode>("solo_host");
 
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -152,13 +167,43 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     }
   };
 
+  useEffect(() => {
+    const hasVideo = selectedFormats.includes("短视频");
+    if (!hasVideo && handoffTargetMode === "video") {
+      setHandoffTargetMode("general");
+    } else if (hasVideo && selectedFormats.length === 1) {
+      setHandoffTargetMode("video");
+    }
+  }, [selectedFormats, handoffTargetMode]);
+
+  const activeVideoPlatformMeta =
+    VIDEO_PLATFORM_OPTIONS.find((p) => p.id === videoPlatform) || VIDEO_PLATFORM_OPTIONS[0];
+
+  const compiledVideoPrompt = activeBrief
+    ? buildVideoProductionPrompt(activeBrief, {
+        platform: videoPlatform,
+        durationSec: videoDuration,
+        aspect: videoAspect,
+        castMode: videoCastMode,
+      })
+    : "";
+
   const compiledScopedMd = activeBrief
-    ? buildScopedMarkdown(activeBrief, selectedFormats, selectedChannels)
+    ? handoffTargetMode === "video" && selectedFormats.includes("短视频")
+      ? compiledVideoPrompt
+      : buildScopedMarkdown(activeBrief, selectedFormats, selectedChannels)
     : "";
 
   const compiledHandoffPrompt = activeBrief
-    ? buildAiHandoffPrompt(activeBrief, handoffTool, selectedFormats, selectedChannels)
+    ? handoffTargetMode === "video" && selectedFormats.includes("短视频")
+      ? compiledVideoPrompt
+      : buildAiHandoffPrompt(activeBrief, handoffTool, selectedFormats, selectedChannels)
     : "";
+
+  const activeTargetLabel =
+    handoffTargetMode === "video" && selectedFormats.includes("短视频")
+      ? activeVideoPlatformMeta.label
+      : handoffTool;
 
   const handleCopyMd = async () => {
     if (!compiledScopedMd) return;
@@ -288,6 +333,48 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
               ))}
             </div>
           </div>
+
+          {selectedFormats.includes("短视频") && (
+            <div className="studio-config-group" style={{ gridColumn: "1 / -1" }}>
+              <span className="studio-config-label">短视频导演参数：</span>
+              <div className="studio-chip-group" style={{ gap: 8 }}>
+                <select
+                  className="select-pill"
+                  value={videoDuration}
+                  onChange={(e) => setVideoDuration(Number(e.target.value) as GoldenDurationSec)}
+                  style={{ padding: "4px 9px", fontSize: 12 }}
+                  title="按大众短视频完播黄金时长自动拆分 7-8 秒标准镜头"
+                >
+                  {GOLDEN_DURATION_OPTIONS.map((opt) => (
+                    <option key={opt.sec} value={opt.sec}>
+                      {opt.label}（{opt.shots}镜）
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="select-pill"
+                  value={videoAspect}
+                  onChange={(e) => setVideoAspect(e.target.value as VideoAspectRatio)}
+                  style={{ padding: "4px 9px", fontSize: 12 }}
+                >
+                  <option value="9:16">9:16 竖屏（抖音/视频号/Shorts）</option>
+                  <option value="16:9">16:9 横屏（YouTube/B站/短片）</option>
+                </select>
+                <select
+                  className="select-pill"
+                  value={videoCastMode}
+                  onChange={(e) => setVideoCastMode(e.target.value as VideoCastMode)}
+                  style={{ padding: "4px 9px", fontSize: 12 }}
+                >
+                  {VIDEO_CAST_OPTIONS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && <div className="banner banner-error">{error}</div>}
@@ -422,17 +509,50 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                     </div>
                     <button type="button" className="btn btn-primary" onClick={handleCopyHandoff}>
                       {copiedHandoff ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedHandoff ? `已复制 ${handoffTool} 移交指令` : `一键复制 ${handoffTool} 移交指令`}
+                      {copiedHandoff ? `已复制 ${activeTargetLabel} 指令` : `一键复制 ${activeTargetLabel} 指令`}
                     </button>
                   </div>
+
+                  {selectedFormats.includes("短视频") && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>
+                        专业短视频制作平台（黄金时长 {videoDuration}s · {videoAspect} · 含角色锁定 / 逐镜分镜 / 人物对话 / 音效）
+                      </div>
+                      <div className="handoff-tool-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+                        {VIDEO_PLATFORM_OPTIONS.map((vp) => {
+                          const isActive = handoffTargetMode === "video" && videoPlatform === vp.id;
+                          return (
+                            <button
+                              key={vp.id}
+                              type="button"
+                              className={`handoff-tool-card ${isActive ? "active" : ""}`}
+                              onClick={() => {
+                                setVideoPlatform(vp.id);
+                                setHandoffTargetMode("video");
+                              }}
+                            >
+                              <div className="handoff-tool-name" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                <span>{vp.label}</span>
+                                <span className="pill pill-platform" style={{ fontSize: 10 }}>{vp.badge}</span>
+                              </div>
+                              <div className="handoff-tool-proto">{vp.desc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="handoff-tool-grid">
                     {AI_HANDOFF_TOOLS.map((t) => (
                       <button
                         key={t.id}
                         type="button"
-                        className={`handoff-tool-card ${handoffTool === t.id ? "active" : ""}`}
-                        onClick={() => setHandoffTool(t.id)}
+                        className={`handoff-tool-card ${handoffTargetMode === "general" && handoffTool === t.id ? "active" : ""}`}
+                        onClick={() => {
+                          setHandoffTool(t.id);
+                          setHandoffTargetMode("general");
+                        }}
                       >
                         <div className="handoff-tool-name">{t.label}</div>
                         <div className="handoff-tool-proto">{t.protocol}</div>
