@@ -30,6 +30,11 @@ jobs:
 
       - name: Refresh Live Radar & AI Open API Snapshot
         working-directory: backend
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          APIFY_DOUYIN_VIDEO_ACTOR: ${{ vars.APIFY_DOUYIN_VIDEO_ACTOR || 'VulnV/douyin-trending-scraper' }}
+          APIFY_DOUYIN_MUSIC_ACTOR: ${{ vars.APIFY_DOUYIN_MUSIC_ACTOR || 'seemuapps/douyin-trending-sounds' }}
+          APIFY_PREFER_LAST_RUN: "true"
         run: |
           uv sync --no-dev
           uv run python -m scripts.export_snapshot || true

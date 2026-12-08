@@ -309,7 +309,10 @@ async def _fetch_apify_dataset(
         f"https://api.apify.com/v2/acts/{norm_id}/run-sync-get-dataset-items"
         f"?token={quote(token)}&limit={limit}&clean=true"
     )
-    r = await client.post(sync_url, json={}, timeout=90.0)
+    run_input: dict[str, Any] = {}
+    if "trending-sounds" in norm_id.lower():
+        run_input = {"mode": "charts", "charts": ["hot"]}
+    r = await client.post(sync_url, json=run_input, timeout=90.0)
     r.raise_for_status()
     payload = r.json()
     return payload if isinstance(payload, list) else []
