@@ -17,7 +17,10 @@ import {
   deleteCustomFeed,
   fetchCustomFeedItems,
   fetchCustomFeeds,
+  getWeWeRssBase,
+  isWechatAccountPseudoUrl,
   isWechatSingleArticleUrl,
+  setWeWeRssBase,
 } from "../api/client";
 import type { CustomFeed, RawItem } from "../types/api";
 import { formatRelativeTime, getPlatformLabel } from "../utils/exportBrief";
@@ -39,6 +42,9 @@ export function L2SubscriptionsView({
   const [selectedFeedId, setSelectedFeedId] = useState<number | "all">("all");
   const [itemsByFeed, setItemsByFeed] = useState<Record<number, RawItem[]>>({});
   const [searchKeyword, setSearchKeyword] = useState("");
+  const [contentFilter, setContentFilter] = useState<"all" | "sticker_post">("all");
+  const [weweBase, setWeweBase] = useState(() => getWeWeRssBase());
+  const [weweExpanded, setWeweExpanded] = useState(false);
 
   // Add form state
   const [name, setName] = useState("");
@@ -95,11 +101,14 @@ export function L2SubscriptionsView({
       (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
     );
     const kw = searchKeyword.trim().toLowerCase();
-    if (!kw) return sorted;
-    return sorted.filter((i) =>
-      `${i.title} ${i.summary} ${i.author || ""}`.toLowerCase().includes(kw)
-    );
-  }, [feeds, itemsByFeed, selectedFeedId, searchKeyword]);
+    return sorted.filter((i) => {
+      if (contentFilter === "sticker_post" && i.metrics?.content_type !== "sticker_post") {
+        return false;
+      }
+      if (!kw) return true;
+      return `${i.title} ${i.summary} ${i.author || ""}`.toLowerCase().includes(kw);
+    });
+  }, [feeds, itemsByFeed, selectedFeedId, searchKeyword, contentFilter]);
 
   const totalL2Count = useMemo(
     () => feeds.reduce((sum, f) => sum + (itemsByFeed[f.id]?.length || 0), 0),
@@ -108,7 +117,11 @@ export function L2SubscriptionsView({
 
   const handleAddFeed = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !feedUrl.trim()) return;
+    if (!name.trim()) return;
+    const resolvedFeedUrl =
+      feedUrl.trim() ||
+      (platform === "wechat_mp" ? `wechat://account/${encodeURIComponent(name.trim())}` : "");
+    if (!resolvedFeedUrl) return;
     setSubmitting(true);
     setNotice(null);
     try {
@@ -116,7 +129,7 @@ export function L2SubscriptionsView({
         name: name.trim(),
         platform,
         category: category.trim() || "公众号标杆",
-        feed_url: feedUrl.trim(),
+        feed_url: resolvedFeedUrl,
       });
       setName("");
       setFeedUrl("");
@@ -235,13 +248,13 @@ export function L2SubscriptionsView({
             <span>新增公众号 / 标杆源订阅</span>
           </div>
           <p className="l2-hint">
-            填入 WeWe-RSS / We-MP-RSS / RSSHub 或标准 RSS/Atom 订阅链接，将自动拉取并独立展示该号全部文章（不与全网热点混合）。
+            支持<strong>仅填公众号名称</strong>（零配置自动聚合多篇公开文章）、粘贴单篇链接，或填入 WeWe-RSS / RSSHub 链接拉取<strong>100% 全部历史文章 + 贴图</strong>。
           </p>
           <form onSubmit={handleAddFeed} className="l2-form">
             <input
               className="search-input"
               style={{ paddingLeft: 10, paddingRight: 10 }}
-              placeholder="公众号 / 标杆号名称（如：晚点LatePost）"
+              placeholder="公众号 / 标杆号名称（如：量子位、晚点LatePost）"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
@@ -269,16 +282,66 @@ export function L2SubscriptionsView({
             <input
               className="search-input"
               style={{ paddingLeft: 10, paddingRight: 10 }}
-              placeholder="订阅链接 (https://.../feed.xml 或 .atom)"
+              placeholder={
+                platform === "wechat_mp"
+                  ? "可选：RSS/WeWe-RSS 链接或微信文章链接（留空则按号名聚合）"
+                  : "订阅链接 (https://.../feed.xml 或 .atom)"
+              }
               value={feedUrl}
               onChange={(e) => setFeedUrl(e.target.value)}
-              required
+              required={platform !== "wechat_mp"}
             />
             <button type="submit" className="btn btn-primary" disabled={submitting}>
               <Plus size={14} />
               {submitting ? "正在订阅并拉取..." : "添加并自动拉取全部文章"}
             </button>
           </form>
+
+          {/* WeWe-RSS 全量桥接配置 */}
+          <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px dashed var(--line)" }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: "100%", justifyContent: "space-between" }}
+              onClick={() => setWeweExpanded((v) => !v)}
+            >
+              <span>🔌 微信全量+贴图桥接 (WeWe-RSS)</span>
+              <span style={{ fontSize: 11, color: weweBase ? "var(--teal)" : "var(--ink-muted)" }}>
+                {weweBase ? "已配置" : "未配置"}
+              </span>
+            </button>
+            {weweExpanded && (
+              <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+                <p style={{ fontSize: 11.5, color: "var(--ink-muted)", margin: 0, lineHeight: 1.5 }}>
+                  微信单篇链接不含历史列表。配置免费自建的 <strong>WeWe-RSS</strong>（微信读书接口，Zeabur/Docker 1分钟部署）后，输入公众号名即可自动同步<strong>全部历史文章 + 贴图（小绿书）</strong>。
+                </p>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <input
+                    className="search-input"
+                    style={{ paddingLeft: 8, paddingRight: 8, height: 32, fontSize: 12 }}
+                    placeholder="https://your-wewe-rss.zeabur.app"
+                    value={weweBase}
+                    onChange={(e) => setWeweBase(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      setWeWeRssBase(weweBase);
+                      setNotice({
+                        type: "info",
+                        text: weweBase.trim()
+                          ? "已保存 WeWe-RSS 全量桥接地址，刷新公众号即可同步全部文章与贴图。"
+                          : "已清空 WeWe-RSS 地址，当前使用零配置全网聚合模式。",
+                      });
+                    }}
+                  >
+                    保存
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="l2-card">
@@ -439,26 +502,46 @@ export function L2SubscriptionsView({
           </div>
         )}
 
-        {activeFeed && isWechatSingleArticleUrl(activeFeed.feed_url) && (
+        {activeFeed && (isWechatSingleArticleUrl(activeFeed.feed_url) || isWechatAccountPseudoUrl(activeFeed.feed_url)) && (
           <div className="banner banner-info">
             <span>
-              提示：当前填入的是微信单篇文章链接（<code>mp.weixin.qq.com/s/...</code>），已自动为您保留原文入口并按公众号名检索公开收录内容；若需同步该公众号<strong>全部历史群发</strong>，请替换为 WeWe-RSS / We-MP-RSS / RSSHub 订阅地址。
+              {weweBase
+                ? `已启用 WeWe-RSS 全量桥接（${weweBase}）：优先拉取「${activeFeed.name}」全部历史文章与贴图（图文/小绿书）。`
+                : `当前为「零配置公众号全网聚合模式」：已通过多源公开索引为「${activeFeed.name}」聚合近期文章（突破单篇链接限制）。若需 100% 全量历史与贴图，请在左侧配置免费 WeWe-RSS 地址。`}
             </span>
           </div>
         )}
 
-        <div className="l2-search-bar">
-          <Search size={14} className="l2-search-icon" />
-          <input
-            className="search-input"
-            placeholder={
-              activeFeed
-                ? `在「${activeFeed.name}」的文章中检索...`
-                : "在已订阅的 L2 全部文章中检索..."
-            }
-            value={searchKeyword}
-            onChange={(e) => setSearchKeyword(e.target.value)}
-          />
+        <div className="l2-search-bar" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <div style={{ position: "relative", flex: 1 }}>
+            <Search size={14} className="l2-search-icon" />
+            <input
+              className="search-input"
+              placeholder={
+                activeFeed
+                  ? `在「${activeFeed.name}」的文章中检索...`
+                  : "在已订阅的 L2 全部文章中检索..."
+              }
+              value={searchKeyword}
+              onChange={(e) => setSearchKeyword(e.target.value)}
+            />
+          </div>
+          <div style={{ display: "flex", gap: 4 }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${contentFilter === "all" ? "btn-primary" : ""}`}
+              onClick={() => setContentFilter("all")}
+            >
+              全部内容
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${contentFilter === "sticker_post" ? "btn-primary" : ""}`}
+              onClick={() => setContentFilter("sticker_post")}
+            >
+              仅看贴图/图文
+            </button>
+          </div>
         </div>
 
         {feeds.length === 0 ? (
@@ -500,6 +583,11 @@ export function L2SubscriptionsView({
                       {item.author || getPlatformLabel(item.platform)}
                     </span>
                     <span className="pill">{item.category}</span>
+                    {item.metrics?.content_type === "sticker_post" && (
+                      <span className="pill" style={{ background: "rgba(232,93,4,0.12)", color: "#e85d04", borderColor: "rgba(232,93,4,0.3)" }}>
+                        🖼️ 贴图/图文
+                      </span>
+                    )}
                     <span className="l2-article-time">
                       {formatRelativeTime(item.published_at || item.fetched_at)}
                     </span>

@@ -43,6 +43,10 @@ export interface StudioSeed {
   clusterId?: number | null;
   itemHashes?: string[];
   topicTitle?: string;
+  presetFormats?: string[];
+  presetVideoDuration?: GoldenDurationSec;
+  presetVideoCast?: VideoCastMode;
+  presetCustomInstruction?: string;
 }
 
 interface StudioViewProps {
@@ -81,8 +85,24 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   const [copiedHandoff, setCopiedHandoff] = useState(false);
 
   useEffect(() => {
-    if (seed?.topicTitle) {
+    if (!seed) return;
+    if (seed.topicTitle) {
       setCustomTopic(seed.topicTitle);
+    }
+    if (seed.presetFormats && seed.presetFormats.length > 0) {
+      setSelectedFormats(seed.presetFormats);
+      if (seed.presetFormats.length === 1 && seed.presetFormats[0] === "短视频") {
+        setHandoffTargetMode("video");
+      }
+    }
+    if (seed.presetVideoDuration) {
+      setVideoDuration(seed.presetVideoDuration);
+    }
+    if (seed.presetVideoCast) {
+      setVideoCastMode(seed.presetVideoCast);
+    }
+    if (seed.presetCustomInstruction) {
+      setCustomInstruction(seed.presetCustomInstruction);
     }
   }, [seed]);
 

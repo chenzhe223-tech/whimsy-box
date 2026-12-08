@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   Bookmark,
+  Clapperboard,
   Code2,
   Cpu,
   Download,
@@ -30,6 +31,7 @@ import { FeedDistributionStrip } from "./components/AnalyticsCharts";
 import { ApiAccessModal } from "./components/ApiAccessModal";
 import { BriefDrawer } from "./components/BriefDrawer";
 import { MeridianLogo } from "./components/DavyLabLogo";
+import { DouyinRadarView } from "./components/DouyinRadarView";
 import { HotItemCard } from "./components/HotItemCard";
 import { L2SubscriptionsView } from "./components/L2SubscriptionsView";
 import { PublishCenterView, type PublishSeed } from "./components/PublishCenterView";
@@ -75,7 +77,7 @@ export default function App() {
   const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"feed" | "l2" | "ai" | "radar" | "studio" | "publish">("feed");
+  const [activeTab, setActiveTab] = useState<"feed" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("feed");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
 
@@ -291,6 +293,14 @@ export default function App() {
           </button>
           <button
             type="button"
+            className={`tab-btn ${activeTab === "douyin" ? "active" : ""}`}
+            onClick={() => setActiveTab("douyin")}
+          >
+            <Clapperboard size={14} />
+            抖音爆款
+          </button>
+          <button
+            type="button"
             className={`tab-btn ${activeTab === "radar" ? "active" : ""}`}
             onClick={() => setActiveTab("radar")}
           >
@@ -446,7 +456,24 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "l2" ? (
+          {activeTab === "douyin" ? (
+            <DouyinRadarView
+              pinnedHashes={pinnedSet}
+              onTogglePin={togglePin}
+              onSendToVideoStudio={(entry) => {
+                setStudioSeed({
+                  clusterId: null,
+                  itemHashes: [entry.item.item_hash],
+                  topicTitle: entry.item.title,
+                  presetFormats: ["短视频"],
+                  presetVideoDuration: entry.recommendedDuration,
+                  presetVideoCast: entry.recommendedCast,
+                  presetCustomInstruction: `抖音爆款方向：${entry.track}｜生命周期：${entry.lifecycleLabel}｜推荐开场钩子：${entry.openingHook}｜BGM风格：${entry.bgmStyle}`,
+                });
+                setActiveTab("studio");
+              }}
+            />
+          ) : activeTab === "l2" ? (
             <L2SubscriptionsView
               pinnedHashes={pinnedSet}
               onTogglePin={togglePin}

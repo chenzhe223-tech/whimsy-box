@@ -90,7 +90,16 @@ class DouyinHotCollector(BaseCollector):
             if not word:
                 continue
             hot_val = row.get("hot_value") or 0
+            label_code = row.get("label") or 0
+            label_map = {1: "新", 2: "荐", 3: "热", 4: "爆", 5: "首发"}
+            label_text = label_map.get(label_code, "")
+            video_count = row.get("video_count") or 0
             url = f"https://www.douyin.com/search/{quote(word)}"
+            summary_parts = [f"抖音热度值 {hot_val}"]
+            if label_text:
+                summary_parts.append(f"标签:{label_text}")
+            if video_count:
+                summary_parts.append(f"衍生视频 {video_count}")
             items.append(
                 RawItemCreate(
                     item_hash=make_item_hash(self.platform, word, url),
@@ -98,11 +107,17 @@ class DouyinHotCollector(BaseCollector):
                     platform=self.platform,
                     category=self.category,
                     title=word,
-                    summary=f"抖音热度值 {hot_val}",
+                    summary=" · ".join(summary_parts),
                     url=url,
                     rank=idx,
                     hot_score=_rank_to_score(idx, hot_val),
-                    metrics={"hot_value": hot_val},
+                    metrics={
+                        "hot_value": hot_val,
+                        "label": label_text,
+                        "label_code": label_code,
+                        "video_count": video_count,
+                        "dimension": "hot_word",
+                    },
                     fetched_at=fetched_at,
                 )
             )
@@ -114,6 +129,133 @@ class DouyinHotCollector(BaseCollector):
                 return await _collect_via_dailyhot(
                     client, self, "douyin", self.category
                 )
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class DouyinAwemeHotCollector(BaseCollector):
+    source_id = "hot_douyin_aweme"
+    name = "抖音热门视频榜"
+    platform = "douyin"
+    category = "短视频热榜"
+    tier = "L1"
+    description = "抖音实时高互动爆款视频榜单（标题、作者、热度与互动数据）"
+
+    ENDPOINT = "https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/aweme/"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        aweme_list = data.get("aweme_list") or data.get("data", {}).get("aweme_list") or []
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(aweme_list[:30], start=1):
+            aweme = row.get("aweme_info") or row
+            desc = (aweme.get("desc") or row.get("word") or "").strip()
+            if not desc:
+                continue
+            aweme_id = str(aweme.get("aweme_id") or "")
+            author_obj = aweme.get("author") or {}
+            author = (author_obj.get("nickname") or "").strip()
+            stats = aweme.get("statistics") or {}
+            digg = int(stats.get("digg_count") or 0)
+            comment = int(stats.get("comment_count") or 0)
+            share = int(stats.get("share_count") or 0)
+            hot_val = int(row.get("hot_value") or digg or 0)
+            duration_ms = int((aweme.get("video") or {}).get("duration") or 0)
+            duration_sec = round(duration_ms / 1000) if duration_ms > 0 else 0
+            url = (
+                f"https://www.douyin.com/video/{aweme_id}"
+                if aweme_id
+                else f"https://www.douyin.com/search/{quote(desc[:40])}"
+            )
+            summary_parts = [f"抖音爆款视频 · 热度 {hot_val}"]
+            if digg:
+                summary_parts.append(f"点赞 {digg}")
+            if comment:
+                summary_parts.append(f"评论 {comment}")
+            if duration_sec:
+                summary_parts.append(f"时长 {duration_sec}s")
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, f"aweme|{aweme_id or desc}", url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=desc[:120],
+                    summary=" · ".join(summary_parts),
+                    url=url,
+                    author=author,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, hot_val),
+                    metrics={
+                        "hot_value": hot_val,
+                        "digg_count": digg,
+                        "comment_count": comment,
+                        "share_count": share,
+                        "duration_sec": duration_sec,
+                        "aweme_id": aweme_id,
+                        "dimension": "hot_video",
+                    },
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
+            resp = await client.get(self.ENDPOINT)
+            resp.raise_for_status()
+            return self.parse_payload(resp.json())
+
+
+class DouyinMusicHotCollector(BaseCollector):
+    source_id = "hot_douyin_music"
+    name = "抖音爆款BGM榜"
+    platform = "douyin"
+    category = "短视频热榜"
+    tier = "L1"
+    description = "抖音当前起量热门背景音乐与洗脑配乐榜"
+
+    ENDPOINT = "https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/music/"
+
+    def parse_payload(self, data: dict[str, Any]) -> list[RawItemCreate]:
+        music_list = data.get("music_list") or data.get("data", {}).get("music_list") or []
+        fetched_at = utc_now_iso()
+        items: list[RawItemCreate] = []
+        for idx, row in enumerate(music_list[:25], start=1):
+            music = row.get("music_info") or row
+            title = (music.get("title") or "").strip()
+            if not title:
+                continue
+            author = (music.get("author") or "").strip()
+            user_count = int(music.get("user_count") or row.get("hot_value") or 0)
+            duration_sec = int(music.get("duration") or 0)
+            url = f"https://www.douyin.com/search/{quote(title + ' BGM')}"
+            items.append(
+                RawItemCreate(
+                    item_hash=make_item_hash(self.platform, f"music|{title}|{author}", url),
+                    source_id=self.source_id,
+                    platform=self.platform,
+                    category=self.category,
+                    title=f"🎵 {title}" + (f" - {author}" if author else ""),
+                    summary=f"抖音起量 BGM · 使用人数 {user_count}" + (f" · 时长 {duration_sec}s" if duration_sec else ""),
+                    url=url,
+                    author=author,
+                    rank=idx,
+                    hot_score=_rank_to_score(idx, user_count),
+                    metrics={
+                        "hot_value": user_count,
+                        "user_count": user_count,
+                        "duration_sec": duration_sec,
+                        "dimension": "hot_music",
+                    },
+                    fetched_at=fetched_at,
+                )
+            )
+        return items
+
+    async def collect(self) -> list[RawItemCreate]:
+        async with self.create_client() as client:
             resp = await client.get(self.ENDPOINT)
             resp.raise_for_status()
             return self.parse_payload(resp.json())
@@ -321,6 +463,8 @@ def build_default_hot_collectors() -> list[BaseCollector]:
     return [
         WeiboHotCollector(),
         DouyinHotCollector(),
+        DouyinAwemeHotCollector(),
+        DouyinMusicHotCollector(),
         ToutiaoHotCollector(),
         BilibiliHotCollector(),
         BaiduHotCollector(),

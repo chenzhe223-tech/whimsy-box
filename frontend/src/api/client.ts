@@ -800,10 +800,54 @@ function parseXmlFeedItems(xmlText: string, feed: CustomFeed, nowIso: string): R
     .filter((x): x is RawItem => Boolean(x));
 }
 
+const WEWE_RSS_BASE_KEY = "meridian_wewe_rss_base";
+
+export function getWeWeRssBase(): string {
+  try {
+    return (localStorage.getItem(WEWE_RSS_BASE_KEY) || "").trim().replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}
+
+export function setWeWeRssBase(url: string): void {
+  try {
+    const cleaned = url.trim().replace(/\/+$/, "");
+    if (cleaned) localStorage.setItem(WEWE_RSS_BASE_KEY, cleaned);
+    else localStorage.removeItem(WEWE_RSS_BASE_KEY);
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function isWechatAccountPseudoUrl(url: string): boolean {
+  return /^wechat:\/\/account\//i.test(url.trim());
+}
+
+function detectWechatContentMeta(title: string, rawHtml: string): {
+  contentType: "sticker_post" | "article";
+  imageCount: number;
+} {
+  const imgMatches = rawHtml.match(/<img\b/gi) || [];
+  const imageCount = imgMatches.length;
+  const plainText = stripHtmlTags(rawHtml);
+  const titleHint = /贴图|图集|小绿书|组图|图文|壁纸|海报/.test(title);
+  const showTypeHint = /item_show_type["']?\s*[:=]\s*["']?8\b/i.test(rawHtml);
+  const isSticker =
+    showTypeHint ||
+    titleHint ||
+    (imageCount >= 3 && plainText.length < 220);
+  return {
+    contentType: isSticker ? "sticker_post" : "article",
+    imageCount,
+  };
+}
+
 async function fetchRss2JsonForFeed(
   targetRssUrl: string,
   feed: CustomFeed,
-  nowIso: string
+  nowIso: string,
+  trackLabel = "direct_rss"
 ): Promise<RawItem[]> {
   const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(targetRssUrl)}&count=50`;
   const ctrl = new AbortController();
@@ -834,8 +878,10 @@ async function fetchRss2JsonForFeed(
         const rawDate = entry.pubDate ? entry.pubDate.replace(" ", "T") + "Z" : "";
         const parsedTs = rawDate ? Date.parse(rawDate) : NaN;
         const pubIso = Number.isFinite(parsedTs) ? new Date(parsedTs).toISOString() : nowIso;
-        const summary = stripHtmlTags(entry.description || entry.content || "").slice(0, 260);
+        const rawHtml = String(entry.content || entry.description || "");
+        const summary = stripHtmlTags(rawHtml).slice(0, 260);
         const link = String(entry.link || feed.feed_url).trim();
+        const contentMeta = detectWechatContentMeta(title, rawHtml);
         return {
           id: Date.now() + idx,
           item_hash: hashFeedItem(`${feed.id}|${link || title}`),
@@ -853,6 +899,9 @@ async function fetchRss2JsonForFeed(
             feed_name: feed.name,
             feed_url: feed.feed_url,
             live_l2: true,
+            wechat_track: trackLabel,
+            content_type: contentMeta.contentType,
+            image_count: contentMeta.imageCount,
           },
           region: "CN",
           sub_sector: feed.category || "公众号标杆",
@@ -878,45 +927,134 @@ export async function collectSingleCustomFeed(
   let errorMsg = "";
 
   try {
-    if (isWechatSingleArticleUrl(feed.feed_url)) {
-      // 微信单篇链接无法直接反查全号历史：保留原文直达 + 通过公众号名称聚合公开收录文章
-      const searchRss = `https://news.google.com/rss/search?q=${encodeURIComponent(feed.name)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`;
-      const related = await fetchRss2JsonForFeed(searchRss, feed, nowIso).catch(() => []);
-      const pinned: RawItem = {
-        id: Date.now(),
-        item_hash: hashFeedItem(`${feed.id}|${feed.feed_url}`),
-        source_id: `custom_feed_${feed.id}`,
-        platform: feed.platform,
-        category: feed.category || "公众号标杆",
-        title: `【已绑定文章】${feed.name}（点击查看原文）`,
-        summary:
-          "检测到您粘贴的是微信单篇文章链接。若需自动同步该公众号全部历史与最新群发文章，请替换为 WeWe-RSS / We-MP-RSS / RSSHub 订阅链接。",
-        url: feed.feed_url,
-        author: feed.name,
-        rank: 1,
-        hot_score: 95,
-        metrics: {
-          feed_id: feed.id,
-          feed_name: feed.name,
-          feed_url: feed.feed_url,
-          live_l2: true,
-          single_article_link: true,
-        },
-        region: "CN",
-        sub_sector: feed.category || "公众号标杆",
-        published_at: nowIso,
-        fetched_at: nowIso,
-      };
-      fetched = [pinned, ...related];
+    const isSingleWechat = isWechatSingleArticleUrl(feed.feed_url);
+    const isAccountMode = isWechatAccountPseudoUrl(feed.feed_url);
+    const weweBase = getWeWeRssBase();
+
+    if (isSingleWechat || isAccountMode) {
+      let resolvedName = feed.name.trim();
+      let resolvedTitle = "";
+      let resolvedSticker = false;
+
+      // 若已配置边缘代理/后端，优先解析单篇微信链接提取真实公众号名与贴图标识
+      const apiBase = getApiBase();
+      if (isSingleWechat && apiBase) {
+        try {
+          const r = await fetch(
+            `${apiBase}/api/wechat/resolve?url=${encodeURIComponent(feed.feed_url)}&name=${encodeURIComponent(feed.name)}`
+          );
+          if (r.ok) {
+            const info = (await r.json()) as {
+              account_name?: string;
+              sample_title?: string;
+              is_sticker_post?: boolean;
+            };
+            if (info.account_name) resolvedName = info.account_name;
+            if (info.sample_title) resolvedTitle = info.sample_title;
+            if (info.is_sticker_post) resolvedSticker = true;
+          }
+        } catch {
+          // ignore edge resolve error
+        }
+      }
+
+      // 轨道 B：若用户已配置 WeWe-RSS 服务地址，优先拉取全量 Atom 源并精准过滤该公众号（含全部文章 + 贴图）
+      let weweHits: RawItem[] = [];
+      if (weweBase) {
+        try {
+          const allAtomUrl = `${weweBase}/feeds/all.atom`;
+          const directResp = await fetch(allAtomUrl);
+          if (directResp.ok) {
+            const xmlText = await directResp.text();
+            const parsed = parseXmlFeedItems(xmlText, feed, nowIso);
+            const kw = resolvedName.toLowerCase();
+            weweHits = parsed
+              .filter(
+                (i) =>
+                  i.author.toLowerCase().includes(kw) ||
+                  i.title.toLowerCase().includes(kw) ||
+                  i.summary.toLowerCase().includes(kw)
+              )
+              .map((i) => ({
+                ...i,
+                metrics: {
+                  ...i.metrics,
+                  wechat_track: "wewe_rss",
+                  content_type: detectWechatContentMeta(i.title, i.summary).contentType,
+                },
+              }));
+          }
+        } catch {
+          // fallback to Track A
+        }
+      }
+
+      if (weweHits.length > 0) {
+        fetched = weweHits;
+      } else {
+        // 轨道 A（零配置）：多源公开索引并发聚合该公众号近期多篇文章
+        const queries = [
+          `https://news.google.com/rss/search?q=${encodeURIComponent(`site:mp.weixin.qq.com "${resolvedName}"`)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+          `https://news.google.com/rss/search?q=${encodeURIComponent(`"${resolvedName}" 微信公众号`)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+          `https://www.bing.com/news/search?q=${encodeURIComponent(`${resolvedName} 微信公众号`)}&format=rss`,
+        ];
+        const settled = await Promise.allSettled(
+          queries.map((q) => fetchRss2JsonForFeed(q, feed, nowIso, "public_aggregate"))
+        );
+        const aggregated: RawItem[] = [];
+        for (const res of settled) {
+          if (res.status === "fulfilled") aggregated.push(...res.value);
+        }
+
+        if (isSingleWechat) {
+          const pinned: RawItem = {
+            id: Date.now(),
+            item_hash: hashFeedItem(`${feed.id}|${feed.feed_url}`),
+            source_id: `custom_feed_${feed.id}`,
+            platform: feed.platform,
+            category: feed.category || "公众号标杆",
+            title: resolvedTitle ? `【已绑定】${resolvedTitle}` : `【已绑定文章】${resolvedName}（点击查看原文）`,
+            summary:
+              "已通过公众号名称自动聚合全网近期收录文章；如需 100% 同步该号全部历史群发与贴图（小绿书），请在左侧填入免费 WeWe-RSS 桥接地址。",
+            url: feed.feed_url,
+            author: resolvedName,
+            rank: 1,
+            hot_score: 95,
+            metrics: {
+              feed_id: feed.id,
+              feed_name: feed.name,
+              feed_url: feed.feed_url,
+              live_l2: true,
+              single_article_link: true,
+              wechat_track: "public_aggregate",
+              content_type: resolvedSticker ? "sticker_post" : "article",
+            },
+            region: "CN",
+            sub_sector: feed.category || "公众号标杆",
+            published_at: nowIso,
+            fetched_at: nowIso,
+          };
+          fetched = [pinned, ...aggregated];
+        } else {
+          fetched = aggregated;
+        }
+      }
     } else {
       try {
-        fetched = await fetchRss2JsonForFeed(feed.feed_url, feed, nowIso);
+        fetched = await fetchRss2JsonForFeed(feed.feed_url, feed, nowIso, "direct_rss");
       } catch (rssErr) {
         // 尝试直接拉取支持 CORS 的 RSS/Atom XML（如自建 WeWe-RSS / RSSHub）
         const directResp = await fetch(feed.feed_url);
         if (!directResp.ok) throw rssErr;
         const xmlText = await directResp.text();
-        fetched = parseXmlFeedItems(xmlText, feed, nowIso);
+        fetched = parseXmlFeedItems(xmlText, feed, nowIso).map((item) => ({
+          ...item,
+          metrics: {
+            ...item.metrics,
+            wechat_track: "wewe_rss",
+            content_type: detectWechatContentMeta(item.title, item.summary).contentType,
+          },
+        }));
         if (fetched.length === 0) throw rssErr;
       }
     }
@@ -1171,4 +1309,68 @@ export async function collectAiSources(): Promise<FetchResult[]> {
     mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
     return live.results;
   }
+}
+
+export async function fetchDouyinRadarData(forceRefresh = false): Promise<{
+  douyinItems: RawItem[];
+  crossPlatformItems: RawItem[];
+  sourceMode: "live_api" | "edge_worker" | "browser_snapshot";
+}> {
+  let douyinItems: RawItem[] = [];
+  let crossPlatformItems: RawItem[] = [];
+  let sourceMode: "live_api" | "edge_worker" | "browser_snapshot" = "browser_snapshot";
+
+  // 1. 优先尝试边缘 Worker / 后端实时接口
+  const apiBase = getApiBase();
+  if (apiBase) {
+    try {
+      const [dyRes, allRes] = await Promise.all([
+        fetch(`${apiBase}/api/douyin/radar`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        requestJson<ItemListResponse>("/api/items?limit=180&sort_by=hot_score").catch(() => null),
+      ]);
+      if (dyRes && Array.isArray(dyRes.items) && dyRes.items.length > 0) {
+        douyinItems = dyRes.items;
+        sourceMode = "edge_worker";
+      }
+      if (allRes && Array.isArray(allRes.items)) {
+        crossPlatformItems = allRes.items;
+        if (douyinItems.length === 0) {
+          douyinItems = allRes.items.filter((i) => i.platform === "douyin");
+          if (douyinItems.length > 0) sourceMode = "live_api";
+        }
+      }
+    } catch {
+      // fallback below
+    }
+  } else {
+    try {
+      const [dyRes, allRes] = await Promise.all([
+        requestJson<ItemListResponse>("/api/items?platform=douyin&limit=100&sort_by=hot_score"),
+        requestJson<ItemListResponse>("/api/items?limit=200&sort_by=hot_score"),
+      ]);
+      douyinItems = dyRes.items;
+      crossPlatformItems = allRes.items;
+      if (douyinItems.length > 0) sourceMode = "live_api";
+    } catch {
+      // static GitHub Pages fallback
+    }
+  }
+
+  // 2. 静态托管兜底：从云端快照 + 浏览器直采补充跨平台及抖音信号
+  if (crossPlatformItems.length === 0 || douyinItems.length === 0 || forceRefresh) {
+    const snap = await loadStaticSnapshot(forceRefresh);
+    if (forceRefresh) {
+      const live = await collectLiveInBrowser(false).catch(() => null);
+      if (live && live.items.length > 0) {
+        mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+      }
+    }
+    const allSnap = getAllSnapshotItems(snap).filter((i) => !i.source_id.startsWith("custom_feed_"));
+    if (crossPlatformItems.length === 0) crossPlatformItems = allSnap;
+    if (douyinItems.length === 0) {
+      douyinItems = allSnap.filter((i) => i.platform === "douyin");
+    }
+  }
+
+  return { douyinItems, crossPlatformItems, sourceMode };
 }

@@ -129,12 +129,147 @@ async function fetchHackerNews(nowIso: string): Promise<RawItem[]> {
     }));
 }
 
+async function fetchDouyinWords(nowIso: string): Promise<RawItem[]> {
+  const data = await fetchJsonSafe("https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/word/");
+  const rows: any[] = data?.word_list || data?.data?.word_list || [];
+  const labelMap: Record<number, string> = { 1: "新", 2: "荐", 3: "热", 4: "爆", 5: "首发" };
+  return rows.slice(0, 35).map((r, i) => {
+    const word = String(r.word || "").trim();
+    const hot = Number(r.hot_value || 0);
+    const label = labelMap[Number(r.label || 0)] || "";
+    const videoCount = Number(r.video_count || 0);
+    return {
+      id: 300 + i,
+      item_hash: hashKey(`douyin_word|${word}`),
+      source_id: "hot_douyin",
+      platform: "douyin",
+      category: "短视频热榜",
+      title: word,
+      summary: `抖音热度值 ${hot}${label ? ` · 标签:${label}` : ""}${videoCount ? ` · 衍生视频 ${videoCount}` : ""}`,
+      url: `https://www.douyin.com/search/${encodeURIComponent(word)}`,
+      author: "douyin",
+      rank: i + 1,
+      hot_score: Math.max(45, Number((97 - i * 1.3).toFixed(2))),
+      metrics: { hot_value: hot, label, video_count: videoCount, dimension: "hot_word" },
+      region: "CN",
+      sub_sector: "",
+      published_at: nowIso,
+      fetched_at: nowIso,
+    };
+  });
+}
+
+async function fetchDouyinAweme(nowIso: string): Promise<RawItem[]> {
+  const data = await fetchJsonSafe("https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/aweme/");
+  const rows: any[] = data?.aweme_list || data?.data?.aweme_list || [];
+  return rows.slice(0, 25).map((r, i) => {
+    const aweme = r.aweme_info || r;
+    const desc = String(aweme.desc || r.word || "").trim();
+    const awemeId = String(aweme.aweme_id || "");
+    const author = String(aweme.author?.nickname || "");
+    const stats = aweme.statistics || {};
+    const digg = Number(stats.digg_count || 0);
+    const comment = Number(stats.comment_count || 0);
+    const share = Number(stats.share_count || 0);
+    const hot = Number(r.hot_value || digg || 0);
+    const durationSec = Math.round(Number(aweme.video?.duration || 0) / 1000);
+    return {
+      id: 400 + i,
+      item_hash: hashKey(`douyin_aweme|${awemeId || desc}`),
+      source_id: "hot_douyin_aweme",
+      platform: "douyin",
+      category: "短视频热榜",
+      title: desc.slice(0, 120),
+      summary: `抖音爆款视频 · 热度 ${hot}${digg ? ` · 点赞 ${digg}` : ""}${durationSec ? ` · 时长 ${durationSec}s` : ""}`,
+      url: awemeId ? `https://www.douyin.com/video/${awemeId}` : `https://www.douyin.com/search/${encodeURIComponent(desc.slice(0, 40))}`,
+      author,
+      rank: i + 1,
+      hot_score: Math.max(48, Number((98 - i * 1.4).toFixed(2))),
+      metrics: { hot_value: hot, digg_count: digg, comment_count: comment, share_count: share, duration_sec: durationSec, dimension: "hot_video" },
+      region: "CN",
+      sub_sector: "",
+      published_at: nowIso,
+      fetched_at: nowIso,
+    };
+  });
+}
+
+async function fetchDouyinMusic(nowIso: string): Promise<RawItem[]> {
+  const data = await fetchJsonSafe("https://www.iesdouyin.com/web/api/v2/hotsearch/billboard/music/");
+  const rows: any[] = data?.music_list || data?.data?.music_list || [];
+  return rows.slice(0, 20).map((r, i) => {
+    const m = r.music_info || r;
+    const title = String(m.title || "").trim();
+    const author = String(m.author || "").trim();
+    const userCount = Number(m.user_count || r.hot_value || 0);
+    const durationSec = Number(m.duration || 0);
+    return {
+      id: 500 + i,
+      item_hash: hashKey(`douyin_music|${title}|${author}`),
+      source_id: "hot_douyin_music",
+      platform: "douyin",
+      category: "短视频热榜",
+      title: `🎵 ${title}${author ? ` - ${author}` : ""}`,
+      summary: `抖音起量 BGM · 使用人数 ${userCount}${durationSec ? ` · 时长 ${durationSec}s` : ""}`,
+      url: `https://www.douyin.com/search/${encodeURIComponent(`${title} BGM`)}`,
+      author,
+      rank: i + 1,
+      hot_score: Math.max(45, Number((93 - i * 1.5).toFixed(2))),
+      metrics: { hot_value: userCount, user_count: userCount, duration_sec: durationSec, dimension: "hot_music" },
+      region: "CN",
+      sub_sector: "",
+      published_at: nowIso,
+      fetched_at: nowIso,
+    };
+  });
+}
+
+async function resolveWechatAccount(articleUrl: string, accountName: string): Promise<Record<string, unknown>> {
+  let detectedName = accountName.trim();
+  let detectedBiz = "";
+  let detectedTitle = "";
+  let isStickerPost = false;
+
+  if (articleUrl && /mp\.weixin\.qq\.com/i.test(articleUrl)) {
+    try {
+      const resp = await fetch(articleUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+        },
+      });
+      if (resp.ok) {
+        const html = await resp.text();
+        const nickMatch = html.match(/var\s+nickname\s*=\s*htmlDecode\("([^"]+)"\)/) || html.match(/<strong[^>]*class="profile_nickname"[^>]*>([^<]+)<\/strong>/);
+        const bizMatch = html.match(/var\s+biz\s*=\s*"([^"]+)"/) || html.match(/__biz=([A-Za-z0-9=]+)/);
+        const titleMatch = html.match(/var\s+msg_title\s*=\s*'([^']+)'/) || html.match(/<meta\s+property="og:title"\s+content="([^"]+)"/i);
+        const showTypeMatch = html.match(/item_show_type\s*[:=]\s*['"]?(\d+)['"]?/);
+        if (nickMatch?.[1] && !detectedName) detectedName = nickMatch[1].trim();
+        if (bizMatch?.[1]) detectedBiz = bizMatch[1].trim();
+        if (titleMatch?.[1]) detectedTitle = titleMatch[1].trim();
+        if (showTypeMatch?.[1] === "8") isStickerPost = true;
+      }
+    } catch {
+      // Fallback to provided name
+    }
+  }
+
+  return {
+    account_name: detectedName,
+    biz: detectedBiz,
+    sample_title: detectedTitle,
+    is_sticker_post: isStickerPost,
+  };
+}
+
 async function collectAllLive(): Promise<{ items: RawItem[]; fetchedAt: string }> {
   const nowIso = new Date().toISOString();
   const settled = await Promise.allSettled([
     fetchWeibo(nowIso),
     fetchToutiao(nowIso),
     fetchHackerNews(nowIso),
+    fetchDouyinWords(nowIso),
+    fetchDouyinAweme(nowIso),
+    fetchDouyinMusic(nowIso),
   ]);
   const all: RawItem[] = [];
   for (const r of settled) {
@@ -155,6 +290,28 @@ export default {
         headers: CORS_HEADERS,
       });
     }
+    if (url.pathname === "/api/douyin/radar") {
+      const nowIso = new Date().toISOString();
+      const [words, videos, music] = await Promise.allSettled([
+        fetchDouyinWords(nowIso),
+        fetchDouyinAweme(nowIso),
+        fetchDouyinMusic(nowIso),
+      ]);
+      const items: RawItem[] = [
+        ...(words.status === "fulfilled" ? words.value : []),
+        ...(videos.status === "fulfilled" ? videos.value : []),
+        ...(music.status === "fulfilled" ? music.value : []),
+      ];
+      return new Response(JSON.stringify({ generated_at: nowIso, total: items.length, items }), {
+        headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" },
+      });
+    }
+    if (url.pathname === "/api/wechat/resolve") {
+      const targetUrl = url.searchParams.get("url") || "";
+      const accountName = url.searchParams.get("name") || "";
+      const info = await resolveWechatAccount(targetUrl, accountName);
+      return new Response(JSON.stringify(info), { headers: CORS_HEADERS });
+    }
     if (url.pathname === "/api/items" || url.pathname === "/api/v1/items") {
       const { items, fetchedAt } = await collectAllLive();
       return new Response(JSON.stringify({ total: items.length, generated_at: fetchedAt, items }), {
@@ -168,8 +325,12 @@ export default {
         { headers: CORS_HEADERS }
       );
     }
-    return new Response(JSON.stringify({ service: "MERIDIAN Edge Radar by DAVYLAB", endpoints: ["/api/health", "/api/items", "/api/collect/run"] }), {
-      headers: CORS_HEADERS,
-    });
+    return new Response(
+      JSON.stringify({
+        service: "MERIDIAN Edge Radar by DAVYLAB",
+        endpoints: ["/api/health", "/api/items", "/api/douyin/radar", "/api/wechat/resolve", "/api/collect/run"],
+      }),
+      { headers: CORS_HEADERS }
+    );
   },
 };
