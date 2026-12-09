@@ -261,22 +261,404 @@ async function resolveWechatAccount(articleUrl: string, accountName: string): Pr
   };
 }
 
-async function collectAllLive(): Promise<{ items: RawItem[]; fetchedAt: string }> {
-  const nowIso = new Date().toISOString();
-  const settled = await Promise.allSettled([
-    fetchWeibo(nowIso),
-    fetchToutiao(nowIso),
-    fetchHackerNews(nowIso),
-    fetchDouyinWords(nowIso),
-    fetchDouyinAweme(nowIso),
-    fetchDouyinMusic(nowIso),
-  ]);
-  const all: RawItem[] = [];
-  for (const r of settled) {
-    if (r.status === "fulfilled") all.push(...r.value);
+interface SourceMeta {
+  source_id: string;
+  name: string;
+  platform: string;
+  category: string;
+  tier: string;
+  description: string;
+  last_status: string;
+  last_fetched_at: string | null;
+  last_count: number;
+  last_error: string;
+}
+
+interface FetchResult {
+  source_id: string;
+  platform: string;
+  status: "ok" | "error";
+  fetched_count: number;
+  inserted_count: number;
+  error_message: string;
+  duration_ms: number;
+}
+
+interface EdgeCollectorSpec {
+  source_id: string;
+  name: string;
+  platform: string;
+  category: string;
+  tier: string;
+  description: string;
+  run: (nowIso: string) => Promise<RawItem[]>;
+}
+
+const EDGE_CACHE_TTL_MS = 180_000;
+
+interface EdgeCacheState {
+  fetchedAt: string;
+  fetchedAtMs: number;
+  itemsBySource: Map<string, RawItem[]>;
+  sources: Map<string, SourceMeta>;
+}
+
+let edgeCache: EdgeCacheState | null = null;
+
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractXmlTag(block: string, tag: string): string {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i"));
+  return m ? decodeXmlEntities(m[1]) : "";
+}
+
+async function fetchBreakingRss(
+  spec: {
+    source_id: string;
+    platform: string;
+    category: string;
+    region: string;
+    rssUrl: string;
+  },
+  nowIso: string
+): Promise<RawItem[]> {
+  const resp = await fetch(spec.rssUrl, {
+    headers: { "User-Agent": "Mozilla/5.0 MERIDIAN-Edge/1.0 (DAVYLAB)" },
+  });
+  if (!resp.ok) throw new Error(`RSS HTTP ${resp.status}`);
+  const xml = await resp.text();
+  const blocks = xml.match(/<item\b[\s\S]*?<\/item>/gi) || [];
+  const out: RawItem[] = [];
+  const nowMs = Date.now();
+
+  for (let i = 0; i < blocks.length && out.length < 25; i++) {
+    const block = blocks[i];
+    const title = extractXmlTag(block, "title");
+    if (!title) continue;
+    const link = extractXmlTag(block, "link");
+    const pubRaw = extractXmlTag(block, "pubDate");
+    const desc = extractXmlTag(block, "description");
+    const author = extractXmlTag(block, "source") || spec.platform;
+    const pubDate = pubRaw ? new Date(pubRaw) : null;
+    const pubIso = pubDate && !Number.isNaN(pubDate.getTime()) ? pubDate.toISOString() : nowIso;
+    const ageH = Math.max(0, (nowMs - Date.parse(pubIso)) / 3_600_000);
+    if (ageH > 36) continue;
+
+    const base = Math.max(58, 84 - i * 1.4);
+    const boost = ageH <= 3 ? 15 : ageH <= 8 ? 9 : ageH <= 18 ? 4 : -6;
+    out.push({
+      id: 800 + out.length,
+      item_hash: hashKey(`${spec.platform}|${title}`),
+      source_id: spec.source_id,
+      platform: spec.platform,
+      category: spec.category,
+      title,
+      summary: desc.slice(0, 140) || `实时突发快讯 · ${author}`,
+      url: link,
+      author,
+      rank: out.length + 1,
+      hot_score: Number(Math.min(99.5, Math.max(35, base + boost)).toFixed(2)),
+      metrics: { breaking: true, edge_live: true, age_hours: Number(ageH.toFixed(2)) },
+      region: spec.region,
+      sub_sector: "",
+      published_at: pubIso,
+      fetched_at: nowIso,
+    });
   }
-  all.sort((a, b) => b.hot_score - a.hot_score);
-  return { items: all, fetchedAt: nowIso };
+  return out;
+}
+
+const EDGE_COLLECTORS: EdgeCollectorSpec[] = [
+  {
+    source_id: "breaking_gnews_cn",
+    name: "Google News · 中文实时头条",
+    platform: "gnews_cn",
+    category: "社会新闻",
+    tier: "L1",
+    description: "中文全网当日重大突发新闻与实时头条",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_gnews_cn",
+          platform: "gnews_cn",
+          category: "社会新闻",
+          region: "CN",
+          rssUrl: "https://news.google.com/rss?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "breaking_gnews_cn_biz",
+    name: "Google News · 中文财经突发",
+    platform: "gnews_cn_biz",
+    category: "财经资讯",
+    tier: "L1",
+    description: "中国与全球重大财经、股市、商界人物实时快讯",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_gnews_cn_biz",
+          platform: "gnews_cn_biz",
+          category: "财经资讯",
+          region: "CN",
+          rssUrl: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "breaking_gnews_world",
+    name: "Google News · 全球重大突发",
+    platform: "gnews_world",
+    category: "社会新闻",
+    tier: "L1",
+    description: "全球重大突发事件、人物与国际头条（分钟级更新）",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_gnews_world",
+          platform: "gnews_world",
+          category: "社会新闻",
+          region: "US",
+          rssUrl: "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "breaking_gnews_world_biz",
+    name: "Google News · 全球财经快讯",
+    platform: "gnews_world_biz",
+    category: "财经资讯",
+    tier: "L1",
+    description: "全球金融市场、科技巨头与重磅人物实时财经快讯",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_gnews_world_biz",
+          platform: "gnews_world_biz",
+          category: "财经资讯",
+          region: "US",
+          rssUrl: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "breaking_bbc_world",
+    name: "BBC World · 全球突发要闻",
+    platform: "bbc_world",
+    category: "社会新闻",
+    tier: "L1",
+    description: "BBC 全球权威实时突发新闻电讯",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_bbc_world",
+          platform: "bbc_world",
+          category: "社会新闻",
+          region: "GLOBAL",
+          rssUrl: "https://feeds.bbci.co.uk/news/world/rss.xml",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "breaking_gnews_cn_ent",
+    name: "Google News · 中文娱乐明星快讯",
+    platform: "gnews_cn_ent",
+    category: "娱乐综艺",
+    tier: "L1",
+    description: "明星动态、影视剧集、综艺八卦实时娱乐快讯",
+    run: (nowIso) =>
+      fetchBreakingRss(
+        {
+          source_id: "breaking_gnews_cn_ent",
+          platform: "gnews_cn_ent",
+          category: "娱乐综艺",
+          region: "CN",
+          rssUrl: "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=zh-CN&gl=CN&ceid=CN:zh-Hans",
+        },
+        nowIso
+      ),
+  },
+  {
+    source_id: "hot_weibo",
+    name: "微博热搜榜",
+    platform: "weibo",
+    category: "社媒热榜",
+    tier: "L1",
+    description: "微博实时热搜与文娱热点（Edge 边缘直采）",
+    run: fetchWeibo,
+  },
+  {
+    source_id: "hot_douyin",
+    name: "抖音热点榜",
+    platform: "douyin",
+    category: "短视频热榜",
+    tier: "L1",
+    description: "抖音实时热点上升词与短视频热门话题",
+    run: fetchDouyinWords,
+  },
+  {
+    source_id: "hot_douyin_aweme",
+    name: "抖音爆款视频榜",
+    platform: "douyin",
+    category: "短视频热榜",
+    tier: "L1",
+    description: "抖音热门爆款短视频实时榜",
+    run: fetchDouyinAweme,
+  },
+  {
+    source_id: "hot_douyin_music",
+    name: "抖音起量 BGM 榜",
+    platform: "douyin",
+    category: "短视频热榜",
+    tier: "L1",
+    description: "抖音热门飙升背景音乐榜",
+    run: fetchDouyinMusic,
+  },
+  {
+    source_id: "hot_toutiao",
+    name: "今日头条热榜",
+    platform: "toutiao",
+    category: "社会新闻",
+    tier: "L1",
+    description: "今日头条全网社会热点与大众资讯风向",
+    run: fetchToutiao,
+  },
+  {
+    source_id: "horizon_hn",
+    name: "Hacker News 热榜",
+    platform: "hackernews",
+    category: "科技资讯",
+    tier: "L1",
+    description: "全球极客与硅谷 AI/工程热点实时风向",
+    run: fetchHackerNews,
+  },
+];
+
+async function collectEdgeSources(
+  forceRefresh = false,
+  sourceId?: string
+): Promise<{ items: RawItem[]; sources: SourceMeta[]; results: FetchResult[]; fetchedAt: string }> {
+  const nowMs = Date.now();
+  if (!forceRefresh && !sourceId && edgeCache && nowMs - edgeCache.fetchedAtMs < EDGE_CACHE_TTL_MS) {
+    const cachedItems = Array.from(edgeCache.itemsBySource.values())
+      .flat()
+      .sort((a, b) => b.hot_score - a.hot_score);
+    return {
+      items: cachedItems,
+      sources: EDGE_COLLECTORS.map((c) => edgeCache!.sources.get(c.source_id)!).filter(Boolean),
+      results: [],
+      fetchedAt: edgeCache.fetchedAt,
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  const state: EdgeCacheState = edgeCache || {
+    fetchedAt: nowIso,
+    fetchedAtMs: nowMs,
+    itemsBySource: new Map(),
+    sources: new Map(
+      EDGE_COLLECTORS.map((c) => [
+        c.source_id,
+        {
+          source_id: c.source_id,
+          name: c.name,
+          platform: c.platform,
+          category: c.category,
+          tier: c.tier,
+          description: c.description,
+          last_status: "idle",
+          last_fetched_at: null,
+          last_count: 0,
+          last_error: "",
+        },
+      ])
+    ),
+  };
+
+  const targets = sourceId
+    ? EDGE_COLLECTORS.filter((c) => c.source_id === sourceId)
+    : EDGE_COLLECTORS;
+
+  const results: FetchResult[] = await Promise.all(
+    targets.map(async (spec) => {
+      const start = Date.now();
+      try {
+        const rows = await spec.run(nowIso);
+        state.itemsBySource.set(spec.source_id, rows);
+        state.sources.set(spec.source_id, {
+          source_id: spec.source_id,
+          name: spec.name,
+          platform: spec.platform,
+          category: spec.category,
+          tier: spec.tier,
+          description: spec.description,
+          last_status: rows.length > 0 ? "ok" : "error",
+          last_fetched_at: nowIso,
+          last_count: rows.length,
+          last_error: rows.length === 0 ? "上游未返回有效条目" : "",
+        });
+        return {
+          source_id: spec.source_id,
+          platform: spec.platform,
+          status: rows.length > 0 ? "ok" : "error",
+          fetched_count: rows.length,
+          inserted_count: rows.length,
+          error_message: rows.length === 0 ? "上游未返回有效条目" : "",
+          duration_ms: Date.now() - start,
+        } satisfies FetchResult;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const prev = state.sources.get(spec.source_id);
+        state.sources.set(spec.source_id, {
+          source_id: spec.source_id,
+          name: spec.name,
+          platform: spec.platform,
+          category: spec.category,
+          tier: spec.tier,
+          description: spec.description,
+          last_status: "error",
+          last_fetched_at: prev?.last_fetched_at ?? null,
+          last_count: prev?.last_count ?? 0,
+          last_error: msg,
+        });
+        return {
+          source_id: spec.source_id,
+          platform: spec.platform,
+          status: "error",
+          fetched_count: 0,
+          inserted_count: 0,
+          error_message: msg,
+          duration_ms: Date.now() - start,
+        } satisfies FetchResult;
+      }
+    })
+  );
+
+  state.fetchedAt = nowIso;
+  state.fetchedAtMs = nowMs;
+  edgeCache = state;
+
+  const all = Array.from(state.itemsBySource.values())
+    .flat()
+    .sort((a, b) => b.hot_score - a.hot_score);
+  const sources = EDGE_COLLECTORS.map((c) => state.sources.get(c.source_id)!).filter(Boolean);
+  return { items: all, sources, results, fetchedAt: nowIso };
 }
 
 interface WorkerEnv {
@@ -418,23 +800,112 @@ export default {
       const info = await resolveWechatAccount(targetUrl, accountName);
       return new Response(JSON.stringify(info), { headers: CORS_HEADERS });
     }
-    if (url.pathname === "/api/items" || url.pathname === "/api/v1/items") {
-      const { items, fetchedAt } = await collectAllLive();
-      return new Response(JSON.stringify({ total: items.length, generated_at: fetchedAt, items }), {
-        headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" },
+    if (url.pathname === "/api/sources") {
+      const force = url.searchParams.get("force") === "1";
+      const { sources } = await collectEdgeSources(force);
+      return new Response(JSON.stringify(sources), {
+        headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
       });
     }
-    if (url.pathname === "/api/collect/run" && request.method === "POST") {
-      const { items } = await collectAllLive();
+    if (url.pathname === "/api/stats") {
+      const force = url.searchParams.get("force") === "1";
+      const { items, fetchedAt } = await collectEdgeSources(force);
+      const by_platform: Record<string, number> = {};
+      const by_category: Record<string, number> = {};
+      for (const it of items) {
+        by_platform[it.platform] = (by_platform[it.platform] || 0) + 1;
+        by_category[it.category] = (by_category[it.category] || 0) + 1;
+      }
       return new Response(
-        JSON.stringify([{ source_id: "meridian_edge", platform: "edge", status: "ok", fetched_count: items.length, inserted_count: items.length, error_message: "", duration_ms: 420 }]),
-        { headers: CORS_HEADERS }
+        JSON.stringify({
+          total_items: items.length,
+          by_platform,
+          by_category,
+          last_fetched_at: fetchedAt,
+        }),
+        { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
+    }
+    if (url.pathname === "/api/search") {
+      const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+      const platform = url.searchParams.get("platform") || "";
+      const category = url.searchParams.get("category") || "";
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 50)));
+      const { items } = await collectEdgeSources(false);
+      const tokens = q.split(/\s+/).filter(Boolean);
+      let filtered = items.filter((i) => {
+        if (platform && i.platform !== platform) return false;
+        if (category && i.category !== category) return false;
+        if (tokens.length === 0) return true;
+        const hay = `${i.title} ${i.summary} ${i.category} ${i.platform}`.toLowerCase();
+        return tokens.every((t) => hay.includes(t));
+      });
+      return new Response(
+        JSON.stringify({ query: q, total: filtered.length, items: filtered.slice(0, limit) }),
+        { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+      );
+    }
+    if (url.pathname === "/api/items" || url.pathname === "/api/v1/items") {
+      const force = url.searchParams.get("force") === "1";
+      const platform = url.searchParams.get("platform") || "";
+      const category = url.searchParams.get("category") || "";
+      const sourceId = url.searchParams.get("source_id") || "";
+      const hours = Number(url.searchParams.get("hours") || 0);
+      const sortBy = url.searchParams.get("sort_by") || "hot_score";
+      const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit") || 90)));
+
+      const { items, fetchedAt } = await collectEdgeSources(force);
+      let list = [...items];
+      if (platform) list = list.filter((i) => i.platform === platform);
+      if (category) list = list.filter((i) => i.category === category);
+      if (sourceId) list = list.filter((i) => i.source_id === sourceId);
+      if (hours > 0) {
+        const cutoffMs = Date.now() - hours * 3_600_000;
+        const within = list.filter((i) => {
+          const ts = Date.parse(i.published_at || i.fetched_at || "");
+          return Number.isFinite(ts) && ts >= cutoffMs;
+        });
+        if (within.length > 0) list = within;
+      }
+      if (sortBy === "fetched_at") {
+        list.sort((a, b) =>
+          (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+        );
+      } else {
+        list.sort((a, b) => b.hot_score - a.hot_score);
+      }
+      return new Response(
+        JSON.stringify({
+          total: list.length,
+          generated_at: fetchedAt,
+          items: list.slice(offset, offset + limit),
+        }),
+        {
+          headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" },
+        }
+      );
+    }
+    if (url.pathname === "/api/collect/run" && request.method === "POST") {
+      const sourceId = url.searchParams.get("source_id") || undefined;
+      const { results } = await collectEdgeSources(true, sourceId);
+      return new Response(JSON.stringify(results), {
+        headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
+      });
     }
     return new Response(
       JSON.stringify({
         service: "MERIDIAN Edge Radar by DAVYLAB",
-        endpoints: ["/api/health", "/api/items", "/api/douyin/radar", "/api/wechat/resolve", "/api/collect/run"],
+        endpoints: [
+          "/api/health",
+          "/api/sources",
+          "/api/stats",
+          "/api/items",
+          "/api/search",
+          "/api/douyin/radar",
+          "/api/wechat/resolve",
+          "/api/collect/run",
+        ],
       }),
       { headers: CORS_HEADERS }
     );

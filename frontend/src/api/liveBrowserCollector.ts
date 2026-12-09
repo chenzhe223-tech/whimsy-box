@@ -184,7 +184,7 @@ async function fetchGitHubAiLive(): Promise<RawItem[]> {
   });
 }
 
-/** 3. Reddit 全球突发与 AI/机器人实时讨论（原生支持浏览器 CORS） */
+/** 3. Reddit 全球突发与 AI/机器人实时讨论（双通道 RSS 容错） */
 async function fetchRedditLive(
   subreddit: string,
   sourceId: string,
@@ -194,30 +194,14 @@ async function fetchRedditLive(
 ): Promise<RawItem[]> {
   const nowIso = new Date().toISOString();
   const rssUrl = `https://www.reddit.com/r/${subreddit}/hot/.rss`;
-  const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}&count=12`;
-  const resp = await fetchWithTimeout(apiUrl, 7500);
-  if (!resp.ok) throw new Error(`Reddit r/${subreddit} RSS HTTP ${resp.status}`);
-  const data = (await resp.json()) as {
-    status?: string;
-    items?: Array<{
-      title?: string;
-      link?: string;
-      pubDate?: string;
-      author?: string;
-      description?: string;
-    }>;
-  };
-  if (data.status !== "ok" || !Array.isArray(data.items)) {
-    throw new Error(`Reddit r/${subreddit} rss2json status=${data.status || "unknown"}`);
-  }
+  const entries = await fetchRssEntriesWithFallback(rssUrl, 12);
 
-  return data.items
+  return entries
     .filter((entry) => Boolean(entry.title))
     .slice(0, 12)
     .map((entry, idx) => {
-      const title = String(entry.title || "").trim();
-      const pubIso = entry.pubDate ? new Date(entry.pubDate.replace(" ", "T") + "Z").toISOString() : nowIso;
-      const safePubIso = Number.isFinite(Date.parse(pubIso)) ? pubIso : nowIso;
+      const title = entry.title.trim();
+      const safePubIso = parseEntryPubIso(entry.pubDate, nowIso);
       const summary = `r/${subreddit} 实时热帖 · 社区高互动讨论`;
       const cls = classifyLiveItem(title, "", defaultCategory, defaultRegion, forceAi);
       const base = Math.max(66, 88 - idx * 1.8);
@@ -229,8 +213,8 @@ async function fetchRedditLive(
         category: cls.category,
         title,
         summary,
-        url: String(entry.link || ""),
-        author: String(entry.author || `r/${subreddit}`),
+        url: entry.link,
+        author: entry.author || `r/${subreddit}`,
         rank: idx + 1,
         hot_score: computeFreshnessScore(base, safePubIso),
         metrics: { live_browser: true },
@@ -281,6 +265,13 @@ const LIVE_RSS_SPECS: LiveRssSpec[] = [
     rssUrl: "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
   },
   {
+    sourceId: "breaking_gnews_world_biz",
+    platform: "gnews_world_biz",
+    category: "财经资讯",
+    region: "US",
+    rssUrl: "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=en-US&gl=US&ceid=US:en",
+  },
+  {
     sourceId: "breaking_bbc_world",
     platform: "bbc_world",
     category: "社会新闻",
@@ -305,33 +296,141 @@ const LIVE_RSS_SPECS: LiveRssSpec[] = [
   },
 ];
 
-/** 4. 全球与中文实时突发 RSS（通过公开 rss2json API 零后端实时拉取） */
-async function fetchLiveRssViaGateway(spec: LiveRssSpec): Promise<RawItem[]> {
-  const nowIso = new Date().toISOString();
-  const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(spec.rssUrl)}`;
-  const resp = await fetchWithTimeout(apiUrl, 7000);
-  if (!resp.ok) throw new Error(`RSS2JSON HTTP ${resp.status}`);
-  const data = (await resp.json()) as {
-    status?: string;
-    items?: Array<{
-      title?: string;
-      link?: string;
-      pubDate?: string;
-      description?: string;
-      author?: string;
-    }>;
-  };
-  if (data.status !== "ok" || !Array.isArray(data.items)) {
-    throw new Error("RSS2JSON invalid payload");
+interface NormalizedRssEntry {
+  title: string;
+  link: string;
+  pubDate: string;
+  description: string;
+  author: string;
+}
+
+function parseRssXmlInBrowser(xmlText: string): NormalizedRssEntry[] {
+  if (typeof DOMParser === "undefined") return [];
+  const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+  if (doc.querySelector("parsererror")) return [];
+  const out: NormalizedRssEntry[] = [];
+
+  const rssItems = Array.from(doc.querySelectorAll("item"));
+  if (rssItems.length > 0) {
+    for (const node of rssItems) {
+      const title = node.querySelector("title")?.textContent?.trim() || "";
+      if (!title) continue;
+      const link = node.querySelector("link")?.textContent?.trim() || "";
+      const pubDate =
+        node.querySelector("pubDate")?.textContent?.trim() ||
+        node.querySelector("published")?.textContent?.trim() ||
+        node.querySelector("updated")?.textContent?.trim() ||
+        "";
+      const description =
+        node.querySelector("description")?.textContent?.trim() ||
+        node.querySelector("summary")?.textContent?.trim() ||
+        "";
+      const author =
+        node.querySelector("source")?.textContent?.trim() ||
+        node.querySelector("author")?.textContent?.trim() ||
+        "";
+      out.push({ title, link, pubDate, description, author });
+    }
+    return out;
   }
 
+  const atomEntries = Array.from(doc.querySelectorAll("entry"));
+  for (const node of atomEntries) {
+    const title = node.querySelector("title")?.textContent?.trim() || "";
+    if (!title) continue;
+    const linkEl = node.querySelector("link[href]") || node.querySelector("link");
+    const link = linkEl?.getAttribute("href")?.trim() || linkEl?.textContent?.trim() || "";
+    const pubDate =
+      node.querySelector("published")?.textContent?.trim() ||
+      node.querySelector("updated")?.textContent?.trim() ||
+      "";
+    const description =
+      node.querySelector("summary")?.textContent?.trim() ||
+      node.querySelector("content")?.textContent?.trim() ||
+      "";
+    const author = node.querySelector("author > name")?.textContent?.trim() || "";
+    out.push({ title, link, pubDate, description, author });
+  }
+  return out;
+}
+
+function parseEntryPubIso(pubDate: string, fallbackIso: string): string {
+  if (!pubDate) return fallbackIso;
+  const trimmed = pubDate.trim();
+  // rss2json 返回形如 "2026-12-09 01:20:00" 的 UTC 时间，补齐 T 与 Z
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}$/.test(trimmed)
+      ? `${trimmed.replace(" ", "T")}Z`
+      : trimmed;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? fallbackIso : parsed.toISOString();
+}
+
+async function fetchRssEntriesWithFallback(rssUrl: string, count = 15): Promise<NormalizedRssEntry[]> {
+  let lastErr = "";
+
+  // 通道 1：rss2json（带时间戳避免公共网关旧缓存）
+  try {
+    const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}&count=${count}`;
+    const resp = await fetchWithTimeout(apiUrl, 6500);
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        status?: string;
+        items?: Array<{
+          title?: string;
+          link?: string;
+          pubDate?: string;
+          description?: string;
+          author?: string;
+        }>;
+      };
+      if (data.status === "ok" && Array.isArray(data.items) && data.items.length > 0) {
+        return data.items.slice(0, count).map((e) => ({
+          title: String(e.title || "").trim(),
+          link: String(e.link || "").trim(),
+          pubDate: String(e.pubDate || "").trim(),
+          description: String(e.description || "").trim(),
+          author: String(e.author || "").trim(),
+        }));
+      }
+      lastErr = `rss2json status=${data.status || "empty"}`;
+    } else {
+      lastErr = `rss2json HTTP ${resp.status}`;
+    }
+  } catch (err) {
+    lastErr = err instanceof Error ? err.message : String(err);
+  }
+
+  // 通道 2：allorigins 原始 XML 代理 + 浏览器 DOMParser 直接解析，规避 rss2json 429/缓存滞后
+  try {
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(rssUrl)}`;
+    const resp = await fetchWithTimeout(proxyUrl, 8000);
+    if (resp.ok) {
+      const xml = await resp.text();
+      const parsed = parseRssXmlInBrowser(xml);
+      if (parsed.length > 0) return parsed.slice(0, count);
+      lastErr = `${lastErr}; allorigins XML empty`;
+    } else {
+      lastErr = `${lastErr}; allorigins HTTP ${resp.status}`;
+    }
+  } catch (err) {
+    lastErr = `${lastErr}; allorigins ${err instanceof Error ? err.message : String(err)}`;
+  }
+
+  throw new Error(lastErr || "RSS 代理通道不可用");
+}
+
+/** 4. 全球与中文实时突发 RSS（双通道零后端实时拉取） */
+async function fetchLiveRssViaGateway(spec: LiveRssSpec): Promise<RawItem[]> {
+  const nowIso = new Date().toISOString();
+  const entries = await fetchRssEntriesWithFallback(spec.rssUrl, 18);
+
   const out: RawItem[] = [];
-  data.items.slice(0, 15).forEach((entry, idx) => {
-    const title = String(entry.title || "").trim();
+  entries.forEach((entry, idx) => {
+    const title = entry.title.trim();
     if (!title) return;
-    const rawDesc = String(entry.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    const pubDate = entry.pubDate ? new Date(entry.pubDate.replace(" ", "T") + "Z") : null;
-    const pubIso = pubDate && !Number.isNaN(pubDate.getTime()) ? pubDate.toISOString() : nowIso;
+    const rawDesc = entry.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const pubIso = parseEntryPubIso(entry.pubDate, nowIso);
     const ageH = (Date.now() - Date.parse(pubIso)) / 3_600_000;
     if (ageH > 36) return; // 严格过滤超过 36 小时的过期旧闻
 
@@ -345,8 +444,8 @@ async function fetchLiveRssViaGateway(spec: LiveRssSpec): Promise<RawItem[]> {
       category: cls.category,
       title,
       summary: rawDesc.slice(0, 140) || `实时突发快讯 · ${spec.platform}`,
-      url: String(entry.link || ""),
-      author: String(entry.author || spec.platform),
+      url: entry.link,
+      author: entry.author || spec.platform,
       rank: idx + 1,
       hot_score: computeFreshnessScore(base, pubIso),
       metrics: { live_browser: true, breaking: true },
@@ -367,10 +466,22 @@ export interface LiveBrowserCollectOutcome {
   totalSources: number;
 }
 
+export const LIVE_BROWSER_SOURCE_IDS: ReadonlySet<string> = new Set([
+  "horizon_hn",
+  "horizon_github_ai",
+  "horizon_reddit_localllama",
+  "horizon_reddit_robotics",
+  "live_reddit_worldnews",
+  ...LIVE_RSS_SPECS.map((s) => s.sourceId),
+]);
+
 /**
  * 浏览器端全网并发实时直采引擎（适用于 GitHub Pages 静态托管：点「立即采集」即可实时拉取当前分钟最新全球与中国头条）
  */
-export async function collectLiveInBrowser(onlyAi = false): Promise<LiveBrowserCollectOutcome> {
+export async function collectLiveInBrowser(
+  onlyAi = false,
+  targetSourceId?: string
+): Promise<LiveBrowserCollectOutcome> {
   const collectedAt = new Date().toISOString();
   const tasks: Array<{ sourceId: string; platform: string; run: () => Promise<RawItem[]> }> = [
     { sourceId: "horizon_hn", platform: "hackernews", run: fetchHackerNewsLive },
@@ -404,8 +515,33 @@ export async function collectLiveInBrowser(onlyAi = false): Promise<LiveBrowserC
     });
   }
 
+  const activeTasks = targetSourceId
+    ? tasks.filter((t) => t.sourceId === targetSourceId)
+    : tasks;
+
+  if (targetSourceId && activeTasks.length === 0) {
+    return {
+      items: [],
+      results: [
+        {
+          source_id: targetSourceId,
+          platform: targetSourceId,
+          status: "error",
+          fetched_count: 0,
+          inserted_count: 0,
+          error_message:
+            "纯静态模式受浏览器 CORS 限制，该国内/受限信源暂无法在浏览器单源直采，请配置 Edge Worker (VITE_API_BASE) 或连接本地后端",
+          duration_ms: 0,
+        },
+      ],
+      collectedAt,
+      okSources: 0,
+      totalSources: 1,
+    };
+  }
+
   const settled = await Promise.all(
-    tasks.map(async (t) => {
+    activeTasks.map(async (t) => {
       const start = performance.now();
       try {
         const items = await t.run();

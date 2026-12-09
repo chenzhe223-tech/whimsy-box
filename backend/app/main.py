@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
@@ -32,10 +34,33 @@ async def scheduled_collect_job() -> None:
     )
 
 
+def _is_db_stale(max_age_minutes: int = 30) -> bool:
+    stats = db.get_stats()
+    if not stats.last_fetched_at:
+        return True
+    try:
+        last_dt = datetime.fromisoformat(stats.last_fetched_at.replace("Z", "+00:00"))
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=timezone.utc)
+        age_min = (datetime.now(timezone.utc) - last_dt).total_seconds() / 60.0
+        return age_min >= max_age_minutes
+    except Exception:
+        return True
+
+
+async def _startup_catchup_collect() -> None:
+    try:
+        logger.info("Detected stale local DB (>30m); running startup L1 catch-up collect...")
+        await scheduled_collect_job()
+    except Exception:
+        logger.exception("Startup catch-up collect failed")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init_db()
     scheduler: AsyncIOScheduler | None = None
+    startup_task: asyncio.Task[None] | None = None
     if settings.scheduler_enabled:
         scheduler = AsyncIOScheduler()
         scheduler.add_job(
@@ -46,9 +71,13 @@ async def lifespan(_app: FastAPI):
             replace_existing=True,
         )
         scheduler.start()
+        if _is_db_stale(max_age_minutes=30):
+            startup_task = asyncio.create_task(_startup_catchup_collect())
     try:
         yield
     finally:
+        if startup_task is not None and not startup_task.done():
+            startup_task.cancel()
         if scheduler is not None:
             scheduler.shutdown(wait=False)
 

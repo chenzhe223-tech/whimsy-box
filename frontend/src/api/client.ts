@@ -41,6 +41,80 @@ export function isLiveBrowserRefreshed(): boolean {
 const LOCAL_BRIEFS_KEY = "davylab_whimsy_local_briefs_v1";
 const LOCAL_FEEDS_KEY = "davylab_whimsy_local_feeds_v1";
 const LOCAL_FEED_ITEMS_KEY = "davylab_whimsy_local_feed_items_v1";
+const LOCAL_LIVE_OVERLAY_KEY = "davylab_whimsy_live_overlay_v1";
+const LOCAL_LIVE_OVERLAY_TTL_MS = 30 * 60 * 1000;
+
+interface LiveOverlayCache {
+  collectedAt: string;
+  items: RawItem[];
+  results: FetchResult[];
+}
+
+function loadLiveOverlay(): LiveOverlayCache | null {
+  try {
+    if (typeof window === "undefined") return null;
+    const raw = localStorage.getItem(LOCAL_LIVE_OVERLAY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LiveOverlayCache>;
+    if (!parsed.collectedAt || !Array.isArray(parsed.items)) return null;
+    const ts = Date.parse(parsed.collectedAt);
+    if (!Number.isFinite(ts) || Date.now() - ts > LOCAL_LIVE_OVERLAY_TTL_MS) {
+      localStorage.removeItem(LOCAL_LIVE_OVERLAY_KEY);
+      return null;
+    }
+    return {
+      collectedAt: parsed.collectedAt,
+      items: parsed.items,
+      results: Array.isArray(parsed.results) ? parsed.results : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveLiveOverlay(collectedAt: string, items: RawItem[], results: FetchResult[]): void {
+  try {
+    if (typeof window === "undefined") return;
+    const prev = loadLiveOverlay();
+    const mergedResultsMap = new Map<string, FetchResult>();
+    for (const r of prev?.results || []) {
+      mergedResultsMap.set(r.source_id, r);
+    }
+    for (const r of results) {
+      mergedResultsMap.set(r.source_id, r);
+    }
+
+    const mergedItemsMap = new Map<string, RawItem>();
+    for (const it of items) {
+      mergedItemsMap.set(`${it.platform}|${it.title.trim().toLowerCase()}`, it);
+    }
+    for (const it of prev?.items || []) {
+      const k = `${it.platform}|${it.title.trim().toLowerCase()}`;
+      if (!mergedItemsMap.has(k)) mergedItemsMap.set(k, it);
+    }
+
+    const payload: LiveOverlayCache = {
+      collectedAt,
+      items: Array.from(mergedItemsMap.values()).slice(0, 180),
+      results: Array.from(mergedResultsMap.values()),
+    };
+    localStorage.setItem(LOCAL_LIVE_OVERLAY_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+/** 按当前时间对热度分做动态时效衰减，防止 8 小时前的固化高分旧闻长期压制新突发 */
+function computeEffectiveHotScore(item: RawItem): number {
+  const base = Number.isFinite(item.hot_score) ? item.hot_score : 50;
+  const ts = Date.parse(item.published_at || item.fetched_at || "");
+  if (!Number.isFinite(ts)) return base;
+  const ageH = Math.max(0, (Date.now() - ts) / 3_600_000);
+  if (ageH <= 2) return base + 12;
+  if (ageH <= 6) return base + 6;
+  const decay = Math.min(34, (ageH - 6) * 2.2);
+  return base - decay;
+}
 
 export function getApiBase(): string {
   const custom = typeof window !== "undefined" ? localStorage.getItem("whimsy_api_base") : "";
@@ -65,14 +139,31 @@ export function isStaticSnapshotMode(): boolean {
 async function loadStaticSnapshot(forceRefresh = false): Promise<StaticRadarSnapshot> {
   if (cachedSnapshot && !forceRefresh) return cachedSnapshot;
   const baseUrl = import.meta.env.BASE_URL || "/";
-  const bust = forceRefresh ? `?t=${Date.now()}` : "";
-  const resp = await fetch(`${baseUrl}api/v1/radar.json${bust}`, { cache: "no-cache" });
+  // 即使非强制刷新也按分钟级打破 GitHub Pages CDN 10 分钟静态缓存
+  const bust = forceRefresh ? `?t=${Date.now()}` : `?v=${Math.floor(Date.now() / 60000)}`;
+  const resp = await fetch(`${baseUrl}api/v1/radar.json${bust}`, { cache: "no-store" });
   if (!resp.ok) {
     throw new Error(`静态快照加载失败 (HTTP ${resp.status})`);
   }
-  cachedSnapshot = (await resp.json()) as StaticRadarSnapshot;
+  const snap = (await resp.json()) as StaticRadarSnapshot;
+  cachedSnapshot = snap;
   usingStaticSnapshot = true;
-  return cachedSnapshot;
+
+  // F5 刷新后自动恢复 30 分钟内且比云端快照更新的浏览器直采结果，避免被打回旧快照
+  if (!forceRefresh) {
+    const overlay = loadLiveOverlay();
+    const snapTs = Date.parse(snap.generated_at || snap.stats?.last_fetched_at || "");
+    const overlayTs = overlay ? Date.parse(overlay.collectedAt) : NaN;
+    if (
+      overlay &&
+      overlay.items.length > 0 &&
+      Number.isFinite(overlayTs) &&
+      (!Number.isFinite(snapTs) || overlayTs > snapTs)
+    ) {
+      mergeLiveItemsIntoSnapshot(snap, overlay.items, overlay.collectedAt, overlay.results, false);
+    }
+  }
+  return snap;
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
@@ -491,7 +582,7 @@ export async function fetchItems(params: ListItemsParams = {}): Promise<ItemList
         (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
       );
     } else {
-      list.sort((a, b) => b.hot_score - a.hot_score);
+      list.sort((a, b) => computeEffectiveHotScore(b) - computeEffectiveHotScore(a));
     }
     const offset = params.offset || 0;
     const limit = params.limit || 90;
@@ -528,27 +619,64 @@ export async function searchItems(params: {
 function mergeLiveItemsIntoSnapshot(
   snap: StaticRadarSnapshot,
   liveItems: RawItem[],
-  collectedAt: string
+  collectedAt: string,
+  liveResults: FetchResult[] = [],
+  persistOverlay = true
 ): number {
+  // 同步回写 snap.sources 与 snap.ai.sources 的最新采集时间与状态，修复侧边栏始终停留在旧快照时间的问题
+  if (liveResults.length > 0) {
+    const resultBySource = new Map<string, FetchResult>(
+      liveResults.map((r) => [r.source_id, r])
+    );
+    const updateSourceMeta = (src: SourceMeta): SourceMeta => {
+      const res = resultBySource.get(src.source_id);
+      if (!res) return src;
+      if (res.status === "ok") {
+        return {
+          ...src,
+          last_status: "ok",
+          last_fetched_at: collectedAt,
+          last_count: res.fetched_count,
+          last_error: "",
+        };
+      }
+      return {
+        ...src,
+        last_error: res.error_message || src.last_error,
+      };
+    };
+    snap.sources = snap.sources.map(updateSourceMeta);
+    if (Array.isArray(snap.ai?.ai_sources)) {
+      snap.ai = { ...snap.ai, ai_sources: snap.ai.ai_sources.map(updateSourceMeta) };
+    }
+  }
+
   if (liveItems.length === 0) return 0;
+
+  const normalizeKey = (item: RawItem): string =>
+    `${item.platform}|${item.title.trim().toLowerCase()}`;
+
   const existingTitles = new Set(snap.items.items.map((i) => i.title.trim().toLowerCase()));
   let newlyAdded = 0;
 
-  const mergedMap = new Map<string, RawItem>();
-  // 新抓取的实时热点优先排前
+  const mergedByKey = new Map<string, RawItem>();
+  // 新抓取的实时热点按「平台+归一化标题」覆盖旧快照同名条目，确保时间戳刷新且不重复
   for (const item of liveItems) {
-    mergedMap.set(item.item_hash, item);
+    mergedByKey.set(normalizeKey(item), item);
     if (!existingTitles.has(item.title.trim().toLowerCase())) {
       newlyAdded += 1;
     }
   }
   for (const old of snap.items.items) {
-    if (!mergedMap.has(old.item_hash)) {
-      mergedMap.set(old.item_hash, old);
+    const k = normalizeKey(old);
+    if (!mergedByKey.has(k)) {
+      mergedByKey.set(k, old);
     }
   }
 
-  const allMerged = Array.from(mergedMap.values()).sort((a, b) => b.hot_score - a.hot_score);
+  const allMerged = Array.from(mergedByKey.values()).sort(
+    (a, b) => computeEffectiveHotScore(b) - computeEffectiveHotScore(a)
+  );
   const byCategory: Record<string, number> = {};
   const byPlatform: Record<string, number> = {};
   for (const it of allMerged) {
@@ -598,6 +726,9 @@ function mergeLiveItemsIntoSnapshot(
     embodied_items: embodiedItems,
   };
   liveBrowserRefreshed = true;
+  if (persistOverlay) {
+    saveLiveOverlay(collectedAt, liveItems, liveResults);
+  }
   return newlyAdded;
 }
 
@@ -606,10 +737,10 @@ export async function triggerCollect(sourceId?: string): Promise<FetchResult[]> 
   try {
     return await requestJson(`/api/collect/run${qs}`, { method: "POST" });
   } catch {
-    // 静态托管模式：先刷新云端快照，再立即发起浏览器端全网并发实时抓取！
+    // 静态托管模式：先刷新云端快照，再立即发起浏览器端实时抓取（支持单源定向直采）
     const snap = await loadStaticSnapshot(true);
-    const live = await collectLiveInBrowser(false);
-    const newlyAdded = mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+    const live = await collectLiveInBrowser(false, sourceId);
+    const newlyAdded = mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt, live.results);
     if (live.okSources > 0) {
       return live.results.map((r, idx) =>
         idx === 0 && r.status === "ok"
@@ -1306,7 +1437,7 @@ export async function collectAiSources(): Promise<FetchResult[]> {
   } catch {
     const snap = await loadStaticSnapshot(true);
     const live = await collectLiveInBrowser(true);
-    mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+    mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt, live.results);
     return live.results;
   }
 }
@@ -1565,7 +1696,7 @@ export async function fetchDouyinRadarData(forceRefresh = false): Promise<{
     if (forceRefresh) {
       const live = await collectLiveInBrowser(false).catch(() => null);
       if (live && live.items.length > 0) {
-        mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt);
+        mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt, live.results);
       }
     }
     const allSnap = getAllSnapshotItems(snap).filter((i) => !i.source_id.startsWith("custom_feed_"));

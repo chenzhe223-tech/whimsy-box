@@ -1,4 +1,6 @@
 import { RefreshCw } from "lucide-react";
+import { isStaticSnapshotMode } from "../api/client";
+import { LIVE_BROWSER_SOURCE_IDS } from "../api/liveBrowserCollector";
 import type { SourceMeta, StatsResponse } from "../types/api";
 import { formatRelativeTime } from "../utils/exportBrief";
 
@@ -80,6 +82,8 @@ export function SourceSidebar({
         <div className="source-list">
           {sources.map((src) => {
             const isBusy = collectingSourceId === src.source_id || collectingSourceId === "__all__";
+            const isSnapshotOnly =
+              isStaticSnapshotMode() && !LIVE_BROWSER_SOURCE_IDS.has(src.source_id);
             const statusClass =
               src.last_status === "ok"
                 ? "ok"
@@ -98,20 +102,32 @@ export function SourceSidebar({
                     onSelectCategory("");
                     onSelectSourceId(selectedSourceId === src.source_id ? "" : src.source_id);
                   }}
-                  title={src.last_error || src.description}
+                  title={
+                    src.last_error ||
+                    (isSnapshotOnly
+                      ? `${src.description}（当前为云端快照，实时单源刷新需连接后端或 Edge Worker）`
+                      : src.description)
+                  }
                 >
                   <div className="source-name">{src.name}</div>
                   <div className="source-meta">
                     <span className={`source-dot ${statusClass}`} />
                     <span>{src.last_count > 0 ? `${src.last_count} 条` : src.tier}</span>
-                    <span>· {formatRelativeTime(src.last_fetched_at)}</span>
+                    <span>
+                      · {formatRelativeTime(src.last_fetched_at)}
+                      {isSnapshotOnly ? " · 快照" : ""}
+                    </span>
                   </div>
                 </button>
                 <button
                   type="button"
                   className="btn-icon"
                   disabled={isBusy}
-                  title={`刷新 ${src.name}`}
+                  title={
+                    isSnapshotOnly
+                      ? `刷新 ${src.name}（纯静态模式受 CORS 限制，需后端/Edge Worker）`
+                      : `刷新 ${src.name}`
+                  }
                   onClick={() => onRefreshSource(src.source_id)}
                 >
                   <RefreshCw size={13} className={isBusy ? "spin" : ""} />

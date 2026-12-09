@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -37,7 +37,7 @@ jobs:
           APIFY_PREFER_LAST_RUN: "true"
         run: |
           uv sync --no-dev
-          uv run python -m scripts.export_snapshot || true
+          uv run python -m scripts.export_snapshot
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

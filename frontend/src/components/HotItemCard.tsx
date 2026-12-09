@@ -201,7 +201,15 @@ export function HotItemCard({
 
       <div className="card-foot">
         <div className="foot-info">
-          <span>{formatRelativeTime(item.fetched_at)}</span>
+          <span
+            title={
+              item.published_at
+                ? `发布于 ${formatRelativeTime(item.published_at)} · 采集于 ${formatRelativeTime(item.fetched_at)}`
+                : `采集于 ${formatRelativeTime(item.fetched_at)}`
+            }
+          >
+            {formatRelativeTime(item.published_at || item.fetched_at)}
+          </span>
           {item.author && <span>· {item.author}</span>}
         </div>
 

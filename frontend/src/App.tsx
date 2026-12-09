@@ -197,10 +197,18 @@ export default function App() {
       const ok = results.filter((r) => r.status === "ok").length;
       const inserted = results.reduce((acc, r) => acc + r.inserted_count, 0);
       const fetched = results.reduce((acc, r) => acc + r.fetched_count, 0);
-      setBanner({
-        type: "info",
-        text: `采集完成：${ok}/${results.length} 信源成功，共捕获 ${fetched} 条（新增 ${inserted} 条），已同步更新五维趋势雷达。`,
-      });
+      if (ok === 0) {
+        const firstErr = results.find((r) => r.error_message)?.error_message || "所有直采通道均未返回新数据";
+        setBanner({
+          type: "error",
+          text: `刷新未获取到新数据（0/${results.length} 成功）：${firstErr}`,
+        });
+      } else {
+        setBanner({
+          type: "info",
+          text: `采集完成：${ok}/${results.length} 信源成功，共捕获 ${fetched} 条（新增 ${inserted} 条），已同步更新信源时间与趋势雷达。`,
+        });
+      }
       await Promise.all([loadMetadata(), loadFeed()]);
     } catch (err) {
       setBanner({
