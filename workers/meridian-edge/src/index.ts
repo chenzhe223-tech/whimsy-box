@@ -888,26 +888,42 @@ export default {
     }
     if (url.pathname === "/api/collect/run" && request.method === "POST") {
       const sourceId = url.searchParams.get("source_id") || undefined;
+      if (sourceId && !EDGE_COLLECTORS.some((c) => c.source_id === sourceId)) {
+        return new Response(
+          JSON.stringify({ error: "Source not supported by meridian-edge-worker", source_id: sourceId }),
+          { status: 404, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
       const { results } = await collectEdgeSources(true, sourceId);
       return new Response(JSON.stringify(results), {
         headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
       });
     }
+    if (url.pathname === "/" || url.pathname === "") {
+      return new Response(
+        JSON.stringify({
+          service: "MERIDIAN Edge Radar by DAVYLAB",
+          endpoints: [
+            "/api/health",
+            "/api/sources",
+            "/api/stats",
+            "/api/items",
+            "/api/search",
+            "/api/douyin/radar",
+            "/api/wechat/resolve",
+            "/api/collect/run",
+          ],
+        }),
+        { headers: CORS_HEADERS }
+      );
+    }
     return new Response(
       JSON.stringify({
-        service: "MERIDIAN Edge Radar by DAVYLAB",
-        endpoints: [
-          "/api/health",
-          "/api/sources",
-          "/api/stats",
-          "/api/items",
-          "/api/search",
-          "/api/douyin/radar",
-          "/api/wechat/resolve",
-          "/api/collect/run",
-        ],
+        error: "Not found",
+        path: url.pathname,
+        service: "meridian-edge-worker",
       }),
-      { headers: CORS_HEADERS }
+      { status: 404, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
     );
   },
 };

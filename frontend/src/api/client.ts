@@ -33,9 +33,16 @@ interface StaticRadarSnapshot {
 let cachedSnapshot: StaticRadarSnapshot | null = null;
 let usingStaticSnapshot = false;
 let liveBrowserRefreshed = false;
+let detectedEdgeWorker = false;
 
 export function isLiveBrowserRefreshed(): boolean {
   return liveBrowserRefreshed;
+}
+
+function isEdgeWorkerBackend(): boolean {
+  if (detectedEdgeWorker) return true;
+  const base = getApiBase();
+  return /\.workers\.dev$/i.test(base) || base.includes("meridian-radar-edge");
 }
 
 const LOCAL_BRIEFS_KEY = "davylab_whimsy_local_briefs_v1";
@@ -129,6 +136,7 @@ export function setCustomApiBase(url: string): void {
     localStorage.removeItem("whimsy_api_base");
   }
   usingStaticSnapshot = false;
+  detectedEdgeWorker = false;
   cachedSnapshot = null;
 }
 
@@ -136,8 +144,14 @@ export function isStaticSnapshotMode(): boolean {
   return usingStaticSnapshot;
 }
 
-async function loadStaticSnapshot(forceRefresh = false): Promise<StaticRadarSnapshot> {
-  if (cachedSnapshot && !forceRefresh) return cachedSnapshot;
+async function loadStaticSnapshot(
+  forceRefresh = false,
+  markStaticMode = true
+): Promise<StaticRadarSnapshot> {
+  if (cachedSnapshot && !forceRefresh) {
+    if (markStaticMode && !isEdgeWorkerBackend()) usingStaticSnapshot = true;
+    return cachedSnapshot;
+  }
   const baseUrl = import.meta.env.BASE_URL || "/";
   // 即使非强制刷新也按分钟级打破 GitHub Pages CDN 10 分钟静态缓存
   const bust = forceRefresh ? `?t=${Date.now()}` : `?v=${Math.floor(Date.now() / 60000)}`;
@@ -147,7 +161,9 @@ async function loadStaticSnapshot(forceRefresh = false): Promise<StaticRadarSnap
   }
   const snap = (await resp.json()) as StaticRadarSnapshot;
   cachedSnapshot = snap;
-  usingStaticSnapshot = true;
+  if (markStaticMode && !isEdgeWorkerBackend()) {
+    usingStaticSnapshot = true;
+  }
 
   // F5 刷新后自动恢复 30 分钟内且比云端快照更新的浏览器直采结果，避免被打回旧快照
   if (!forceRefresh) {
@@ -174,8 +190,21 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     const text = await resp.text().catch(() => "");
     throw new Error(`HTTP ${resp.status}: ${text.slice(0, 120) || resp.statusText}`);
   }
+  const data = (await resp.json()) as unknown;
+  // 防御校验：若轻量 Edge Worker 对未实现的 /api/* 路由返回了服务说明 JSON，主动抛错触发快照/本地降级，避免页面白屏
+  if (
+    path.startsWith("/api/") &&
+    path !== "/api/health" &&
+    data &&
+    typeof data === "object" &&
+    !Array.isArray(data) &&
+    Array.isArray((data as { endpoints?: unknown }).endpoints) &&
+    typeof (data as { service?: unknown }).service === "string"
+  ) {
+    throw new Error(`Edge Worker 未实现接口: ${path}`);
+  }
   usingStaticSnapshot = false;
-  return (await resp.json()) as T;
+  return data as T;
 }
 
 function getAllSnapshotItems(snap: StaticRadarSnapshot): RawItem[] {
@@ -507,8 +536,11 @@ function buildLocalBrowserBrief(
 
 export async function fetchHealth(): Promise<{ status: string; service: string; mode?: string }> {
   try {
-    return await requestJson("/api/health");
+    const res = await requestJson<{ status: string; service: string; mode?: string }>("/api/health");
+    detectedEdgeWorker = res.service === "meridian-edge-worker";
+    return res;
   } catch {
+    detectedEdgeWorker = false;
     await loadStaticSnapshot();
     return { status: "ok", service: "whimsy-box-static-snapshot", mode: "static" };
   }
@@ -516,7 +548,21 @@ export async function fetchHealth(): Promise<{ status: string; service: string; 
 
 export async function fetchSources(): Promise<SourceMeta[]> {
   try {
-    return await requestJson("/api/sources");
+    const remoteSources = await requestJson<SourceMeta[]>("/api/sources");
+    if (isEdgeWorkerBackend()) {
+      const snap = await loadStaticSnapshot(false, false).catch(() => null);
+      if (snap && snap.sources.length > remoteSources.length) {
+        const edgeById = new Map(remoteSources.map((s) => [s.source_id, s]));
+        const merged = snap.sources.map((s) => edgeById.get(s.source_id) || s);
+        for (const s of remoteSources) {
+          if (!merged.some((m) => m.source_id === s.source_id)) {
+            merged.push(s);
+          }
+        }
+        return merged;
+      }
+    }
+    return remoteSources;
   } catch {
     const snap = await loadStaticSnapshot();
     return snap.sources;
@@ -525,7 +571,28 @@ export async function fetchSources(): Promise<SourceMeta[]> {
 
 export async function fetchStats(): Promise<StatsResponse> {
   try {
-    return await requestJson("/api/stats");
+    const remoteStats = await requestJson<StatsResponse>("/api/stats");
+    if (isEdgeWorkerBackend()) {
+      const snap = await loadStaticSnapshot(false, false).catch(() => null);
+      if (snap) {
+        const byPlatform: Record<string, number> = { ...snap.stats.by_platform };
+        for (const [k, v] of Object.entries(remoteStats.by_platform || {})) {
+          byPlatform[k] = Math.max(byPlatform[k] || 0, v);
+        }
+        const byCategory: Record<string, number> = { ...snap.stats.by_category };
+        for (const [k, v] of Object.entries(remoteStats.by_category || {})) {
+          byCategory[k] = Math.max(byCategory[k] || 0, v);
+        }
+        const total = Object.values(byPlatform).reduce((sum, n) => sum + n, 0);
+        return {
+          total_items: Math.max(total, remoteStats.total_items, snap.stats.total_items),
+          by_platform: byPlatform,
+          by_category: byCategory,
+          last_fetched_at: remoteStats.last_fetched_at || snap.stats.last_fetched_at,
+        };
+      }
+    }
+    return remoteStats;
   } catch {
     const snap = await loadStaticSnapshot();
     return snap.stats;
@@ -542,7 +609,63 @@ export interface ListItemsParams {
   offset?: number;
 }
 
+function filterAndSortItems(list: RawItem[], params: ListItemsParams, wantCustomFeed: boolean): ItemListResponse {
+  let out = wantCustomFeed
+    ? [...list]
+    : list.filter((i) => !i.source_id.startsWith("custom_feed_"));
+  if (params.platform) out = out.filter((i) => i.platform === params.platform);
+  if (params.category) out = out.filter((i) => i.category === params.category);
+  if (params.source_id) out = out.filter((i) => i.source_id === params.source_id);
+  if (params.hours && params.hours > 0) {
+    const cutoffMs = Date.now() - params.hours * 3600 * 1000;
+    const within = out.filter((i) => {
+      const ts = Date.parse(i.published_at || i.fetched_at || "");
+      return Number.isFinite(ts) && ts >= cutoffMs;
+    });
+    if (within.length > 0) out = within;
+  }
+  if (params.sort_by === "fetched_at") {
+    out.sort((a, b) =>
+      (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+    );
+  } else {
+    out.sort((a, b) => computeEffectiveHotScore(b) - computeEffectiveHotScore(a));
+  }
+  const offset = params.offset || 0;
+  const limit = params.limit || 90;
+  return { total: out.length, items: out.slice(offset, offset + limit) };
+}
+
 export async function fetchItems(params: ListItemsParams = {}): Promise<ItemListResponse> {
+  const wantCustomFeed = Boolean(params.source_id && params.source_id.startsWith("custom_feed_"));
+  if (isEdgeWorkerBackend()) {
+    if (wantCustomFeed && params.source_id) {
+      const localMap = loadLocalFeedItemsMap();
+      const localItems = localMap[params.source_id] || [];
+      return filterAndSortItems(localItems, params, true);
+    }
+    try {
+      const [edgeRes, snap] = await Promise.all([
+        requestJson<ItemListResponse>("/api/items?limit=200&sort_by=hot_score"),
+        loadStaticSnapshot(false, false).catch(() => null),
+      ]);
+      const mergedByKey = new Map<string, RawItem>();
+      for (const it of edgeRes.items || []) {
+        mergedByKey.set(`${it.platform}|${it.title.trim().toLowerCase()}`, it);
+      }
+      if (snap) {
+        for (const it of snap.items.items) {
+          const k = `${it.platform}|${it.title.trim().toLowerCase()}`;
+          if (!mergedByKey.has(k)) mergedByKey.set(k, it);
+        }
+      }
+      return filterAndSortItems(Array.from(mergedByKey.values()), params, false);
+    } catch {
+      const snap = await loadStaticSnapshot();
+      return filterAndSortItems(snap.items.items, params, wantCustomFeed);
+    }
+  }
+
   const qs = new URLSearchParams();
   if (params.platform) qs.set("platform", params.platform);
   if (params.category) qs.set("category", params.category);
@@ -552,7 +675,6 @@ export async function fetchItems(params: ListItemsParams = {}): Promise<ItemList
   if (params.limit) qs.set("limit", String(params.limit));
   if (params.offset) qs.set("offset", String(params.offset));
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  const wantCustomFeed = Boolean(params.source_id && params.source_id.startsWith("custom_feed_"));
   try {
     const res = await requestJson<ItemListResponse>(`/api/items${suffix}`);
     if (!wantCustomFeed) {
@@ -562,31 +684,7 @@ export async function fetchItems(params: ListItemsParams = {}): Promise<ItemList
     return res;
   } catch {
     const snap = await loadStaticSnapshot();
-    let list = [...snap.items.items];
-    if (!wantCustomFeed) {
-      list = list.filter((i) => !i.source_id.startsWith("custom_feed_"));
-    }
-    if (params.platform) list = list.filter((i) => i.platform === params.platform);
-    if (params.category) list = list.filter((i) => i.category === params.category);
-    if (params.source_id) list = list.filter((i) => i.source_id === params.source_id);
-    if (params.hours && params.hours > 0) {
-      const cutoffMs = Date.now() - params.hours * 3600 * 1000;
-      const within = list.filter((i) => {
-        const ts = Date.parse(i.published_at || i.fetched_at || "");
-        return Number.isFinite(ts) && ts >= cutoffMs;
-      });
-      if (within.length > 0) list = within;
-    }
-    if (params.sort_by === "fetched_at") {
-      list.sort((a, b) =>
-        (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
-      );
-    } else {
-      list.sort((a, b) => computeEffectiveHotScore(b) - computeEffectiveHotScore(a));
-    }
-    const offset = params.offset || 0;
-    const limit = params.limit || 90;
-    return { total: list.length, items: list.slice(offset, offset + limit) };
+    return filterAndSortItems(snap.items.items, params, wantCustomFeed);
   }
 }
 
@@ -602,7 +700,28 @@ export async function searchItems(params: {
   if (params.category) qs.set("category", params.category);
   if (params.limit) qs.set("limit", String(params.limit));
   try {
-    return await requestJson(`/api/search?${qs.toString()}`);
+    const remote = await requestJson<SearchResponse>(`/api/search?${qs.toString()}`);
+    if (isEdgeWorkerBackend()) {
+      const snap = await loadStaticSnapshot(false, false).catch(() => null);
+      if (snap) {
+        const tokens = params.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const merged = new Map<string, RawItem>();
+        for (const it of remote.items || []) {
+          merged.set(`${it.platform}|${it.title.trim().toLowerCase()}`, it);
+        }
+        for (const it of getAllSnapshotItems(snap)) {
+          if (params.platform && it.platform !== params.platform) continue;
+          if (params.category && it.category !== params.category) continue;
+          const text = `${it.title} ${it.summary} ${it.category} ${it.platform} ${it.sub_sector || ""}`.toLowerCase();
+          if (!tokens.every((t) => text.includes(t))) continue;
+          const k = `${it.platform}|${it.title.trim().toLowerCase()}`;
+          if (!merged.has(k)) merged.set(k, it);
+        }
+        const list = Array.from(merged.values());
+        return { query: params.q, total: list.length, items: list.slice(0, params.limit || 50) };
+      }
+    }
+    return remote;
   } catch {
     const snap = await loadStaticSnapshot();
     const tokens = params.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
