@@ -1809,19 +1809,37 @@ export async function fetchDouyinRadarData(forceRefresh = false): Promise<{
     }
   }
 
-  // 2. 静态托管兜底：从云端快照 + 浏览器直采补充跨平台及抖音信号
-  if (crossPlatformItems.length === 0 || douyinItems.length === 0 || forceRefresh) {
-    const snap = await loadStaticSnapshot(forceRefresh);
-    if (forceRefresh) {
-      const live = await collectLiveInBrowser(false).catch(() => null);
-      if (live && live.items.length > 0) {
-        mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt, live.results);
+  // 2. 静态托管兜底 & 云端 Apify 快照融合：
+  // 即使命中了 edge_worker / live_api，也始终检查云端快照中的 Apify 深度数据（GitHub Actions 定时采集）并去重合并
+  const needSnapFallback = crossPlatformItems.length === 0 || douyinItems.length === 0 || forceRefresh;
+  const hasApifyInDouyin = douyinItems.some(
+    (i) => String(i.metrics?.provider || "").toLowerCase() === "apify"
+  );
+  if (needSnapFallback || !hasApifyInDouyin) {
+    const snap = await loadStaticSnapshot(forceRefresh).catch(() => null);
+    if (snap) {
+      if (forceRefresh && needSnapFallback) {
+        const live = await collectLiveInBrowser(false).catch(() => null);
+        if (live && live.items.length > 0) {
+          mergeLiveItemsIntoSnapshot(snap, live.items, live.collectedAt, live.results);
+        }
       }
-    }
-    const allSnap = getAllSnapshotItems(snap).filter((i) => !i.source_id.startsWith("custom_feed_"));
-    if (crossPlatformItems.length === 0) crossPlatformItems = allSnap;
-    if (douyinItems.length === 0) {
-      douyinItems = allSnap.filter((i) => i.platform === "douyin");
+      const allSnap = getAllSnapshotItems(snap).filter((i) => !i.source_id.startsWith("custom_feed_"));
+      if (crossPlatformItems.length === 0) crossPlatformItems = allSnap;
+      if (douyinItems.length === 0) {
+        douyinItems = allSnap.filter((i) => i.platform === "douyin");
+      } else if (!hasApifyInDouyin) {
+        const cloudApify = allSnap.filter(
+          (i) => i.platform === "douyin" && String(i.metrics?.provider || "").toLowerCase() === "apify"
+        );
+        if (cloudApify.length > 0) {
+          const map = new Map<string, RawItem>();
+          for (const item of [...cloudApify, ...douyinItems]) {
+            if (!map.has(item.item_hash)) map.set(item.item_hash, item);
+          }
+          douyinItems = Array.from(map.values());
+        }
+      }
     }
   }
 

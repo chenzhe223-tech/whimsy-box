@@ -138,6 +138,43 @@ export function DouyinRadarView({
     return <div className="empty-state">正在扫描抖音多维热榜与跨平台蓝海信号...</div>;
   }
 
+  const apifyTotalCount = Math.max(apifyActiveCount, apifyCachedCount);
+  const apifyConnected = apifyTotalCount > 0;
+  const apifyStatus = apifyConnected
+    ? {
+        dotColor: "#10b981",
+        borderColor: "rgba(16, 185, 129, 0.45)",
+        bgColor: "rgba(16, 185, 129, 0.08)",
+        textColor: "#047857",
+        btnLabel:
+          apifyCachedCount > 0 && apifyActiveCount > apifyCachedCount
+            ? `Apify 已连接 · 云端+本地 ${apifyTotalCount}条`
+            : apifyCachedCount > 0
+              ? `Apify 已连接 · 本地 ${apifyTotalCount}条`
+              : `Apify 已连接 · 云端 ${apifyTotalCount}条`,
+        panelBanner:
+          apifyCachedCount > 0
+            ? `当前状态：已连接（已加载 ${apifyTotalCount} 条 Apify 抖音深度视频/BGM 数据）。`
+            : `当前状态：云端已连接（已通过 GitHub Actions 云端快照自动接入 ${apifyTotalCount} 条 Apify 深度数据，无需在下方重复填写 Token）。`,
+      }
+    : apifyCfg.token.trim()
+      ? {
+          dotColor: "#2563eb",
+          borderColor: "rgba(37, 99, 235, 0.4)",
+          bgColor: "rgba(37, 99, 235, 0.06)",
+          textColor: "#1d4ed8",
+          btnLabel: "Apify 已配置（待拉取）",
+          panelBanner: "当前状态：本机已配置 Token，但尚未拉取数据；点击下方按钮即可读取上次缓存或触发采集。",
+        }
+      : {
+          dotColor: "#94a3b8",
+          borderColor: undefined,
+          bgColor: undefined,
+          textColor: undefined,
+          btnLabel: "Apify 未连接",
+          panelBanner: "当前状态：未连接（云端快照中暂未检测到 Apify 数据，且本机未填写 Token）。",
+        };
+
   return (
     <div className="dy-workspace">
       {/* 顶部总览与预测研判 */}
@@ -163,17 +200,25 @@ export function DouyinRadarView({
             <button
               type="button"
               className="btn"
+              style={{
+                borderColor: apifyStatus.borderColor,
+                background: apifyStatus.bgColor,
+                color: apifyStatus.textColor,
+              }}
               onClick={() => setApifyOpen((v) => !v)}
             >
-              🔌 Apify 深度源 (
-              {apifyCachedCount > 0
-                ? `已接入 · ${Math.max(apifyActiveCount, apifyCachedCount)}条`
-                : apifyActiveCount > 0
-                  ? `云端已接入 · ${apifyActiveCount}条`
-                  : apifyCfg.token.trim()
-                    ? "本地已配置"
-                    : "可选配置"}
-              )
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  background: apifyStatus.dotColor,
+                  boxShadow: apifyConnected ? "0 0 0 3px rgba(16, 185, 129, 0.2)" : undefined,
+                  flexShrink: 0,
+                }}
+              />
+              {apifyStatus.btnLabel}
             </button>
             <button
               type="button"
@@ -190,6 +235,35 @@ export function DouyinRadarView({
         {/* Apify 抖音热门视频 & 热门音乐接入面板 */}
         {apifyOpen && (
           <div className="dy-apify-box">
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "7px 10px",
+                borderRadius: 8,
+                fontSize: 12,
+                fontWeight: 600,
+                background: apifyConnected
+                  ? "rgba(16, 185, 129, 0.1)"
+                  : apifyCfg.token.trim()
+                    ? "rgba(37, 99, 235, 0.08)"
+                    : "rgba(148, 163, 184, 0.12)",
+                color: apifyStatus.textColor || "var(--ink-muted)",
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 8,
+                  height: 8,
+                  borderRadius: "50%",
+                  background: apifyStatus.dotColor,
+                  flexShrink: 0,
+                }}
+              />
+              <span>{apifyStatus.panelBanner}</span>
+            </div>
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>
               Apify 抖音热门音乐 / 视频深度接入（支持 Douyin Trending Sounds Scraper 等任意 Actor）
             </div>
