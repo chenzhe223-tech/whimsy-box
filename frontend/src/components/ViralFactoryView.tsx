@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
   BookmarkCheck,
   BookmarkPlus,
+  Clock,
   ExternalLink,
   Flame,
   Palette,
+  Radio,
   RefreshCw,
   SlidersHorizontal,
   Sparkles,
   Zap,
 } from "lucide-react";
-import { fetchItems } from "../api/client";
+import { fetchItems, triggerCollect } from "../api/client";
 import type { RawItem } from "../types/api";
 import { formatRelativeTime, getPlatformLabel, getPlatformTheme } from "../utils/exportBrief";
 import {
@@ -33,6 +35,20 @@ interface ViralFactoryViewProps {
   onTogglePin: (item: RawItem) => void;
   onDispatchToStudio: (seed: StudioSeed) => void;
   onDispatchToPublish: (seed: PublishSeed) => void;
+  onSyncGlobal?: () => Promise<void> | void;
+}
+
+const AUTO_REFRESH_STORAGE_KEY = "meridian_viral_auto_refresh_v1";
+const AUTO_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+
+function formatClockTime(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
 }
 
 const SORT_TABS: Array<{ id: ViralSortMode; label: string; desc: string }> = [
@@ -49,9 +65,21 @@ export function ViralFactoryView({
   onTogglePin,
   onDispatchToStudio,
   onDispatchToPublish,
+  onSyncGlobal,
 }: ViralFactoryViewProps) {
   const [poolItems, setPoolItems] = useState<RawItem[]>(seedItems);
   const [loading, setLoading] = useState(false);
+  const [liveCollecting, setLiveCollecting] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(AUTO_REFRESH_STORAGE_KEY);
+      return saved === null ? true : saved === "1";
+    } catch {
+      return true;
+    }
+  });
   const [sortMode, setSortMode] = useState<ViralSortMode>("composite");
   const [lockCustomPriority, setLockCustomPriority] = useState(false);
   const [customPriority, setCustomPriority] = useState<ViralGoalId[]>(VIRAL_GOAL_ORDER_DEFAULT);
@@ -59,35 +87,136 @@ export function ViralFactoryView({
   const [categoryFilter, setCategoryFilter] = useState<string>("全部");
   const [keyword, setKeyword] = useState("");
   const [displayLimit, setDisplayLimit] = useState(24);
+  const inFlightRef = useRef(false);
+  const lastSyncedTsRef = useRef<number>(0);
+  const seedItemsRef = useRef<RawItem[]>(seedItems);
+  const onSyncGlobalRef = useRef(onSyncGlobal);
 
-  const loadFullPool = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetchItems({ limit: 180, sort_by: "hot_score" });
-      if (res.items.length > 0) {
-        // Merge with seedItems deduplicated by item_hash
-        const seen = new Set<string>();
-        const merged: RawItem[] = [];
-        for (const it of [...res.items, ...seedItems]) {
-          if (!seen.has(it.item_hash)) {
-            seen.add(it.item_hash);
-            merged.push(it);
-          }
-        }
-        setPoolItems(merged);
-      } else if (seedItems.length > 0) {
-        setPoolItems(seedItems);
-      }
-    } catch {
-      if (seedItems.length > 0) setPoolItems(seedItems);
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    seedItemsRef.current = seedItems;
+    if (seedItems.length > 0) {
+      setPoolItems((prev) => {
+        if (prev.length === 0) return seedItems;
+        const seen = new Set(prev.map((x) => x.item_hash));
+        const extras = seedItems.filter((x) => !seen.has(x.item_hash));
+        return extras.length > 0 ? [...prev, ...extras] : prev;
+      });
     }
   }, [seedItems]);
 
   useEffect(() => {
-    void loadFullPool();
+    onSyncGlobalRef.current = onSyncGlobal;
+  }, [onSyncGlobal]);
+
+  const toggleAutoRefresh = () => {
+    setAutoRefresh((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(AUTO_REFRESH_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const loadFullPool = useCallback(
+    async (options?: { triggerUpstream?: boolean; silent?: boolean }) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      const triggerUpstream = Boolean(options?.triggerUpstream);
+      const silent = Boolean(options?.silent);
+
+      if (!silent) setLoading(true);
+      if (triggerUpstream) setLiveCollecting(true);
+
+      try {
+        if (triggerUpstream) {
+          try {
+            const results = await triggerCollect();
+            const ok = results.filter((r) => r.status === "ok").length;
+            const fetched = results.reduce((acc, r) => acc + r.fetched_count, 0);
+            const inserted = results.reduce((acc, r) => acc + r.inserted_count, 0);
+            if (ok > 0) {
+              setSyncNotice(
+                `${silent ? "后台定时直采" : "实时直采"}完成：${ok}/${results.length} 信源在线，捕获 ${fetched} 条（新增 ${inserted} 条），已按四维爆款模型重排。`
+              );
+            } else if (!silent) {
+              const firstErr = results.find((r) => r.error_message)?.error_message;
+              setSyncNotice(
+                firstErr
+                  ? `上游直采暂未返回新数据（${firstErr}），已刷新当前可用信号池。`
+                  : "上游直采暂未返回新数据，已刷新当前可用信号池。"
+              );
+            }
+            if (onSyncGlobalRef.current) {
+              void Promise.resolve(onSyncGlobalRef.current()).catch(() => {});
+            }
+          } catch (err) {
+            if (!silent) {
+              setSyncNotice(
+                `上游直采受限（${err instanceof Error ? err.message : "网络异常"}），已回退刷新本地/云端信号池。`
+              );
+            }
+          }
+        }
+
+        const currentSeeds = seedItemsRef.current;
+        const res = await fetchItems({ limit: 180, sort_by: "hot_score" });
+        if (res.items.length > 0) {
+          // Merge with seedItems deduplicated by item_hash (freshly fetched items take precedence)
+          const seen = new Set<string>();
+          const merged: RawItem[] = [];
+          for (const it of [...res.items, ...currentSeeds]) {
+            if (!seen.has(it.item_hash)) {
+              seen.add(it.item_hash);
+              merged.push(it);
+            }
+          }
+          setPoolItems(merged);
+        } else if (currentSeeds.length > 0) {
+          setPoolItems(currentSeeds);
+        }
+        const nowIso = new Date().toISOString();
+        lastSyncedTsRef.current = Date.now();
+        setLastSyncedAt(nowIso);
+      } catch {
+        if (seedItemsRef.current.length > 0) setPoolItems(seedItemsRef.current);
+      } finally {
+        inFlightRef.current = false;
+        setLoading(false);
+        setLiveCollecting(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    void loadFullPool({ triggerUpstream: false });
   }, [loadFullPool]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
+      void loadFullPool({ triggerUpstream: true, silent: true });
+    }, AUTO_REFRESH_INTERVAL_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastSyncedTsRef.current >= AUTO_REFRESH_INTERVAL_MS) {
+        void loadFullPool({ triggerUpstream: true, silent: true });
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [autoRefresh, loadFullPool]);
 
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -226,21 +355,94 @@ export function ViralFactoryView({
               <span className="stage-badge stage-golden">
                 已评估 {poolItems.length} 条全域信号
               </span>
+              {lastSyncedAt && (
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    color: autoRefresh ? "#047857" : "var(--ink-muted)",
+                    background: autoRefresh ? "#ecfdf5" : "var(--bg-subtle)",
+                    border: `1px solid ${autoRefresh ? "#a7f3d0" : "var(--border)"}`,
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    fontWeight: 600,
+                  }}
+                  title={autoRefresh ? "每 5 分钟自动触发全网直采并重算四维爆款分" : "自动刷新已关闭，可手动点击右侧按钮直采"}
+                >
+                  <Clock size={11.5} />
+                  最后同步 {formatClockTime(lastSyncedAt)}
+                  {liveCollecting ? " · 实时直采中..." : ""}
+                </span>
+              )}
             </div>
             <div style={{ fontSize: 12.5, color: "var(--ink-muted)", marginTop: 4 }}>
               自动解析每条信息的传播基因，按「高转发 / 高收藏 / 高点赞 / 高传播」智能排定 P1→P4 优先级，并匹配最佳载体与爆款钩子一键生产。
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={loading}
-            onClick={() => void loadFullPool()}
-          >
-            <RefreshCw size={13.5} className={loading ? "spin" : ""} />
-            {loading ? "重算中..." : "刷新爆款信号池"}
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={toggleAutoRefresh}
+              style={{
+                borderColor: autoRefresh ? "#10b981" : "var(--border)",
+                background: autoRefresh ? "#ecfdf5" : "var(--surface)",
+                color: autoRefresh ? "#047857" : "var(--ink-muted)",
+                fontWeight: 600,
+              }}
+              title="开启后，页面可见时每 5 分钟自动执行全网直采并重算爆款优先级"
+            >
+              <Radio size={13.5} style={{ color: autoRefresh ? "#10b981" : "var(--ink-muted)" }} />
+              自动刷新 (5m): {autoRefresh ? "开" : "关"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={loading || liveCollecting}
+              onClick={() => void loadFullPool({ triggerUpstream: true })}
+              title="立即触发上游全网信源实时采集，并按四维爆款模型重排"
+            >
+              <RefreshCw size={13.5} className={loading || liveCollecting ? "spin" : ""} />
+              {liveCollecting ? "全网直采中..." : loading ? "重算中..." : "实时直采刷新"}
+            </button>
+          </div>
         </div>
+
+        {syncNotice && (
+          <div
+            style={{
+              fontSize: 12,
+              color: "#1e40af",
+              background: "#eff6ff",
+              border: "1px solid #bfdbfe",
+              borderRadius: 8,
+              padding: "6px 10px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <span>{syncNotice}</span>
+            <button
+              type="button"
+              onClick={() => setSyncNotice(null)}
+              style={{
+                border: "none",
+                background: "transparent",
+                color: "#3b82f6",
+                cursor: "pointer",
+                fontSize: 12,
+                padding: "0 4px",
+              }}
+              aria-label="关闭同步提示"
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         {/* 四大爆款象限速览卡 */}
         <div

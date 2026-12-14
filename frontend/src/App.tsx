@@ -491,6 +491,9 @@ export default function App() {
               seedItems={items}
               pinnedHashes={pinnedSet}
               onTogglePin={togglePin}
+              onSyncGlobal={() => {
+                void Promise.all([loadMetadata(), loadFeed()]);
+              }}
               onDispatchToStudio={(nextSeed) => {
                 setStudioSeed(nextSeed);
                 setActiveTab("studio");
