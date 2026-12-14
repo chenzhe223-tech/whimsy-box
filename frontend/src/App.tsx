@@ -286,7 +286,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand">
           <MeridianLogo size={38} />
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="brand-title">
               <span style={{ letterSpacing: "0.06em" }}>MERIDIAN</span>
               <span className="brand-badge">子午线</span>
@@ -416,8 +416,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`workspace ${activeTab === "ai" || activeTab === "publish" || activeTab === "l2" || activeTab === "viral" ? "workspace-wide" : ""}`}>
-        {activeTab !== "ai" && activeTab !== "publish" && activeTab !== "l2" && activeTab !== "viral" && (
+      <main className={`workspace ${activeTab !== "feed" && activeTab !== "radar" ? "workspace-wide" : ""}`}>
+        {(activeTab === "feed" || activeTab === "radar") && (
           <SourceSidebar
             sources={sources}
             stats={stats}
