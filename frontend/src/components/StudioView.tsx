@@ -1234,7 +1234,33 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                         {videoAspect} · 零像素汉字防错字 + 控字防截断 / 含 Shot 00 定妆照）
                       </div>
                       <div className="handoff-tool-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
-                        {VIDEO_PLATFORM_OPTIONS.map((vp) => {
+                        {VIDEO_PLATFORM_OPTIONS.filter((vp) => vp.group === "video_model").map((vp) => {
+                          const isActive = handoffTargetMode === "video" && videoPlatform === vp.id;
+                          return (
+                            <button
+                              key={vp.id}
+                              type="button"
+                              className={`handoff-tool-card ${isActive ? "active" : ""}`}
+                              onClick={() => {
+                                setVideoPlatform(vp.id);
+                                setHandoffTargetMode("video");
+                              }}
+                            >
+                              <div className="handoff-tool-name" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                <span>{vp.label}</span>
+                                <span className="pill pill-platform" style={{ fontSize: 10 }}>{vp.badge}</span>
+                              </div>
+                              <div className="handoff-tool-proto">{vp.desc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-primary)", marginTop: 4 }}>
+                        AI 代理直接生成视频（Codex / ChatGPT / Work 模式 · 端到端出 MP4 成片）
+                      </div>
+                      <div className="handoff-tool-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+                        {VIDEO_PLATFORM_OPTIONS.filter((vp) => vp.group === "agent_direct").map((vp) => {
                           const isActive = handoffTargetMode === "video" && videoPlatform === vp.id;
                           return (
                             <button
@@ -1258,6 +1284,9 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                     </div>
                   )}
 
+                  <div style={{ fontSize: 11.5, fontWeight: 600, color: "var(--text-muted)" }}>
+                    通用多形态图文 / 脚本移交（公众号文章 · 贴图 · 漫画 · 多渠道文案）
+                  </div>
                   <div className="handoff-tool-grid">
                     {AI_HANDOFF_TOOLS.map((t) => (
                       <button
