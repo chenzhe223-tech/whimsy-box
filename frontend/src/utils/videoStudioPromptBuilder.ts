@@ -1,5 +1,12 @@
 import type { TopicBrief } from "../types/api";
 import {
+  BUILTIN_CHARACTER_PRESETS,
+  FALLBACK_FRAMEONE_STYLES,
+  type FrameOneBridgeShotInput,
+  type FrameOneCharacter,
+  type FrameOneVisualStyle,
+} from "./frameOneBridge";
+import {
   VIRAL_GOAL_META,
   normalizePriorityOrder,
   type ViralGoalId,
@@ -16,6 +23,9 @@ export interface VideoProductionConfig {
   aspect: VideoAspectRatio;
   castMode: VideoCastMode;
   viralPriority?: ViralGoalId[];
+  visualStyle?: FrameOneVisualStyle | null;
+  selectedCharacters?: FrameOneCharacter[];
+  customCharacterAnchor?: string;
 }
 
 export const VIDEO_PLATFORM_OPTIONS: Array<{
@@ -61,13 +71,13 @@ export const VIDEO_CAST_OPTIONS: Array<{ id: VideoCastMode; label: string }> = [
   { id: "cinematic_narration", label: "电影感剧情旁白" },
 ];
 
-interface DialogueLine {
+export interface DialogueLine {
   speaker: string;
   tone: string;
   line: string;
 }
 
-interface DirectorShot {
+export interface DirectorShot {
   shotNo: number;
   timeRange: string;
   durationSec: number;
@@ -82,6 +92,159 @@ interface DirectorShot {
   transition: string;
 }
 
+const PROMINENT_PERSON_SAFE_MAP: Record<string, string> = {
+  巴菲特:
+    "a wise elderly American financial mentor in his late 70s with neatly combed silver hair, thin glasses, tailored charcoal tweed suit",
+  "warren buffett":
+    "a wise elderly American financial mentor in his late 70s with neatly combed silver hair, thin glasses, tailored charcoal tweed suit",
+  马斯克:
+    "an intense tech visionary in his early 50s with short dark hair, minimalist black bomber jacket",
+  "elon musk":
+    "an intense tech visionary in his early 50s with short dark hair, minimalist black bomber jacket",
+  黄仁勋:
+    "a charismatic Asian-American tech founder in his early 60s with silver-streaked hair, sleek black leather jacket",
+  "jensen huang":
+    "a charismatic Asian-American tech founder in his early 60s with silver-streaked hair, sleek black leather jacket",
+  乔布斯:
+    "a minimalist Silicon Valley product designer in his 50s with round rimless glasses, black mock turtleneck",
+  "steve jobs":
+    "a minimalist Silicon Valley product designer in his 50s with round rimless glasses, black mock turtleneck",
+};
+
+const FLOW_SAFETY_PAIRS: Array<[RegExp, string]> = [
+  [/性张力|充满性张力/g, "自信迷人、极具镜头感"],
+  [/性感|妩媚|撩人/g, "优雅时尚"],
+  [/sexual tension|sensual|seductive|sexy/gi, "charismatic and confident screen presence"],
+];
+
+export function sanitizeFlowText(input: string): string {
+  let out = (input || "").trim();
+  if (!out) return "";
+  for (const [k, safe] of Object.entries(PROMINENT_PERSON_SAFE_MAP)) {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), safe);
+  }
+  for (const [pat, safe] of FLOW_SAFETY_PAIRS) {
+    out = out.replace(pat, safe);
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
+
+export interface CastConsistencyBundle {
+  leadName: string;
+  coHostName: string;
+  characters: FrameOneCharacter[];
+  style: FrameOneVisualStyle;
+  styleLockEn: string;
+  castLockEn: string;
+  castSummaryZh: string[];
+  castSummaryEn: string[];
+  shot00PortraitPromptEn: string;
+  avatarUrls: string[];
+}
+
+export function resolveCastConsistencyBundle(
+  config: VideoProductionConfig,
+  persona: string
+): CastConsistencyBundle {
+  const style =
+    config.visualStyle ||
+    FALLBACK_FRAMEONE_STYLES.find((s) => s.id === "human_cinema") ||
+    FALLBACK_FRAMEONE_STYLES[0];
+
+  const picked = (config.selectedCharacters || []).filter(
+    (c) => c && (c.name || c.visual_anchor)
+  );
+  const customAnchor = sanitizeFlowText(config.customCharacterAnchor || "");
+
+  let resolvedChars: FrameOneCharacter[] = [...picked];
+  if (resolvedChars.length === 0) {
+    if (config.castMode === "dual_dialogue") {
+      resolvedChars = [BUILTIN_CHARACTER_PRESETS[0], BUILTIN_CHARACTER_PRESETS[1]];
+    } else if (config.castMode === "cinematic_narration") {
+      resolvedChars = [BUILTIN_CHARACTER_PRESETS[2]];
+    } else {
+      resolvedChars = [BUILTIN_CHARACTER_PRESETS[0]];
+    }
+  } else if (config.castMode === "dual_dialogue" && resolvedChars.length === 1) {
+    const fallbackCo =
+      BUILTIN_CHARACTER_PRESETS.find((c) => c.id !== resolvedChars[0].id) ||
+      BUILTIN_CHARACTER_PRESETS[1];
+    resolvedChars = [resolvedChars[0], fallbackCo];
+  }
+
+  const leadName = (resolvedChars[0]?.name || "Davy").split("（")[0].trim() || "Davy";
+  const coHostName =
+    (resolvedChars[1]?.name || "Mimi").split("（")[0].trim() || "Mimi";
+
+  const specLinesEn: string[] = [];
+  const summaryZh: string[] = [];
+
+  resolvedChars.slice(0, 2).forEach((ch, idx) => {
+    const roleTag = idx === 0 ? "Lead Character" : "Co-Host Character";
+    const cleanName = ch.name.split("（")[0].trim();
+    const safeAnchor = sanitizeFlowText(ch.visual_anchor || ch.name);
+    specLinesEn.push(`${roleTag} (${cleanName}): ${safeAnchor}`);
+    summaryZh.push(
+      `${idx === 0 ? "锁定主角" : "锁定搭档"}「${ch.name}」：${
+        ch.outfit || ch.hair
+          ? `${ch.gender ? ch.gender + " · " : ""}${ch.hair || ""} · ${ch.outfit || ""}`
+          : ch.visual_anchor
+      }`
+    );
+  });
+
+  if (customAnchor) {
+    specLinesEn.unshift(`Custom Appearance Override: ${customAnchor}`);
+    summaryZh.unshift(`自定义外貌强锁：${customAnchor}`);
+  }
+
+  const aspectEn =
+    config.aspect === "9:16"
+      ? "9:16 vertical mobile cinema frame"
+      : "16:9 widescreen cinema frame";
+  const styleLockEn = sanitizeFlowText(
+    `${style.flow_style_suffix.replace(/,?\s*9:16 vertical/gi, "")}, ${aspectEn}, consistent studio lighting and color grading across all shots`
+  );
+
+  const castLockEn = sanitizeFlowText(
+    `CAST CONSISTENCY LOCK (STRICTLY IDENTICAL face, age, hairstyle, skin tone, eyewear, and exact fixed wardrobe across EVERY shot — ZERO face swap or outfit drift): ${specLinesEn.join(
+      " | "
+    )}.`
+  );
+
+  const setDescZh = `视觉风格皮肤：「${style.name}」（${style.desc}）｜ 人设基调：${
+    persona || "深度理性观察者"
+  }`;
+  summaryZh.push(setDescZh);
+
+  const shot00PortraitPromptEn = sanitizeFlowText(
+    `Character Reference Portrait (Ingredients Master Sheet, NO text, NO watermark): Front-facing medium close-up and 3/4 view portrait of ${specLinesEn.join(
+      " and "
+    )}. Clean neutral editorial studio backdrop matching ${styleLockEn}. Razor-sharp facial features, consistent hairstyle and exact wardrobe details for multi-shot video character locking.`
+  );
+
+  const avatarUrls = resolvedChars
+    .map((c) => c.avatar_url || "")
+    .filter(Boolean);
+
+  return {
+    leadName,
+    coHostName,
+    characters: resolvedChars,
+    style,
+    styleLockEn,
+    castLockEn,
+    castSummaryZh: summaryZh,
+    castSummaryEn: [
+      ...specLinesEn,
+      `Visual Style Lock (${style.name}): ${styleLockEn}`,
+    ],
+    shot00PortraitPromptEn,
+    avatarUrls,
+  };
+}
+
 function fmtSec(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -93,51 +256,16 @@ function trimSentence(text: string, maxLen: number): string {
   return cleaned.length <= maxLen ? cleaned : cleaned.slice(0, maxLen - 1) + "…";
 }
 
-function buildCastProfile(castMode: VideoCastMode, persona: string) {
-  if (castMode === "dual_dialogue") {
-    return {
-      zh: [
-        "主角 A（主持人 Davy）：32 岁东亚男性，深海军蓝立领休闲西装、金属细框眼镜、神态沉稳克制；中低男声，语速利落有穿透力。",
-        "主角 B（提问者 Mimi）：27 岁东亚女性，米白色针织开衫、利落齐肩短发、表情生动直率；清亮女声，代表普通观众追问痛点。",
-        `拍摄环境：现代极简播客演播室，暖色钨丝灯与冷蓝玻璃幕墙对比，前景虚化桌面与麦克风（人设基调：${persona || "深度理性观察者"}）。`,
-      ],
-      en: [
-        "Character A (Host Davy): 32yo East Asian man, tailored dark navy Mandarin-collar blazer, thin metallic glasses, composed sharp expression, warm authoritative baritone voice.",
-        "Character B (Co-host Mimi): 27yo East Asian woman, ivory knit cardigan, shoulder-length bob hair, expressive curious gaze, clear energetic voice representing everyday viewers.",
-        "Set / Lighting: Sleek editorial podcast studio, soft tungsten key light contrasting cool twilight city skyline through glass wall, shallow depth-of-field 50mm f/1.8 lens, Kodak Vision3 color grade.",
-      ],
-    };
-  }
-  if (castMode === "cinematic_narration") {
-    return {
-      zh: [
-        "画面主角：30 岁都市职场观察者（深灰风衣、手持数据平板），穿梭于城市夜景天桥、透明玻璃会议室与清晨咖啡馆。",
-        `画外音旁白：沉稳有电影纪录片质感的中文旁白，每句紧扣画面节拍，不抢镜头呼吸感（人设基调：${persona || "深度理性观察者"}）。`,
-        "视觉影调：高级电影纪录片质感，35mm 变形宽银幕光感，青橙微冷调，柔和胶片颗粒与数据 HUD 轻量化叠层。",
-      ],
-      en: [
-        "Protagonist: 30yo urban observer in a minimalist charcoal trench coat holding a sleek tablet, moving across dusk city skybridges, glass conference rooms, and warm morning cafés.",
-        "Voiceover: Crisp cinematic documentary Mandarin narrator, calm magnetic cadence synced cleanly to visual cuts.",
-        "Cinematography: 35mm anamorphic cinema look, subtle teal-and-amber contrast, soft volumetric light, restrained editorial motion-graphics accents.",
-      ],
-    };
-  }
-  return {
-    zh: [
-      "出镜主角（Davy）：32 岁东亚男性，深蓝衬衫配简约浅灰西装外套、圆框眼镜，自然手势、直视镜头有强眼神交流；声音清亮沉稳。",
-      `拍摄环境：高质感极简书房/观察室，背景为柔和虚化的书架与暖色氛围灯带，中景与近景交替（人设基调：${persona || "深度理性观察者"}）。`,
-    ],
-    en: [
-      "Host (Davy): 32yo East Asian man, crisp navy shirt under minimalist light-gray unstructured jacket, round glasses, natural confident hand gestures, direct eye contact, clear authoritative Mandarin voice.",
-      "Set / Lighting: Refined minimalist editorial studio with softly blurred bookshelves and warm practical rim light, 50mm f/1.8 shallow depth of field, clean magazine-grade color palette.",
-    ],
-  };
-}
-
-function buildDirectorShots(
+export function buildDirectorShots(
   brief: TopicBrief,
   config: VideoProductionConfig
 ): DirectorShot[] {
+  const castBundle = resolveCastConsistencyBundle(
+    config,
+    brief.persona || "深度理性观察者"
+  );
+  const lead = castBundle.leadName;
+  const coHost = castBundle.coHostName;
   const r = brief.result;
   const shortTopic = trimSentence(brief.topic_title, 18);
   const fact1 = trimSentence(
@@ -176,15 +304,20 @@ function buildDirectorShots(
   ): DialogueLine[] => {
     if (config.castMode === "dual_dialogue") {
       return [
-        { speaker: "Mimi", tone: "急切好奇", line: dualQ },
-        { speaker: "Davy", tone, line: dualA },
+        { speaker: coHost, tone: "急切好奇", line: dualQ },
+        { speaker: lead, tone, line: dualA },
       ];
     }
     if (config.castMode === "cinematic_narration") {
       return [{ speaker: "旁白", tone, line: narrationLine }];
     }
-    return [{ speaker: "Davy", tone, line: soloLine }];
+    return [{ speaker: lead, tone, line: soloLine }];
   };
+
+  const subjectTagEn =
+    config.castMode === "dual_dialogue"
+      ? `${lead} and ${coHost} (the exact same locked pair in the same studio)`
+      : `${lead} (the exact same locked lead character)`;
 
   // 核心 8 镜母版（按 30s=4镜 / 45s=6镜 / 60s=8镜 精准截取并重算时间轴）
   const allBeats: Array<Omit<DirectorShot, "shotNo" | "timeRange">> = [
@@ -193,8 +326,8 @@ function buildDirectorShots(
       beat: "黄金3秒强钩子",
       cameraZh: "特写极速缓推（Close-up slow push-in），前 2 秒眼神锁定镜头",
       cameraEn: "Tight medium close-up, crisp slow dolly push-in, direct eye contact, 50mm f/1.8",
-      visualZh: `开场直击：人物微倾身体直视镜头，背景浮现「${shortTopic}」冷光关键词轻叠层，画面干脆利落瞬间抓人。`,
-      visualEn: `Opening hook: subject leans slightly toward camera with urgent focus, subtle glassmorphic news headline pulse behind for '${shortTopic}', high-contrast studio lighting, razor-sharp focus.`,
+      visualZh: `开场直击：${lead}微倾身体直视镜头，背景浮现「${shortTopic}」冷光关键词轻叠层，画面干脆利落瞬间抓人。`,
+      visualEn: `Opening hook: ${subjectTagEn} leans slightly toward camera with urgent focus, subtle editorial headline light pulse behind for '${shortTopic}', razor-sharp focus.`,
       dialogue: mkDialogue(
         `全网都在刷「${shortTopic}」，先别急着站队！90%的人漏看了一个最关键的信号。`,
         `全网都在刷「${shortTopic}」，这事真像热搜说的那样吗？`,
@@ -211,8 +344,8 @@ function buildDirectorShots(
       beat: "事实锚点还原",
       cameraZh: "中景稳态跟拍 + 侧面信息卡片滑入（Medium shot + clean lower-third）",
       cameraEn: "Balanced medium shot, subtle lateral slider move, clean minimalist infographic card floating on right third",
-      visualZh: `人物自然摊手展开事实脉络，画面右侧同步弹出清晰时间线/数据节点：「${fact1}」。`,
-      visualEn: `Subject gestures calmly while presenting verified facts; crisp editorial timeline graphic subtly animates on frame right highlighting key event details about '${shortTopic}', clean natural motion.`,
+      visualZh: `${lead}自然摊手展开事实脉络，画面右侧同步弹出清晰时间线/数据节点：「${fact1}」。`,
+      visualEn: `${subjectTagEn} gestures calmly while presenting verified facts; crisp editorial timeline graphic subtly animates on frame right highlighting key event details about '${shortTopic}', clean natural motion.`,
       dialogue: mkDialogue(
         `先把事实摆在台面上：${fact1}。这不是偶然，而是酝酿已久的拐点。`,
         `那抛开情绪，这件事最核心的实锤事实到底是什么？`,
@@ -229,8 +362,8 @@ function buildDirectorShots(
       beat: "痛点拆解与情绪共振",
       cameraZh: "近景微俯拍 / 双人过肩切镜（Over-the-shoulder / tight medium）",
       cameraEn: "Intimate over-the-shoulder shot shifting focus smoothly, warm key light emphasizing facial nuance",
-      visualZh: `镜头拉近捕捉人物微皱眉的共情神态，配合对比画面呈现大众真实焦虑：「${pain}」。`,
-      visualEn: `Camera glides closer capturing authentic empathetic expression, subtle split-light mood contrasting surface hype against real-world pressure on everyday people.`,
+      visualZh: `镜头拉近捕捉${lead}微皱眉的共情神态，配合对比画面呈现大众真实焦虑：「${pain}」。`,
+      visualEn: `Camera glides closer capturing ${subjectTagEn} with authentic empathetic facial expression, subtle split-light mood contrasting surface hype against real-world pressure on everyday people.`,
       dialogue: mkDialogue(
         `为什么这件事瞬间引爆全网？因为它精准戳中了痛点：${pain}。`,
         `怪不得评论区吵翻了，大家其实焦虑的是同一件事吧？`,
@@ -247,8 +380,8 @@ function buildDirectorShots(
       beat: "深度算账 / 底层逻辑",
       cameraZh: "中景微推 + 极简对比数据视觉（Medium push-in + clean split visual）",
       cameraEn: "Steady medium push-in, sleek dual-column visual contrast on glass backdrop, crisp editorial lighting",
-      visualZh: `画面呈现「表层热闹 vs 底层真账」左右视觉对比，人物用简洁手势点出关键逻辑：「${insight1}」。`,
-      visualEn: `Clean visual metaphor showing surface noise vs underlying economics, subject points decisively with measured confidence, refined navy-and-amber accents.`,
+      visualZh: `画面呈现「表层热闹 vs 底层真账」左右视觉对比，${lead}用简洁手势点出关键逻辑：「${insight1}」。`,
+      visualEn: `Clean visual metaphor showing surface noise vs underlying economics, ${subjectTagEn} points decisively with measured confidence, refined navy-and-amber accents.`,
       dialogue: mkDialogue(
         `把情绪剥开算笔真账：${insight1}，这才是背后真正驱动风向的力量。`,
         `听起来水很深，那背后的真实逻辑到底怎么算？`,
@@ -265,8 +398,8 @@ function buildDirectorShots(
       beat: "反共识 / 避坑清单",
       cameraZh: "特写切中景，节奏明快（Crisp close-up with 1-2-3 visual beats）",
       cameraEn: "Crisp close-up transitioning to medium frame, clean numbered minimal callouts 01-02-03 appearing smoothly",
-      visualZh: `人物伸出手指逐条比划，画面干净弹出两条硬核判断标准，提示观众别盲目跟风。`,
-      visualEn: `Subject counts key takeaways cleanly on fingers, sharp minimalist numbered overlay badges animating rhythmically, bright clean contrast for mobile readability.`,
+      visualZh: `${lead}伸出手指逐条比划，画面干净弹出两条硬核判断标准，提示观众别盲目跟风。`,
+      visualEn: `${subjectTagEn} counts key takeaways cleanly on fingers, sharp minimalist numbered overlay badges animating rhythmically, bright clean contrast for mobile readability.`,
       dialogue: mkDialogue(
         `给普通人两条避坑标准：第一，看清${fact2}；第二，记住${insight2}。`,
         `那我们普通人现在最该注意什么，才不会踩坑？`,
@@ -283,8 +416,8 @@ function buildDirectorShots(
       beat: "金句收尾 + 互动引流 CTA",
       cameraZh: "中近景缓慢拉远（Slow pull-back），画面底部留白呈现 DAVYLAB 品牌落款",
       cameraEn: "Smooth slow pull-back to clean medium frame, warm studio rim light, subtle 'By DAVYLAB' editorial end-slate at lower center",
-      visualZh: `人物微笑点头直视镜头给出收尾金句，画面右下角/底部优雅浮现「MERIDIAN · By DAVYLAB」标识与关注引导。`,
-      visualEn: `Subject smiles with calm authority looking straight into lens, camera pulls back gently revealing clean studio frame, refined 'By DAVYLAB' watermark fading in smoothly at bottom.`,
+      visualZh: `${lead}微笑点头直视镜头给出收尾金句，画面右下角/底部优雅浮现「MERIDIAN · By DAVYLAB」标识与关注引导。`,
+      visualEn: `${subjectTagEn} smiles with calm authority looking straight into lens, camera pulls back gently revealing clean studio frame, refined 'By DAVYLAB' watermark fading in smoothly at bottom.`,
       dialogue: mkDialogue(
         `热闹是平台的，选择权是自己的。${cta} 关注 DAVYLAB，下期接着拆透。`,
         `说透了！那最后一句留给评论区的朋友？`,
@@ -301,8 +434,8 @@ function buildDirectorShots(
       beat: "延展案例 / 周期对照（60s 深度专属）",
       cameraZh: "航拍/推镜转场至案例对照视觉（Cinematic b-roll + clean comparison）",
       cameraEn: "Smooth cinematic transition to archival-style editorial comparison scene, crisp dual-era split lighting",
-      visualZh: `切入近三年相似行业案例对照画面，直观展示“初期炒作 → 价值回归”的完整周期曲线。`,
-      visualEn: `Sleek editorial visualization of a 3-year market cycle curve moving from hype peak to real value consolidation, refined typography, cinematic depth.`,
+      visualZh: `切入近三年相似行业案例对照画面，${lead}画中画或中景直观拆解“初期炒作 → 价值回归”的完整周期曲线。`,
+      visualEn: `${subjectTagEn} standing beside a sleek editorial visualization of a 3-year market cycle curve moving from hype peak to real value consolidation, cinematic depth.`,
       dialogue: mkDialogue(
         `把时间拉长到三年看，历史几乎每次都押韵：短期看情绪，中期看供给，长期只看谁握有定价权。`,
         `历史上类似的热点，最后一般是怎么收场的？`,
@@ -319,8 +452,8 @@ function buildDirectorShots(
       beat: "进阶机会信号（60s 深度专属）",
       cameraZh: "中景稳态推镜（Confident medium push-in）",
       cameraEn: "Confident medium push-in with subtle amber backlight accent, sharp eye focus",
-      visualZh: `人物点出未来 6 个月最值得跟踪的 1 个领先指标，让观众产生强收藏欲。`,
-      visualEn: `Subject highlights a single forward-looking indicator with poised gesture, crisp minimal radar icon pulse in background, high clarity.`,
+      visualZh: `${lead}点出未来 6 个月最值得跟踪的 1 个领先指标，让观众产生强收藏欲。`,
+      visualEn: `${subjectTagEn} highlights a single forward-looking indicator with poised gesture, crisp minimal radar icon pulse in background, high clarity.`,
       dialogue: mkDialogue(
         `接下来半年，别再盯每天的噪音，只盯一个核心指标：真实成交和用户留存有没有持续放大。`,
         `那接下来半年，我们盯哪一个指标最准？`,
@@ -368,12 +501,36 @@ function buildDirectorShots(
   });
 }
 
+export function buildFrameOneBridgeShots(
+  brief: TopicBrief,
+  config: VideoProductionConfig
+): FrameOneBridgeShotInput[] {
+  const shots = buildDirectorShots(brief, config);
+  return shots.map((sh) => ({
+    shot_id: `S${sh.shotNo}`,
+    duration_sec: Math.min(8, Math.max(5, sh.durationSec)),
+    beat: sh.beat,
+    camera_en: sanitizeFlowText(sh.cameraEn),
+    visual_en: sanitizeFlowText(sh.visualEn),
+    narration: sh.dialogue.map((d) => d.line).join(" "),
+    dialogue: sh.dialogue.map((d) => ({
+      speaker: d.speaker,
+      text: d.line,
+      tone: d.tone,
+    })),
+    on_screen_text: sh.onScreenText,
+  }));
+}
+
 export function buildVideoProductionPrompt(
   brief: TopicBrief,
   config: VideoProductionConfig
 ): string {
   const shots = buildDirectorShots(brief, config);
-  const cast = buildCastProfile(config.castMode, brief.persona || "深度理性观察者");
+  const castBundle = resolveCastConsistencyBundle(
+    config,
+    brief.persona || "深度理性观察者"
+  );
   const totalSec = shots.reduce((s, x) => s + x.durationSec, 0);
   const ratioDesc =
     config.aspect === "9:16"
@@ -404,41 +561,52 @@ export function buildVideoProductionPrompt(
 
   if (config.platform === "google_flow") {
     const lines: string[] = [
-      `# [Google Flow · Veo 3 导演级完整成片指令] ${brief.topic_title}`,
-      `- 制作平台：Google Flow (Veo 3 / Scenebuilder + Ingredients)`,
-      `- 黄金时长控制：**${totalSec} 秒**（共 ${shots.length} 镜 × 7–8s，严格贴合大众短视频完播曲线与 Veo 3 单镜上限）`,
+      `# [Google Flow · Veo 3 强一致角色锁定指令] ${brief.topic_title}`,
+      `- 制作平台：Google Flow (Veo 3 / Ingredients 定妆锁 + FrameOne 一镜同源规范)`,
+      `- 视觉皮肤：**${castBundle.style.name}**（${castBundle.style.tag}）`,
+      `- 锁定角色：**${castBundle.characters.map((c) => c.name).join(" + ")}**`,
+      `- 黄金时长控制：**${totalSec} 秒**（共 ${shots.length} 镜 × 7–8s，严格贴合完播曲线）`,
       `- 画面规格：${ratioDesc} ｜ 24fps 电影级帧率 ｜ 品牌落款：\`By DAVYLAB\``,
       ...viralDirectorLinesZh,
       "",
-      "## Step 1 · 先在 Google Flow 创建「Ingredients（角色与场景一致性资产）」",
-      "> 在 Flow 左侧 Ingredients 面板先锁定以下资产，后续所有分镜均引用同一组 Ingredients，确保全片不换脸、不换装、影调统一：",
-      ...cast.en.map((c, i) => `- Ingredient ${i + 1}: \`${c}\``),
+      "## Step 0 · 【锁脸基石】先生成/上传 1 张角色定妆照到 Flow Ingredients（防换脸核心！）",
+      "> 仅靠文字仍有 20%~30% 换脸风险。请先在 Flow / Imagen 用下方 `Shot 00` 指令生成 1 张角色定妆照（或直接上传你在 FrameOne 一镜角色库保存的定妆照），并固定勾选到 Flow 左侧 **Ingredients** 面板，随后每一镜都绑定同一张参考图：",
+      `- **Shot 00 定妆参考图 Prompt**：\`${castBundle.shot00PortraitPromptEn}\``,
       "",
-      "## Step 2 · Scenebuilder 逐镜生成指令（按顺序粘贴生成并串联成完整视频）",
+      "## Step 1 · 全局角色与画风一致性硬锁（已自动强制内嵌进下方每一镜 Prompt）",
+      ...castBundle.castSummaryEn.map((c, i) => `- Lock ${i + 1}: \`${c}\``),
+      "",
+      "## Step 2 · Scenebuilder 逐镜生成指令（每镜均独立成镜 + 内嵌完整外貌与画风锁）",
     ];
 
     for (const sh of shots) {
       const spokenEnBlock = sh.dialogue
-        .map((d) => `${d.speaker} speaks in natural, clear Mandarin (${d.tone}): "${d.line}"`)
+        .map(
+          (d) =>
+            `${d.speaker} speaks naturally and clearly in Mandarin Chinese without opening delay (${d.tone}), finishing completely with a 0.4s natural breath at the end: "${d.line}"`
+        )
         .join(" Then ");
+      const fullFlowPrompt = sanitizeFlowText(
+        `New standalone clip (Shot S${sh.shotNo}): [${config.aspect}, ${sh.durationSec}s] ${sh.cameraEn}. ${sh.visualEn} ${castBundle.castLockEn} ${spokenEnBlock} Visual Style: ${castBundle.styleLockEn}. Audio: ${sh.sfxAndBgm}; crisp studio dialogue clarity, accurate lip-sync, no garbled speech, no unwanted subtitles.`
+      );
       lines.push(
         "",
         `### Shot ${String(sh.shotNo).padStart(2, "0")} ｜ ${sh.timeRange}（${sh.durationSec}s）｜ ${sh.beat}`,
-        `- **Flow / Veo 3 Prompt（直接粘贴）**：`,
-        `  \`[${config.aspect} vertical cinema, ${sh.durationSec}s] ${sh.cameraEn}. ${sh.visualEn} ${spokenEnBlock} Audio: ${sh.sfxAndBgm}; crisp studio dialogue clarity, no garbled speech, no unwanted subtitles.\``,
+        `- **Flow / Veo 3 Prompt（已内置角色锁+画风锁，直接粘贴）**：`,
+        `  \`${fullFlowPrompt}\``,
         `- **人物台词校对**：${sh.dialogue.map((d) => `**${d.speaker}** [${d.tone}]：“${d.line}”`).join(" / ")}`,
         `- **屏幕花字（后期叠加）**：\`${sh.onScreenText}\``,
-        `- **镜头衔接**：${sh.transition}`
+        `- **镜头衔接 / 首尾帧建议**：${sh.transition}（建议开启 FrameOne 首尾帧接力或绑定同一 Ingredients 参考图）`
       );
     }
 
     lines.push(
       "",
-      "## Step 3 · 完整成片导出与终检清单",
-      "1. 在 Flow Scenebuilder 中按 Shot 01 → Shot " +
+      "## Step 3 · 完整成片导出与 FrameOne 联动清单",
+      "1. 如本机已运行 **FrameOne（一镜）**，可直接点击上方「🎬 一键直送 FrameOne 制片」，自动走 6s 黄金字数红线、首尾帧接力与本地 FFmpeg 混剪。",
+      "2. 若手工在 Flow 制作：务必先锁定 `Shot 00` Ingredients 参考图，再按 Shot 01 → Shot " +
         String(shots.length).padStart(2, "0") +
-        " 顺序拼接并导出 1080p 高清成片。",
-      "2. 如需精准中文花字，将成片导入剪映/CapCut 按上方「屏幕花字」逐镜叠加，保留 15% 上下安全区避开平台 UI。",
+        " 依次生成并导出 1080p。",
       "3. 结尾 2 秒确认 `By DAVYLAB` 品牌落款清晰可读，评论区同步置顶互动 CTA。"
     );
     return lines.join("\n");
@@ -446,16 +614,18 @@ export function buildVideoProductionPrompt(
 
   if (config.platform === "jimeng_kling") {
     const lines: string[] = [
-      `# [即梦 / 可灵 (Kling) 导演级短视频成片指令] ${brief.topic_title}`,
-      `- 制作平台：即梦 AI / 可灵 Kling（主体参考 + 首尾帧运镜 + 对口型）`,
+      `# [即梦 / 可灵 (Kling) 强一致角色锁定短视频指令] ${brief.topic_title}`,
+      `- 制作平台：即梦 AI / 可灵 Kling（主体参考图锁脸 + 首尾帧运镜 + 对口型）`,
+      `- 视觉皮肤：**${castBundle.style.name}** ｜ 锁定角色：**${castBundle.characters.map((c) => c.name).join(" + ")}**`,
       `- 黄金时长控制：**${totalSec} 秒**（共 ${shots.length} 镜 × 7–8s，高完播黄金节奏）`,
       `- 画面规格：${ratioDesc} ｜ 品牌落款：\`By DAVYLAB\``,
       ...viralDirectorLinesZh,
       "",
-      "## 一、全局主体与场景参考设定（先生成 1 张定妆照作为全片主体参考图）",
-      ...cast.zh.map((c) => `- ${c}`),
+      "## 一、全局主体定妆照与画风锁定（先生成 1 张定妆照并在每镜开启「主体一致性参考」）",
+      ...castBundle.castSummaryZh.map((c) => `- ${c}`),
+      `- **定妆照参考指令**：\`${castBundle.shot00PortraitPromptEn}\``,
       "",
-      "## 二、逐镜画面、运镜与人物对口型脚本",
+      "## 二、逐镜画面、运镜与人物对口型脚本（每镜强制延续同一角色穿搭与画风）",
     ];
 
     for (const sh of shots) {
@@ -463,7 +633,7 @@ export function buildVideoProductionPrompt(
         "",
         `### 镜 ${sh.shotNo} ｜ ${sh.timeRange}（${sh.durationSec}秒）｜ ${sh.beat}`,
         `- **景别与运镜**：${sh.cameraZh}`,
-        `- **即梦/可灵画面指令**：${sh.visualZh}`,
+        `- **即梦/可灵画面指令（含一致性锁）**：保持与定妆参考图 100% 相同人物五官、发型与穿搭（${castBundle.characters.map((c) => c.name).join("+")}），保持「${castBundle.style.name}」统一影调；${sh.visualZh}`,
         `- **人物对白 / 口播（用于对口型/配音）**：`,
         ...sh.dialogue.map((d) => `  - **${d.speaker}**（${d.tone}）：「${d.line}」`),
         `- **音效与 BGM**：${sh.sfxAndBgm}`,
@@ -474,31 +644,38 @@ export function buildVideoProductionPrompt(
     lines.push(
       "",
       "## 三、成片合成指引",
-      "1. 先用「全局主体设定」生成 1 张高清人物/场景定妆图，在可灵/即梦中开启「主体一致性参考」逐镜生成 5s/10s 视频段并裁剪至对应秒数。",
-      "2. 导入剪映使用「对口型」或原声配音对齐每镜台词，按上述花字时间轴添加醒目字幕，末尾落款 `By DAVYLAB` 导出 1080P 30fps MP4。"
+      "1. 先用上方定妆照指令生成 1 张高清定妆图，在可灵/即梦中开启「主体一致性参考」逐镜生成 5s/10s 视频段并裁剪至对应秒数。",
+      "2. 导入剪映或 FrameOne 一镜合成字幕、BGM 与末尾 `By DAVYLAB` 落款导出 1080P MP4。"
     );
     return lines.join("\n");
   }
 
   // Sora / Runway Gen-4
   const lines: string[] = [
-    `# [Sora / Runway Gen-4 Cinematic Short Film Pack] ${brief.topic_title}`,
+    `# [Sora / Runway Gen-4 Consistent Character Short Film Pack] ${brief.topic_title}`,
     `- Target Platform: Sora / Runway Gen-4`,
+    `- Visual Style: **${castBundle.style.name}** ｜ Locked Cast: **${castBundle.characters.map((c) => c.name).join(" + ")}**`,
     `- Golden Runtime: **${totalSec}s** (${shots.length} shots × 7–8s optimal retention pacing)`,
     `- Aspect & Spec: ${ratioDesc} ｜ 24fps ｜ Brand Sign-off: \`By DAVYLAB\``,
     ...viralDirectorLinesEn,
     "",
+    "## 0. Master Character Reference Sheet (Generate First for Reference Locking)",
+    `- \`${castBundle.shot00PortraitPromptEn}\``,
+    "",
     "## 1. Global Visual Bible (Consistency Anchor)",
-    ...cast.en.map((c) => `- ${c}`),
+    ...castBundle.castSummaryEn.map((c) => `- ${c}`),
     "",
     "## 2. Shot-by-Shot Cinematic Prompts & Dialogue Sheet",
   ];
 
   for (const sh of shots) {
+    const soraPrompt = sanitizeFlowText(
+      `New standalone clip (Shot S${sh.shotNo}): ${sh.cameraEn}. ${sh.visualEn} ${castBundle.castLockEn} ${castBundle.styleLockEn}, 24fps cinematic realism.`
+    );
     lines.push(
       "",
       `### Shot ${String(sh.shotNo).padStart(2, "0")} ｜ ${sh.timeRange} (${sh.durationSec}s) ｜ ${sh.beat}`,
-      `- **Visual Prompt**: \`${sh.cameraEn}. ${sh.visualEn} Aspect ratio ${config.aspect}, 24fps cinematic realism, consistent character wardrobe and studio lighting.\``,
+      `- **Visual Prompt**: \`${soraPrompt}\``,
       `- **Dialogue / VO**: ${sh.dialogue.map((d) => `**${d.speaker}** [${d.tone}]: "${d.line}"`).join(" | ")}`,
       `- **SFX & BGM**: ${sh.sfxAndBgm}`,
       `- **On-Screen Title**: \`${sh.onScreenText}\` ｜ **Cut**: ${sh.transition}`
@@ -508,7 +685,7 @@ export function buildVideoProductionPrompt(
   lines.push(
     "",
     "## 3. Final Assembly Checklist",
-    "- Render each shot cleanly at 1080p, assemble in timeline matching exact timestamps, layer Mandarin voiceover/dialogue + SFX cues, and close with `By DAVYLAB`."
+    "- Render each shot cleanly at 1080p using the same reference character image, assemble in timeline (or push directly into FrameOne), layer Mandarin voiceover/dialogue + SFX cues, and close with `By DAVYLAB`."
   );
   return lines.join("\n");
 }

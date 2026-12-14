@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
   Bot,
   Check,
+  Clapperboard,
   Copy,
   Download,
+  ExternalLink,
   FileJson,
   Globe,
   Image as ImageIcon,
+  Lock,
+  Palette,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
+  UserCheck,
   Zap,
 } from "lucide-react";
 import {
@@ -33,12 +39,25 @@ import {
   GOLDEN_DURATION_OPTIONS,
   VIDEO_CAST_OPTIONS,
   VIDEO_PLATFORM_OPTIONS,
+  buildFrameOneBridgeShots,
   buildVideoProductionPrompt,
+  resolveCastConsistencyBundle,
   type GoldenDurationSec,
   type VideoAspectRatio,
   type VideoCastMode,
   type VideoPlatformId,
 } from "../utils/videoStudioPromptBuilder";
+import {
+  BUILTIN_CHARACTER_PRESETS,
+  FALLBACK_FRAMEONE_STYLES,
+  buildFrameOneImportPayload,
+  buildStandaloneFrameOneDraftJson,
+  getFrameOneBaseUrl,
+  probeFrameOne,
+  pushBriefToFrameOne,
+  setFrameOneBaseUrl,
+  type FrameOneConnectionState,
+} from "../utils/frameOneBridge";
 import { downloadMarkdown, formatRelativeTime } from "../utils/exportBrief";
 import {
   VIRAL_GOAL_META,
@@ -89,6 +108,24 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   const [videoDuration, setVideoDuration] = useState<GoldenDurationSec>(45);
   const [videoAspect, setVideoAspect] = useState<VideoAspectRatio>("9:16");
   const [videoCastMode, setVideoCastMode] = useState<VideoCastMode>("solo_host");
+  const [frameOneUrl, setFrameOneUrl] = useState<string>(() => getFrameOneBaseUrl());
+  const [frameOneState, setFrameOneState] = useState<FrameOneConnectionState>(() => ({
+    connected: false,
+    baseUrl: getFrameOneBaseUrl(),
+    styles: FALLBACK_FRAMEONE_STYLES,
+    characters: BUILTIN_CHARACTER_PRESETS,
+  }));
+  const [probingFrameOne, setProbingFrameOne] = useState(false);
+  const [pushingFrameOne, setPushingFrameOne] = useState(false);
+  const [frameOneNotice, setFrameOneNotice] = useState<{
+    type: "ok" | "err";
+    text: string;
+    openUrl?: string;
+  } | null>(null);
+  const [selectedVideoStyleId, setSelectedVideoStyleId] = useState<string>("human_cinema");
+  const [selectedCharIds, setSelectedCharIds] = useState<string[]>(["preset_davy_host"]);
+  const [customCharacterAnchor, setCustomCharacterAnchor] = useState<string>("");
+  const userTouchedCharsRef = useRef(false);
   const [viralPriorityMode, setViralPriorityMode] = useState<"auto" | "custom">("auto");
   const [customViralPriority, setCustomViralPriority] = useState<ViralGoalId[]>(
     VIRAL_GOAL_ORDER_DEFAULT
@@ -280,17 +317,165 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     }
   }, [selectedFormats, handoffTargetMode]);
 
+  const syncFrameOne = useCallback(async (overrideUrl?: string) => {
+    setProbingFrameOne(true);
+    try {
+      const urlToUse = overrideUrl ? setFrameOneBaseUrl(overrideUrl) : frameOneUrl;
+      const res = await probeFrameOne(urlToUse);
+      setFrameOneState(res);
+      if (res.connected && !userTouchedCharsRef.current) {
+        const lockedFromFrameOne = res.characters.filter(
+          (c) => (c.source === "archive" || c.source === "registry") && c.locked
+        );
+        const anyFromFrameOne = res.characters.filter(
+          (c) => c.source === "archive" || c.source === "registry"
+        );
+        const preferred = lockedFromFrameOne.length > 0 ? lockedFromFrameOne : anyFromFrameOne;
+        if (preferred.length > 0) {
+          setSelectedCharIds(preferred.slice(0, 2).map((c) => c.id));
+        }
+      }
+    } finally {
+      setProbingFrameOne(false);
+    }
+  }, [frameOneUrl]);
+
+  useEffect(() => {
+    if (selectedFormats.includes("短视频")) {
+      void syncFrameOne();
+    }
+  }, [selectedFormats, syncFrameOne]);
+
+  const activeVisualStyle = useMemo(() => {
+    return (
+      frameOneState.styles.find((s) => s.id === selectedVideoStyleId) ||
+      frameOneState.styles[0] ||
+      FALLBACK_FRAMEONE_STYLES[0]
+    );
+  }, [frameOneState.styles, selectedVideoStyleId]);
+
+  const activeSelectedCharacters = useMemo(() => {
+    const map = new Map(frameOneState.characters.map((c) => [c.id, c]));
+    return selectedCharIds
+      .map((id) => map.get(id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+  }, [frameOneState.characters, selectedCharIds]);
+
+  const toggleCharacterSelection = (charId: string) => {
+    userTouchedCharsRef.current = true;
+    setSelectedCharIds((prev) => {
+      if (prev.includes(charId)) {
+        return prev.length > 1 ? prev.filter((x) => x !== charId) : prev;
+      }
+      if (videoCastMode === "dual_dialogue") {
+        return prev.length >= 2 ? [prev[0], charId] : [...prev, charId];
+      }
+      return [charId];
+    });
+  };
+
+  const activeVideoConfig = useMemo(
+    () => ({
+      platform: videoPlatform,
+      durationSec: videoDuration,
+      aspect: videoAspect,
+      castMode: videoCastMode,
+      viralPriority: effectiveViralPriority,
+      visualStyle: activeVisualStyle,
+      selectedCharacters: activeSelectedCharacters,
+      customCharacterAnchor,
+    }),
+    [
+      videoPlatform,
+      videoDuration,
+      videoAspect,
+      videoCastMode,
+      effectiveViralPriority,
+      activeVisualStyle,
+      activeSelectedCharacters,
+      customCharacterAnchor,
+    ]
+  );
+
+  const activeCastBundle = useMemo(
+    () => resolveCastConsistencyBundle(activeVideoConfig, persona),
+    [activeVideoConfig, persona]
+  );
+
+  const handlePushToFrameOne = async () => {
+    if (!activeBrief) return;
+    setPushingFrameOne(true);
+    setFrameOneNotice(null);
+    try {
+      const bridgeShots = buildFrameOneBridgeShots(activeBrief, activeVideoConfig);
+      const payload = buildFrameOneImportPayload({
+        brief: activeBrief,
+        visualStyleId: activeVisualStyle.id,
+        durationSec: videoDuration,
+        dialogueMode: videoCastMode === "dual_dialogue",
+        selectedCharacters: activeCastBundle.characters,
+        customCharacterAnchor,
+        viralPriority: effectiveViralPriority,
+        shots: bridgeShots,
+      });
+      const res = await pushBriefToFrameOne(payload, frameOneUrl);
+      if (res.ok) {
+        setFrameOneNotice({
+          type: "ok",
+          text: res.message || `已推送至 FrameOne 草稿（${res.task_id}）`,
+          openUrl: res.open_url,
+        });
+        if (res.open_url) {
+          window.open(res.open_url, "_blank", "noopener,noreferrer");
+        }
+      } else {
+        setFrameOneNotice({
+          type: "err",
+          text:
+            res.error ||
+            "推送失败：请确认已运行 D:/DAVYLAB/frameone/launch_frameone.pyw，或改用「导出 FrameOne 草稿包」。",
+        });
+      }
+    } finally {
+      setPushingFrameOne(false);
+    }
+  };
+
+  const handleDownloadFrameOneDraft = () => {
+    if (!activeBrief) return;
+    const bridgeShots = buildFrameOneBridgeShots(activeBrief, activeVideoConfig);
+    const payload = buildFrameOneImportPayload({
+      brief: activeBrief,
+      visualStyleId: activeVisualStyle.id,
+      durationSec: videoDuration,
+      dialogueMode: videoCastMode === "dual_dialogue",
+      selectedCharacters: activeCastBundle.characters,
+      customCharacterAnchor,
+      viralPriority: effectiveViralPriority,
+      shots: bridgeShots,
+    });
+    const jsonText = buildStandaloneFrameOneDraftJson(
+      payload,
+      activeVisualStyle,
+      activeCastBundle.castLockEn
+    );
+    const safeName = activeBrief.topic_title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 28);
+    downloadTextFile(
+      jsonText,
+      `FrameOne_MERIDIAN_${safeName || "video"}.json`,
+      "application/json;charset=utf-8"
+    );
+    setFrameOneNotice({
+      type: "ok",
+      text: "已导出 FrameOne 兼容草稿包 (.json)，可放入 D:/DAVYLAB/frameone/drafts/ 或启动本机 FrameOne 后直推。",
+    });
+  };
+
   const activeVideoPlatformMeta =
     VIDEO_PLATFORM_OPTIONS.find((p) => p.id === videoPlatform) || VIDEO_PLATFORM_OPTIONS[0];
 
   const compiledVideoPrompt = activeBrief
-    ? buildVideoProductionPrompt(activeBrief, {
-        platform: videoPlatform,
-        durationSec: videoDuration,
-        aspect: videoAspect,
-        castMode: videoCastMode,
-        viralPriority: effectiveViralPriority,
-      })
+    ? buildVideoProductionPrompt(activeBrief, activeVideoConfig)
     : "";
 
   const compiledScopedMd = activeBrief
@@ -546,8 +731,59 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
           </div>
 
           {selectedFormats.includes("短视频") && (
-            <div className="studio-config-group" style={{ gridColumn: "1 / -1" }}>
-              <span className="studio-config-label">短视频导演参数：</span>
+            <div
+              className="studio-config-group"
+              style={{
+                gridColumn: "1 / -1",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: 10,
+                padding: "11px 13px",
+                borderRadius: 10,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--line)",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span className="studio-config-label" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, color: "var(--ink)" }}>
+                  <Clapperboard size={14} style={{ color: "var(--accent)" }} />
+                  短视频导演参数 &amp; FrameOne 一镜角色/画风硬锁
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span
+                    className="pill"
+                    style={{
+                      fontSize: 11,
+                      background: frameOneState.connected ? "rgba(16,185,129,0.12)" : "var(--bg-card)",
+                      color: frameOneState.connected ? "#047857" : "var(--ink-muted)",
+                      border: `1px solid ${frameOneState.connected ? "rgba(16,185,129,0.4)" : "var(--line)"}`,
+                    }}
+                  >
+                    {frameOneState.connected
+                      ? `🟢 FrameOne 一镜已连接（${frameOneState.styles.length}套画风 · ${frameOneState.characters.length}角色）`
+                      : `⚪ 本机 FrameOne 未启动（已启用内置一致性锁 · ${frameOneState.styles.length}套画风）`}
+                  </span>
+                  <input
+                    type="text"
+                    className="input"
+                    value={frameOneUrl}
+                    onChange={(e) => setFrameOneUrl(e.target.value)}
+                    style={{ width: 158, padding: "3px 8px", fontSize: 11.5 }}
+                    title="FrameOne 本地服务地址（默认 http://127.0.0.1:8787）"
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={probingFrameOne}
+                    onClick={() => void syncFrameOne(frameOneUrl)}
+                  >
+                    <RefreshCw size={12} className={probingFrameOne ? "spin" : ""} />
+                    {probingFrameOne ? "探测中..." : "同步 FrameOne"}
+                  </button>
+                </div>
+              </div>
+
               <div className="studio-chip-group" style={{ gap: 8 }}>
                 <select
                   className="select-pill"
@@ -583,6 +819,82 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                     </option>
                   ))}
                 </select>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                  <Palette size={13} style={{ color: "var(--accent)" }} />
+                  <select
+                    className="select-pill"
+                    value={activeVisualStyle.id}
+                    onChange={(e) => setSelectedVideoStyleId(e.target.value)}
+                    style={{ padding: "4px 9px", fontSize: 12, maxWidth: 270 }}
+                    title="选择统一画面风格，将自动写入全部镜头 Prompt"
+                  >
+                    {frameOneState.styles.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        画风：{st.name}（{st.tag}）
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "var(--ink-muted)" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 700, color: "var(--ink)" }}>
+                    <UserCheck size={13} style={{ color: "var(--teal)" }} />
+                    角色一致性锁定（{videoCastMode === "dual_dialogue" ? "双人模式最多选 2 位" : "单人模式锁定 1 位主角"}，自动写入全部镜头防止 Flow 换脸）：
+                  </span>
+                  <span>当前画风：{activeVisualStyle.desc}</span>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {frameOneState.characters.map((ch) => {
+                    const isPicked = activeCastBundle.characters.some((x) => x.id === ch.id);
+                    const isFromFrameOne = ch.source === "archive" || ch.source === "registry";
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => toggleCharacterSelection(ch.id)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "4px 10px",
+                          borderRadius: 99,
+                          fontSize: 12,
+                          fontWeight: isPicked ? 700 : 500,
+                          cursor: "pointer",
+                          background: isPicked ? "var(--accent-soft, rgba(185,28,28,0.1))" : "var(--bg-card)",
+                          color: isPicked ? "var(--accent)" : "var(--ink)",
+                          border: `1.2px solid ${isPicked ? "var(--accent)" : "var(--line)"}`,
+                        }}
+                        title={ch.visual_anchor}
+                      >
+                        {ch.avatar_url && (
+                          <img
+                            src={ch.avatar_url}
+                            alt={ch.name}
+                            style={{ width: 18, height: 18, borderRadius: "50%", objectFit: "cover" }}
+                          />
+                        )}
+                        {isPicked && <Lock size={11} />}
+                        <span>{ch.name}</span>
+                        {isFromFrameOne && (
+                          <span style={{ fontSize: 10, opacity: 0.78 }}>
+                            {ch.locked ? "一镜已锁" : "一镜角色"}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  type="text"
+                  className="input"
+                  value={customCharacterAnchor}
+                  onChange={(e) => setCustomCharacterAnchor(e.target.value)}
+                  placeholder="可选：自定义补充/覆盖外貌定妆词（如：30岁东亚女性，齐肩黑发，驼色风衣，珍珠耳钉，全片严禁换脸换装）"
+                  style={{ fontSize: 12, padding: "6px 10px" }}
+                />
               </div>
             </div>
           )}
@@ -785,9 +1097,95 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                   </div>
 
                   {selectedFormats.includes("短视频") && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 10,
+                          flexWrap: "wrap",
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          background: "var(--bg-subtle)",
+                          border: "1px solid var(--line)",
+                        }}
+                      >
+                        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <Clapperboard size={14} style={{ color: "var(--accent)" }} />
+                            <span>FrameOne 一镜联合制片通道（锁脸定妆 + 首尾帧接力 + 预算保护 + 一键混剪）</span>
+                          </div>
+                          <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                            已锁角色：<strong>{activeCastBundle.characters.map((c) => c.name).join(" + ")}</strong>
+                            {" ｜ "}统一画风：<strong>{activeVisualStyle.name}</strong>
+                            {" ｜ "}每镜已强制内置 <code>CAST CONSISTENCY LOCK</code> 与 <code>Shot 00</code> 定妆照指令
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={pushingFrameOne}
+                            onClick={() => void handlePushToFrameOne()}
+                            title={
+                              frameOneState.connected
+                                ? `推送至本机 FrameOne (${frameOneUrl}) 并自动打开制片工作台`
+                                : "尝试推送至本机 FrameOne（需先运行 launch_frameone.pyw）"
+                            }
+                          >
+                            <ExternalLink size={13} />
+                            {pushingFrameOne ? "正在直送 FrameOne..." : "一键直送 FrameOne 一镜制片"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={handleDownloadFrameOneDraft}
+                            title="导出符合 FrameOne 格式的草稿 JSON，离线也可随时导入"
+                          >
+                            <FileJson size={13} /> 导出 FrameOne 草稿 (.json)
+                          </button>
+                        </div>
+                      </div>
+
+                      {frameOneNotice && (
+                        <div
+                          className={`banner ${frameOneNotice.type === "err" ? "banner-error" : ""}`}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 8,
+                            flexWrap: "wrap",
+                            padding: "8px 12px",
+                            fontSize: 12,
+                            background:
+                              frameOneNotice.type === "ok"
+                                ? "rgba(16,185,129,0.1)"
+                                : undefined,
+                            border:
+                              frameOneNotice.type === "ok"
+                                ? "1px solid rgba(16,185,129,0.35)"
+                                : undefined,
+                            color: frameOneNotice.type === "ok" ? "#065f46" : undefined,
+                          }}
+                        >
+                          <span>{frameOneNotice.text}</span>
+                          {frameOneNotice.openUrl && (
+                            <a
+                              href={frameOneNotice.openUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontWeight: 700, color: "inherit", textDecoration: "underline" }}
+                            >
+                              打开 FrameOne 工作台 ↗
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>
-                        专业短视频制作平台（黄金时长 {videoDuration}s · {videoAspect} · 含角色锁定 / 逐镜分镜 / 人物对话 / 音效）
+                        专业短视频制作平台（黄金时长 {videoDuration}s · {videoAspect} · 每镜强锁角色与画风 / 含 Shot 00 定妆照指令）
                       </div>
                       <div className="handoff-tool-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
                         {VIDEO_PLATFORM_OPTIONS.map((vp) => {
