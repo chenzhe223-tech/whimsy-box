@@ -443,16 +443,25 @@ export async function probeFrameOne(
   }
 }
 
-export function mapDurationToFrameOneTier(durationSec: 30 | 45 | 60): string {
-  if (durationSec <= 30) return "24s";
-  if (durationSec <= 45) return "45s";
+export function mapDurationToFrameOneTier(
+  durationSec: "auto" | number,
+  shotsTotalSec?: number
+): string {
+  const effectiveSec =
+    typeof shotsTotalSec === "number" && shotsTotalSec > 0
+      ? shotsTotalSec
+      : typeof durationSec === "number"
+      ? durationSec
+      : 45;
+  if (effectiveSec <= 30) return "24s";
+  if (effectiveSec <= 50) return "45s";
   return "60s";
 }
 
 export function buildFrameOneImportPayload(params: {
   brief: TopicBrief;
   visualStyleId: string;
-  durationSec: 30 | 45 | 60;
+  durationSec: "auto" | number;
   dialogueMode: boolean;
   selectedCharacters: FrameOneCharacter[];
   customCharacterAnchor: string;
@@ -488,6 +497,7 @@ export function buildFrameOneImportPayload(params: {
     avatar_url: c.avatar_url || "",
   }));
 
+  const shotsTotalSec = shots.reduce((acc, s) => acc + (Number(s.duration_sec) || 6), 0);
   const angle0 = r.deep_logic.contrarian_angles?.[0];
 
   return {
@@ -501,7 +511,7 @@ export function buildFrameOneImportPayload(params: {
         ? "character"
         : "trending",
     visual_style: visualStyleId || "human_cinema",
-    duration_tier: mapDurationToFrameOneTier(durationSec),
+    duration_tier: mapDurationToFrameOneTier(durationSec, shotsTotalSec),
     audio_mode: "flow_native",
     dialogue_mode: dialogueMode,
     cinema_flow_enabled: true,

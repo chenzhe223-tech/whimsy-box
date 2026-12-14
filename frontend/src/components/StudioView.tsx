@@ -39,6 +39,7 @@ import {
   GOLDEN_DURATION_OPTIONS,
   VIDEO_CAST_OPTIONS,
   VIDEO_PLATFORM_OPTIONS,
+  buildDirectorShots,
   buildFrameOneBridgeShots,
   buildVideoProductionPrompt,
   resolveCastConsistencyBundle,
@@ -47,6 +48,12 @@ import {
   type VideoCastMode,
   type VideoPlatformId,
 } from "../utils/videoStudioPromptBuilder";
+import {
+  NARRATIVE_ARCHETYPE_META,
+  NARRATIVE_STYLE_OPTIONS,
+  inferArchetypeForBrief,
+  type NarrativeStyleSelection,
+} from "../utils/narrativeScriptEngine";
 import {
   BUILTIN_CHARACTER_PRESETS,
   FALLBACK_FRAMEONE_STYLES,
@@ -105,9 +112,10 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   const [handoffTool, setHandoffTool] = useState<AiHandoffTool>("Antigravity");
   const [handoffTargetMode, setHandoffTargetMode] = useState<"general" | "video">("general");
   const [videoPlatform, setVideoPlatform] = useState<VideoPlatformId>("google_flow");
-  const [videoDuration, setVideoDuration] = useState<GoldenDurationSec>(45);
+  const [videoDuration, setVideoDuration] = useState<GoldenDurationSec>("auto");
   const [videoAspect, setVideoAspect] = useState<VideoAspectRatio>("9:16");
   const [videoCastMode, setVideoCastMode] = useState<VideoCastMode>("solo_host");
+  const [narrativeStyle, setNarrativeStyle] = useState<NarrativeStyleSelection>("auto");
   const [frameOneUrl, setFrameOneUrl] = useState<string>(() => getFrameOneBaseUrl());
   const [frameOneState, setFrameOneState] = useState<FrameOneConnectionState>(() => ({
     connected: false,
@@ -380,6 +388,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
       durationSec: videoDuration,
       aspect: videoAspect,
       castMode: videoCastMode,
+      narrativeStyle,
       viralPriority: effectiveViralPriority,
       visualStyle: activeVisualStyle,
       selectedCharacters: activeSelectedCharacters,
@@ -390,12 +399,25 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
       videoDuration,
       videoAspect,
       videoCastMode,
+      narrativeStyle,
       effectiveViralPriority,
       activeVisualStyle,
       activeSelectedCharacters,
       customCharacterAnchor,
     ]
   );
+
+  const activeDirectorPreview = useMemo(() => {
+    if (!activeBrief) return null;
+    const distilled = inferArchetypeForBrief(activeBrief, narrativeStyle);
+    const shots = buildDirectorShots(activeBrief, activeVideoConfig);
+    const totalSec = shots.reduce((acc, s) => acc + s.durationSec, 0);
+    return {
+      archetypeLabel: NARRATIVE_ARCHETYPE_META[distilled.archetype].shortLabel,
+      shotCount: shots.length,
+      totalSec,
+    };
+  }, [activeBrief, narrativeStyle, activeVideoConfig]);
 
   const activeCastBundle = useMemo(
     () => resolveCastConsistencyBundle(activeVideoConfig, persona),
@@ -787,14 +809,31 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
               <div className="studio-chip-group" style={{ gap: 8 }}>
                 <select
                   className="select-pill"
-                  value={videoDuration}
-                  onChange={(e) => setVideoDuration(Number(e.target.value) as GoldenDurationSec)}
+                  value={narrativeStyle}
+                  onChange={(e) => setNarrativeStyle(e.target.value as NarrativeStyleSelection)}
+                  style={{ padding: "4px 9px", fontSize: 12, maxWidth: 230 }}
+                  title="自动识别选题所属赛道并切换对应剧本结构，避免套壳违和"
+                >
+                  {NARRATIVE_STYLE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      剧本：{opt.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  className="select-pill"
+                  value={String(videoDuration)}
+                  onChange={(e) =>
+                    setVideoDuration(
+                      (e.target.value === "auto" ? "auto" : Number(e.target.value)) as GoldenDurationSec
+                    )
+                  }
                   style={{ padding: "4px 9px", fontSize: 12 }}
-                  title="按大众短视频完播黄金时长自动拆分 7-8 秒标准镜头"
+                  title="默认智能按剧本字数动态分配每镜 5–8s，杜绝台词说到一半被截断"
                 >
                   {GOLDEN_DURATION_OPTIONS.map((opt) => (
-                    <option key={opt.sec} value={opt.sec}>
-                      {opt.label}（{opt.shots}镜）
+                    <option key={String(opt.sec)} value={String(opt.sec)}>
+                      {opt.label}（{opt.shots}）
                     </option>
                   ))}
                 </select>
@@ -1185,7 +1224,14 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                       )}
 
                       <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>
-                        专业短视频制作平台（黄金时长 {videoDuration}s · {videoAspect} · 每镜强锁角色与画风 / 含 Shot 00 定妆照指令）
+                        专业短视频制作平台（
+                        {activeDirectorPreview
+                          ? `${activeDirectorPreview.archetypeLabel}剧本 · 动态 ${activeDirectorPreview.totalSec}s / ${activeDirectorPreview.shotCount}镜`
+                          : videoDuration === "auto"
+                          ? "智能动态时长"
+                          : `约 ${videoDuration}s`}
+                        {" · "}
+                        {videoAspect} · 零像素汉字防错字 + 控字防截断 / 含 Shot 00 定妆照）
                       </div>
                       <div className="handoff-tool-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
                         {VIDEO_PLATFORM_OPTIONS.map((vp) => {

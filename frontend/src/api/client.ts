@@ -18,6 +18,7 @@ import type {
 } from "../types/api";
 import { collectLiveInBrowser } from "./liveBrowserCollector";
 import { buildScopedMarkdown } from "../utils/aiHandoffBuilder";
+import { buildArchetypeBriefBundle } from "../utils/narrativeScriptEngine";
 
 interface StaticRadarSnapshot {
   schema: string;
@@ -267,44 +268,51 @@ function buildLocalBrowserBrief(
       ? matchedItems.slice(0, 5).map((i) => `[${i.platform}] ${i.title}`)
       : [`围绕「${topicTitle}」的跨平台讨论正在快速升温。`];
 
+  const narrative = buildArchetypeBriefBundle(
+    topicTitle,
+    confirmedFacts,
+    persona,
+    matchedItems
+  );
+
   const epCount = Math.max(1, Math.min(4, payload.comic_episodes || 3));
   const episodes = Array.from({ length: epCount }, (_, idx) => ({
     episode_no: idx + 1,
-    episode_title: `第 ${idx + 1} 话：拆解「${shortTopic}」的关键转折`,
-    hook: `大家都在聊「${shortTopic}」，真正决定走向的线索藏在第 3 格！`,
+    episode_title: `第 ${idx + 1} 话：${narrative.contrarian_angles[idx % narrative.contrarian_angles.length]?.angle_title || `拆解「${shortTopic}」的关键转折`}`,
+    hook: narrative.video_hook_3s,
     panels: [
       {
         panel_no: 1,
         shot_type: "中景 · 冲突引入",
-        visual_prompt: `Comic panel 1 (3:4): Davy scrolling glowing radar feed about '${shortTopic}', French ligne-claire style, warm cream & cobalt palette`,
-        dialogue: `“全网都在刷「${shortTopic}」，先别急着站队！”`,
-        narration: "信息噪音最浓的地方，往往藏着最值钱的认知差。",
+        visual_prompt: `Comic panel 1 (3:4): Davy reacting thoughtfully to '${shortTopic}', French ligne-claire style, warm cream & cobalt palette`,
+        dialogue: `“${narrative.video_hook_3s}”`,
+        narration: `${narrative.archetypeLabel} · 核心焦点切入。`,
       },
       {
         panel_no: 2,
-        shot_type: "特写 · 痛点共鸣",
-        visual_prompt: `Comic panel 2: Sidekick Mimi surrounded by swirling news alerts about '${shortTopic}', expressive comic style`,
-        dialogue: "“说法太多了，普通人到底该怎么判断？”",
-        narration: "剥离情绪外壳，看清真实利益账。",
+        shot_type: "特写 · 矛盾碰撞",
+        visual_prompt: `Comic panel 2: Sidekick Mimi asking a sharp question about '${shortTopic}', expressive comic style`,
+        dialogue: `“${narrative.audience_pain_points[0] || "这件事大家到底在争什么？"}”`,
+        narration: narrative.debate_axes[0] || "把表层争议与核心事实分开看。",
       },
       {
         panel_no: 3,
-        shot_type: "俯拍信息图 · 反转拆解",
-        visual_prompt: `Comic panel 3: Davy presenting a crisp 3-point visual diagram on a glowing board for '${shortTopic}', clean editorial comic`,
-        dialogue: "“看这 3 个核心指标：供需、成本与长期周期。”",
-        narration: "透过热点看底层结构，结论立刻清晰。",
+        shot_type: "俯拍信息图 · 关键反转",
+        visual_prompt: `Comic panel 3: Davy illustrating the core boundary for '${shortTopic}', clean editorial comic`,
+        dialogue: `“${narrative.golden_quotes[0]?.replace(/[“”]/g, "") || narrative.core_essence.slice(0, 32)}”`,
+        narration: narrative.contrarian_angles[0]?.thesis || "回归事实与边界，结论立刻清晰。",
       },
       {
         panel_no: 4,
         shot_type: "定格收尾 · 品牌印章",
-        visual_prompt: "Comic panel 4: Davy smiling next to a minimalist 'By DAVYLAB' stamp holding a checklist card",
-        dialogue: "“点赞收藏这份避坑清单，评论区聊聊你的观察！”",
+        visual_prompt: "Comic panel 4: Davy smiling next to a minimalist 'By DAVYLAB' stamp",
+        dialogue: `“${narrative.pinned_comment_cta}”`,
         narration: "By DAVYLAB · Whimsy-Box 系列漫画",
       },
     ],
     cliffhanger:
       idx + 1 < epCount
-        ? `下一话预告：深挖「${shortTopic}」对普通人未来半年的真实影响！`
+        ? `下一话预告：继续深挖「${shortTopic}」背后容易被忽略的关键细节！`
         : "系列完结：关注 DAVYLAB 获取下一期深度漫画！",
   }));
 
@@ -317,42 +325,42 @@ function buildLocalBrowserBrief(
   > = {
     微信: {
       channel: "微信（公众号 + 视频号）",
-      format_spec: "公众号 2.35:1 头图 + 深度长文 / 视频号 9:16 竖屏 75s 口播",
-      title_or_hook: `全网刷屏的「${shortTopic}」，90% 的人只看懂了第一层`,
-      body_outline: "公众号拆解 4 大深度章节；视频号前 3 秒抛出反常识判断，引导转发好友群。",
-      hashtags: ["#深度观察", "#行业趋势", "#DAVYLAB", `#${shortTopic}`],
+      format_spec: `公众号 2.35:1 头图 + 深度长文 / 视频号 9:16 竖屏 ${narrative.video_duration_target}`,
+      title_or_hook: narrative.channel_hooks.wechat,
+      body_outline: `采用「${narrative.archetypeLabel}」叙事结构：${narrative.wechat_outline.map((o) => o.heading).join(" → ")}。`,
+      hashtags: narrative.sticker_hashtags,
       posting_tip: "晚间 20:00–21:30 发布，视频号挂载公众号原文互导流量。",
     },
     抖音: {
       channel: "抖音",
-      format_spec: "9:16 竖屏 45-60s 快节奏口播 / 动态信息图视频",
-      title_or_hook: `别被热搜带偏！「${shortTopic}」背后最狠的 3 个真相`,
-      body_outline: "0-3s 强提问 → 3-25s 抛核心数据与反差 → 25-50s 给 3 条实操结论 → 投票式引导评论。",
-      hashtags: [`#${shortTopic}`, "#认知升级", "#商业思维", "#DAVYLAB"],
-      posting_tip: "加粗大字花字 + 轻快节奏 BGM，置顶 1 条观点投票评论。",
+      format_spec: `9:16 竖屏 ${narrative.video_duration_target}（每镜防截断口语节奏）`,
+      title_or_hook: narrative.channel_hooks.douyin,
+      body_outline: narrative.video_storyboard.map((s) => `${s.time_range} ${s.subtitle_highlight}`).join(" → "),
+      hashtags: narrative.sticker_hashtags,
+      posting_tip: "画面保持纯净无杂字，后期配大字高对比字幕 + 置顶互动问题。",
     },
     小红书: {
       channel: "小红书",
-      format_spec: "3:4 竖版图文（高审美封面 + 4-6 页漫画/干货卡）",
-      title_or_hook: `一口气看懂「${shortTopic}」🔥 普通人必看的 3 个信号（附漫画）`,
-      body_outline: "首图高审美海报/漫画第 1 格吸睛，中段放四格漫画与干货清单，末图放收藏金句卡。",
-      hashtags: [`#${shortTopic}`, "#信息差", "#知识漫画", "#DAVYLAB"],
-      posting_tip: "正文 300-500 字，分段配 Emoji，强化「收藏备用」价值。",
+      format_spec: "3:4 竖版图文（高审美封面 + 4-6 页漫画/观点卡）",
+      title_or_hook: narrative.channel_hooks.xhs,
+      body_outline: "首图高审美封面抛出冲突 → 中段呈现事件脉络与核心边界 → 末图放金句与互动提问。",
+      hashtags: narrative.sticker_hashtags,
+      posting_tip: "正文 300-500 字，分段配清晰要点，强化点赞收藏与评论讨论。",
     },
     X: {
       channel: "X (Twitter)",
       format_spec: "5-post Thread + 16:9 Infographic / English 4-Panel Comic",
-      title_or_hook: `Everyone is talking about ${shortTopic} — but 90% miss the real shift underneath. 5-post breakdown 🧵👇`,
-      body_outline: "Post 1: Hook + Hero visual | Post 2-4: Facts & contrarian thesis | Post 5: Takeaway By DAVYLAB.",
-      hashtags: ["#AI", "#TechTrends", "#GlobalRadar", "#DAVYLAB"],
+      title_or_hook: narrative.channel_hooks.x,
+      body_outline: "Post 1: Hook + Hero visual | Post 2-4: Verified facts & clear perspective | Post 5: Takeaway By DAVYLAB.",
+      hashtags: ["#GlobalRadar", "#Trending", "#Analysis", "#DAVYLAB"],
       posting_tip: "地道英文短句，每条 ≤ 240 字符，首条配 16:9 高清图。",
     },
     INS: {
       channel: "Instagram (INS)",
       format_spec: "4:5 Carousel (6 slides) + 9:16 Reels Dynamic Poster",
       title_or_hook: `Swipe through the real story behind ${shortTopic} ✨ (Visual Breakdown by DAVYLAB)`,
-      body_outline: "Slide 1: Editorial cover → Slides 2-5: 4-Panel Comic / Data Cards → Slide 6: Save & Share CTA.",
-      hashtags: ["#VisualJournalism", "#Infographic", "#ComicStrip", "#DAVYLAB"],
+      body_outline: "Slide 1: Editorial cover → Slides 2-5: Visual Story Breakdown → Slide 6: Save & Share CTA.",
+      hashtags: ["#VisualJournalism", "#Storytelling", "#Editorial", "#DAVYLAB"],
       posting_tip: "同步将发布中心导出的 WebM 动态视频发至 Reels。",
     },
   };
@@ -360,74 +368,34 @@ function buildLocalBrowserBrief(
   const result = {
     fact_check: {
       confirmed_facts: confirmedFacts,
-      unverified_claims: ["社媒传闻与非官方财务数字发文前需以权威公告二次核验。"],
+      unverified_claims: ["社媒传闻与细节数字发文前建议以公开权威通报或当事人原话二次核验。"],
       timeline: confirmedFacts.slice(0, 4),
       source_links: matchedItems.map((i) => i.url).filter(Boolean).slice(0, 6),
     },
     emotion_insight: {
-      dominant_emotions: ["好奇观望", "利益与趋势焦虑", "寻找确定性方法论"],
-      audience_pain_points: [
-        `「${shortTopic}」会如何影响普通人的工作、资产或日常选择？`,
-        "各方说法矛盾，背后谁在获益、谁在买单？",
-        "现在应该观望、跟进还是避坑？",
-      ],
-      debate_axes: ["短期情绪炒作 vs 长期产业周期", "头部叙事 vs 普通个体体感"],
-      golden_quotes: [
-        "“热闹是平台的，账单和选择权是自己的。”",
-        "“别只看热搜怎么喊，要看资金与技术往哪流。”",
-      ],
+      dominant_emotions: narrative.dominant_emotions,
+      audience_pain_points: narrative.audience_pain_points,
+      debate_axes: narrative.debate_axes,
+      golden_quotes: narrative.golden_quotes,
     },
     deep_logic: {
-      core_essence: `「${topicTitle}」表面是舆论热点，底层是产业供需、技术迭代与大众预期错位的集中释放。`,
-      underlying_drivers: [
-        "定价权与流量权再分配",
-        "跨平台信息差放大情绪，市场亟需理性决策框架",
-        `创作者视角：${persona}`,
-      ],
-      contrarian_angles: [
-        {
-          angle_title: "算账视角：剥开情绪外壳，算清背后真实经济账",
-          thesis: "用 3 组关键数据拆解显性收益与隐性成本。",
-          target_audience: "关注商业财经与深度逻辑的公众号读者",
-        },
-        {
-          angle_title: "普通人避坑指南：未来 6 个月的 3 条实操信号",
-          thesis: "不站队吵架，直接翻译为可执行的行动清单。",
-          target_audience: "爱转发给亲友同事的视频号/小红书受众",
-        },
-        {
-          angle_title: "周期复盘：历史相似案例最终如何收场？",
-          thesis: "对比近 3 年同类事件走向，给出冷静反共识预判。",
-          target_audience: "追求高认知密度的核心粉丝群体",
-        },
-      ],
+      core_essence: narrative.core_essence,
+      underlying_drivers: narrative.underlying_drivers,
+      contrarian_angles: narrative.contrarian_angles,
     },
     wechat_mp: {
-      title_candidates: [
-        `全网刷屏的「${shortTopic}」，多数人只看懂了第一层`,
-        `别被热搜带偏了：拆解「${shortTopic}」背后的三笔真实账`,
-        `从「${shortTopic}」看懂接下来的风向：普通人最该警惕这 3 件事`,
-      ],
-      core_thesis: `穿透「${topicTitle}」表层争议，交付可验证的事实与普通人判断标准。`,
-      outline: [
-        { heading: "一、事件还原：3 分钟理清来龙去脉", key_points: confirmedFacts.slice(0, 3) },
-        { heading: "二、情绪拆解：为什么瞬间引爆全网？", key_points: ["直击普通人现实痛点", "平台算法放大观点对立"] },
-        { heading: "三、底层逻辑与普通人 3 条实操建议", key_points: ["建立独立判断指标", "区分短期噪音与长期趋势"] },
-      ],
+      title_candidates: narrative.wechat_titles,
+      core_thesis: narrative.wechat_core_thesis,
+      outline: narrative.wechat_outline,
       evidence_cards: confirmedFacts.slice(0, 4),
       cover_prompt: `极简新闻杂志风主视觉，主题「${shortTopic}」，深海蓝与暖杏撞色，留白高级，2.35:1 公众号头图，By DAVYLAB`,
     },
     wechat_video: {
-      hook_3s: `关于「${shortTopic}」，先别急着站队！90% 的人漏看了一个最关键的信号……`,
-      duration_target: "75秒",
-      storyboard: [
-        { time_range: "0-5s", visual_cue: "人物近景直视镜头 + 热搜卡片快闪", voiceover: `全网都在刷「${shortTopic}」，1 分钟帮你把背后的账算明白。`, subtitle_highlight: "先别急着站队！" },
-        { time_range: "5-30s", visual_cue: "双栏对比卡片（争议 vs 事实）", voiceover: "表面大家在争情绪，其实背后戳中了三个最现实的痛点……", subtitle_highlight: "表面吃瓜 vs 真实痛点" },
-        { time_range: "30-60s", visual_cue: "大字清单逐条弹出 3 条判断标准", voiceover: "记住这 3 条底层判断标准，不管风向怎么变你都不会踩坑。", subtitle_highlight: "3 条普通人判断标准" },
-        { time_range: "60-75s", visual_cue: "中景收尾 + 评论区互动条", voiceover: "建议转发给关心这件事的朋友，你站哪一边？评论区见！", subtitle_highlight: "转发给朋友 · 评论区见" },
-      ],
-      pinned_comment_cta: `你对「${shortTopic}」怎么看？评论区扣 1 看好 / 扣 2 观望！`,
-      share_trigger: "3 条避坑判断标准具备强社交货币属性，适合一键转发群聊。",
+      hook_3s: narrative.video_hook_3s,
+      duration_target: narrative.video_duration_target,
+      storyboard: narrative.video_storyboard,
+      pinned_comment_cta: narrative.pinned_comment_cta,
+      share_trigger: narrative.share_trigger,
     },
     wechat_stickers: (() => {
       const fit16 = (s: string) => {
@@ -436,27 +404,17 @@ function buildLocalBrowserBrief(
       };
       const kw = topicTitle.trim().slice(0, 9);
       const titles = [
-        fit16(`${kw}：看懂这3个真相`),
-        fit16(`别急！${kw}背后另有隐情`),
-        fit16(`${kw}刷屏，普通人怎么看`),
+        fit16(narrative.wechat_titles[0] || `${kw}：核心看点`),
+        fit16(narrative.video_hook_3s || `聊透「${kw}」`),
+        fit16(`${kw}：普通人怎么看`),
       ];
       const mainTitle = titles[0];
-      const factLead = (confirmedFacts[0] || `围绕「${kw}」的讨论正在跨平台发酵。`).slice(0, 38);
       return {
-        pack_theme: `「${kw}」微信公众号贴图组图（5 张 3:4 竖版引流卡）`,
+        pack_theme: `「${kw}」微信公众号贴图组图（5 张 3:4 竖版引流卡 · ${narrative.archetypeLabel}）`,
         post_title: mainTitle,
         title_candidates: titles,
-        post_caption: [
-          `全网都在刷「${kw}」，但真正关键的信号被大多数人忽略了。`,
-          "",
-          `01 事实锚点：${factLead}`,
-          `02 底层判断：表面是舆论热度，背后是产业周期与普通人选择权的重新洗牌。`,
-          `03 实操建议：先区分短期噪音与长期趋势，划到最后一张收藏避坑清单。`,
-          "",
-          `你怎么看这件事？评论区聊聊 👇`,
-          `— By DAVYLAB`,
-        ].join("\n"),
-        hashtags: ["#深度洞察", "#热点拆解", `#${kw}`, "#DAVYLAB"],
+        post_caption: narrative.sticker_caption,
+        hashtags: narrative.sticker_hashtags,
         art_style:
           "微信公众号贴图（小绿书）高端杂志编辑风 · 3:4 竖版 (1080×1440px)，深海蓝/暖白高级留白、大字视觉锚点、强首图点击欲与滑屏完读节奏，底部统一 By DAVYLAB 落款",
         brand_mark: "By DAVYLAB",
