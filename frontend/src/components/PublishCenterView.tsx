@@ -24,6 +24,12 @@ import {
   type ExternalPosterPlatform,
 } from "../utils/posterPromptBuilder";
 import {
+  VIRAL_GOAL_META,
+  VIRAL_GOAL_ORDER_DEFAULT,
+  normalizePriorityOrder,
+  type ViralGoalId,
+} from "../utils/viralEngine";
+import {
   extractRoadbookNodesFromItems,
   renderRoadbookMapFrame,
   type RoadbookLandmark,
@@ -56,6 +62,11 @@ export interface PublishSeed {
   title: string;
   subtitle: string;
   items: RawItem[];
+  viralPriority?: ViralGoalId[];
+  recommendedStyle?: VisualStyleId;
+  recommendedPalette?: PaletteId;
+  recommendedRatio?: AspectRatioId;
+  recommendedEngineMode?: "poster" | "roadbook";
   ts: number;
 }
 
@@ -171,6 +182,7 @@ export function PublishCenterView({
   const [styleId, setStyleId] = useState<VisualStyleId>("nocturne");
   const [paletteId, setPaletteId] = useState<PaletteId>("obsidian_cobalt");
   const [ratioId, setRatioId] = useState<AspectRatioId>("3:4");
+  const [viralPriority, setViralPriority] = useState<ViralGoalId[]>(VIRAL_GOAL_ORDER_DEFAULT);
 
   const [progress, setProgress] = useState<number>(1);
   const [playing, setPlaying] = useState<boolean>(false);
@@ -214,16 +226,39 @@ export function PublishCenterView({
     []
   );
 
-  // 当从 AI 专栏、热点流或选题篮推送 seed 时自动载入（同时更新海报与动态地图节点）
+  // 当从 AI 专栏、热点流、爆款台或选题篮推送 seed 时自动载入（同时更新海报、动态地图节点与爆款视觉策略）
   useEffect(() => {
     if (!seed) return;
     applyItemsPayload({
       title: seed.title,
       subtitle: seed.subtitle,
       items: seed.items,
+      recommendedStyle: seed.recommendedStyle,
+      recommendedPalette: seed.recommendedPalette,
     });
-    setToast(`已将「${seed.title}」导入发布中心，并自动抽取了动态地图路书节点（时间/地点/人物/内容）。`);
+    if (seed.recommendedRatio) setRatioId(seed.recommendedRatio);
+    if (seed.recommendedEngineMode) setEngineMode(seed.recommendedEngineMode);
+    if (seed.viralPriority && seed.viralPriority.length > 0) {
+      setViralPriority(normalizePriorityOrder(seed.viralPriority));
+    }
+    const p1Text = seed.viralPriority?.[0]
+      ? `（已套用 P1「${VIRAL_GOAL_META[seed.viralPriority[0]].label}」爆款视觉策略）`
+      : "";
+    setToast(`已将「${seed.title}」导入发布中心${p1Text}，并自动抽取了动态地图路书节点。`);
   }, [seed, applyItemsPayload]);
+
+  const applyViralVisualPreset = (goal: ViralGoalId) => {
+    const meta = VIRAL_GOAL_META[goal];
+    const nextOrder = normalizePriorityOrder([goal, ...viralPriority.filter((g) => g !== goal)]);
+    setViralPriority(nextOrder);
+    setEngineMode(meta.defaultPoster.engineMode);
+    setStyleId(meta.defaultPoster.styleId);
+    setPaletteId(meta.defaultPoster.paletteId);
+    setRatioId(meta.defaultPoster.ratioId);
+    setProgress(0);
+    setPlaying(true);
+    setToast(`已切换为 P1「${meta.label}」爆款海报配方：${meta.posterDirection}`);
+  };
 
   const content: PublishContent = {
     kicker,
@@ -375,6 +410,45 @@ export function PublishCenterView({
             <Film size={14} />
             导出动态视频
           </button>
+        </div>
+      </div>
+
+      {/* 爆款目标视觉一键适配条 */}
+      <div
+        className="panel"
+        style={{
+          padding: "8px 12px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 8,
+        }}
+      >
+        <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>
+          爆款海报目标一键适配（自动匹配最优风格 / 配色 / 画幅与 AI 出图指令）：
+        </span>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {(["share", "save", "like", "reach"] as ViralGoalId[]).map((g) => {
+            const meta = VIRAL_GOAL_META[g];
+            const active = viralPriority[0] === g;
+            return (
+              <button
+                key={g}
+                type="button"
+                className={`studio-chip ${active ? "active" : ""}`}
+                style={
+                  active
+                    ? { background: meta.bgTint, borderColor: meta.color, color: meta.color }
+                    : undefined
+                }
+                onClick={() => applyViralVisualPreset(g)}
+                title={meta.posterDirection}
+              >
+                {meta.badgeText} · {meta.label}海报
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -850,6 +924,7 @@ export function PublishCenterView({
                   styleId,
                   paletteId,
                   ratioId,
+                  viralPriority,
                 })}
               </pre>
             </div>
@@ -870,6 +945,7 @@ export function PublishCenterView({
                       styleId,
                       paletteId,
                       ratioId,
+                      viralPriority,
                     });
                     downloadTextFile(text, `DAVYLAB_PosterPrompt_${extPosterPlatform}_${todayStr}.md`);
                   }}
@@ -888,6 +964,7 @@ export function PublishCenterView({
                       styleId,
                       paletteId,
                       ratioId,
+                      viralPriority,
                     });
                     await navigator.clipboard.writeText(text);
                     setCopiedExtPrompt(true);

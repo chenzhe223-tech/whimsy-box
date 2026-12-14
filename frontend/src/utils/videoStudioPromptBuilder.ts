@@ -1,4 +1,9 @@
 import type { TopicBrief } from "../types/api";
+import {
+  VIRAL_GOAL_META,
+  normalizePriorityOrder,
+  type ViralGoalId,
+} from "./viralEngine";
 
 export type VideoPlatformId = "google_flow" | "jimeng_kling" | "sora_runway";
 export type GoldenDurationSec = 30 | 45 | 60;
@@ -10,6 +15,7 @@ export interface VideoProductionConfig {
   durationSec: GoldenDurationSec;
   aspect: VideoAspectRatio;
   castMode: VideoCastMode;
+  viralPriority?: ViralGoalId[];
 }
 
 export const VIDEO_PLATFORM_OPTIONS: Array<{
@@ -373,6 +379,28 @@ export function buildVideoProductionPrompt(
     config.aspect === "9:16"
       ? "9:16 竖屏 (1080×1920，抖音/视频号/Reels/Shorts)"
       : "16:9 横屏 (1920×1080，YouTube/B站/电影感短片)";
+  const vOrder =
+    config.viralPriority && config.viralPriority.length > 0
+      ? normalizePriorityOrder(config.viralPriority)
+      : null;
+  const p1Meta = vOrder ? VIRAL_GOAL_META[vOrder[0]] : null;
+  const p2Meta = vOrder ? VIRAL_GOAL_META[vOrder[1]] : null;
+  const viralDirectorLinesZh =
+    vOrder && p1Meta && p2Meta
+      ? [
+          `- 爆款目标优先级：**${vOrder.map((g, i) => `P${i + 1} ${VIRAL_GOAL_META[g].label}`).join(" → ")}**`,
+          `- 导演节奏战术（P1 ${p1Meta.label}）：${p1Meta.videoBeatRule}`,
+          `- 协同放大（P2 ${p2Meta.label}）& 结尾转化：${p2Meta.triggerFormula} ｜ ${p1Meta.ctaFormula}`,
+        ]
+      : [];
+  const viralDirectorLinesEn =
+    vOrder && p1Meta && p2Meta
+      ? [
+          `- Viral Objective Priority: **${vOrder.map((g, i) => `P${i + 1} ${VIRAL_GOAL_META[g].label}`).join(" → ")}**`,
+          `- P1 Director Pacing (${p1Meta.label}): ${p1Meta.videoBeatRule}`,
+          `- P2 Synergy & CTA (${p2Meta.label}): ${p1Meta.ctaFormula}`,
+        ]
+      : [];
 
   if (config.platform === "google_flow") {
     const lines: string[] = [
@@ -380,6 +408,7 @@ export function buildVideoProductionPrompt(
       `- 制作平台：Google Flow (Veo 3 / Scenebuilder + Ingredients)`,
       `- 黄金时长控制：**${totalSec} 秒**（共 ${shots.length} 镜 × 7–8s，严格贴合大众短视频完播曲线与 Veo 3 单镜上限）`,
       `- 画面规格：${ratioDesc} ｜ 24fps 电影级帧率 ｜ 品牌落款：\`By DAVYLAB\``,
+      ...viralDirectorLinesZh,
       "",
       "## Step 1 · 先在 Google Flow 创建「Ingredients（角色与场景一致性资产）」",
       "> 在 Flow 左侧 Ingredients 面板先锁定以下资产，后续所有分镜均引用同一组 Ingredients，确保全片不换脸、不换装、影调统一：",
@@ -421,6 +450,7 @@ export function buildVideoProductionPrompt(
       `- 制作平台：即梦 AI / 可灵 Kling（主体参考 + 首尾帧运镜 + 对口型）`,
       `- 黄金时长控制：**${totalSec} 秒**（共 ${shots.length} 镜 × 7–8s，高完播黄金节奏）`,
       `- 画面规格：${ratioDesc} ｜ 品牌落款：\`By DAVYLAB\``,
+      ...viralDirectorLinesZh,
       "",
       "## 一、全局主体与场景参考设定（先生成 1 张定妆照作为全片主体参考图）",
       ...cast.zh.map((c) => `- ${c}`),
@@ -456,6 +486,7 @@ export function buildVideoProductionPrompt(
     `- Target Platform: Sora / Runway Gen-4`,
     `- Golden Runtime: **${totalSec}s** (${shots.length} shots × 7–8s optimal retention pacing)`,
     `- Aspect & Spec: ${ratioDesc} ｜ 24fps ｜ Brand Sign-off: \`By DAVYLAB\``,
+    ...viralDirectorLinesEn,
     "",
     "## 1. Global Visual Bible (Consistency Anchor)",
     ...cast.en.map((c) => `- ${c}`),

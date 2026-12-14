@@ -1,4 +1,10 @@
 import type { TopicBrief } from "../types/api";
+import {
+  VIRAL_GOAL_META,
+  buildViralStrategyDirective,
+  normalizePriorityOrder,
+  type ViralGoalId,
+} from "./viralEngine";
 
 export type AiHandoffTool =
   | "ChatGPT"
@@ -73,16 +79,26 @@ function getDeliverableFiles(formats: string[], extraChannels: string[]): string
 export function buildScopedMarkdown(
   brief: TopicBrief,
   formats: string[],
-  channels: string[]
+  channels: string[],
+  viralPriority?: ViralGoalId[]
 ): string {
   const safeFormats = formats.length > 0 ? formats : ["微信公众号文章"];
   const extraChannels = getExtraChannels(safeFormats, channels);
   const r = brief.result;
+  const order = viralPriority && viralPriority.length > 0 ? normalizePriorityOrder(viralPriority) : null;
 
   const lines: string[] = [
     `# ${brief.topic_title}`,
     `- 交付形态：${safeFormats.join(" / ")}`,
+    ...(order
+      ? [
+          `- 爆款优先级队列：${order
+            .map((g, i) => `P${i + 1} ${VIRAL_GOAL_META[g].label}`)
+            .join(" → ")}`,
+        ]
+      : []),
     `- 创作者视角：${brief.persona || "深度理性观察者"} ｜ 品牌落款：\`By DAVYLAB\``,
+    ...(order ? ["", buildViralStrategyDirective(order, brief.topic_title)] : []),
     "",
     "## 一、核心事实依据（严禁编造未提供事实）",
     ...r.fact_check.confirmed_facts.slice(0, 4).map((f) => `- ${f}`),
@@ -174,7 +190,8 @@ export function buildAiHandoffPrompt(
   brief: TopicBrief,
   tool: AiHandoffTool,
   formats: string[],
-  channels: string[]
+  channels: string[],
+  viralPriority?: ViralGoalId[]
 ): string {
   const safeFormats = formats.length > 0 ? formats : ["微信公众号文章"];
   const extraChannels = getExtraChannels(safeFormats, channels);
@@ -182,11 +199,15 @@ export function buildAiHandoffPrompt(
     ...safeFormats,
     ...(extraChannels.length > 0 ? [`${extraChannels.join("/")}适配`] : []),
   ].join(" + ");
-  const body = buildScopedMarkdown(brief, safeFormats, channels);
+  const order = viralPriority && viralPriority.length > 0 ? normalizePriorityOrder(viralPriority) : null;
+  const viralTag = order
+    ? `，严格按【P1 ${VIRAL_GOAL_META[order[0]].label} > P2 ${VIRAL_GOAL_META[order[1]].label}】爆款优先级配方成稿`
+    : "";
+  const body = buildScopedMarkdown(brief, safeFormats, channels, viralPriority);
 
   if (tool === "Claude") {
     return [
-      `<task>仅针对【${scopeLabel}】输出可直接发布的成品，严禁扩展未列出的其他形态，末尾署名 By DAVYLAB。</task>`,
+      `<task>仅针对【${scopeLabel}】输出可直接发布的成品${viralTag}，严禁扩展未列出的其他形态，末尾署名 By DAVYLAB。</task>`,
       "",
       "<brief>",
       body,
@@ -197,7 +218,7 @@ export function buildAiHandoffPrompt(
   if (tool === "Antigravity" || tool === "Codex") {
     const files = getDeliverableFiles(safeFormats, extraChannels);
     return [
-      `请在工作区 \`deliverables/davylab_pack/\` 中**仅生成以下文件**（不要产出未列出的多余形态）：`,
+      `请在工作区 \`deliverables/davylab_pack/\` 中**仅生成以下文件**（不要产出未列出的多余形态${viralTag}）：`,
       ...files.map((f, i) => `${i + 1}. ${f}`),
       "",
       "---",
@@ -207,7 +228,7 @@ export function buildAiHandoffPrompt(
 
   if (tool === "Gemini") {
     return [
-      `【Gemini 精准出稿指令】仅需产出：**${scopeLabel}**（勿生成未提及形态），直接交付成品：`,
+      `【Gemini 精准出稿指令】仅需产出：**${scopeLabel}**（勿生成未提及形态${viralTag}），直接交付成品：`,
       "",
       body,
     ].join("\n");
@@ -215,7 +236,7 @@ export function buildAiHandoffPrompt(
 
   if (tool === "WorkBuddy") {
     return [
-      `【WorkBuddy 精准任务单】本次仅需交付：**${scopeLabel}**，请直接输出可发布成稿：`,
+      `【WorkBuddy 精准任务单】本次仅需交付：**${scopeLabel}**${viralTag}，请直接输出可发布成稿：`,
       "",
       body,
     ].join("\n");
@@ -223,7 +244,7 @@ export function buildAiHandoffPrompt(
 
   // ChatGPT default
   return [
-    `【ChatGPT 精准出稿指令】请仅针对**${scopeLabel}**直接输出可发布成品，不要附加未勾选的其他形式：`,
+    `【ChatGPT 精准出稿指令】请仅针对**${scopeLabel}**直接输出可发布成品${viralTag}，不要附加未勾选的其他形式：`,
     "",
     body,
   ].join("\n");
@@ -233,7 +254,8 @@ export function buildFullAssetPackageJson(
   brief: TopicBrief,
   tool: AiHandoffTool,
   formats: string[],
-  channels: string[]
+  channels: string[],
+  viralPriority?: ViralGoalId[]
 ): string {
   const safeFormats = formats.length > 0 ? formats : ["微信公众号文章"];
   const extraChannels = getExtraChannels(safeFormats, channels);
@@ -256,14 +278,18 @@ export function buildFullAssetPackageJson(
 
   return JSON.stringify(
     {
-      schema: "davylab.whimsybox.handoff.v2",
+      schema: "davylab.whimsybox.handoff.v3",
       brand: "DAVYLAB",
       target_ai_tool: tool,
       content_formats: safeFormats,
       target_channels: channels,
+      viral_priority_order:
+        viralPriority && viralPriority.length > 0
+          ? normalizePriorityOrder(viralPriority)
+          : undefined,
       topic_title: brief.topic_title,
       generated_at: brief.created_at,
-      master_prompt: buildAiHandoffPrompt(brief, tool, safeFormats, channels),
+      master_prompt: buildAiHandoffPrompt(brief, tool, safeFormats, channels, viralPriority),
       structured_assets: trimmedAssets,
     },
     null,

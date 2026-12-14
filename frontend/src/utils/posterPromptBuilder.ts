@@ -1,5 +1,10 @@
 import type { RoadbookMapContent } from "./roadbookMapRenderer";
 import {
+  VIRAL_GOAL_META,
+  normalizePriorityOrder,
+  type ViralGoalId,
+} from "./viralEngine";
+import {
   getAspectPreset,
   getPalettePreset,
   getStylePreset,
@@ -34,11 +39,37 @@ export function buildExternalPosterPrompt(params: {
   styleId: VisualStyleId;
   paletteId: PaletteId;
   ratioId: AspectRatioId;
+  viralPriority?: ViralGoalId[];
 }): string {
-  const { platform, engineMode, content, roadbook, styleId, paletteId, ratioId } = params;
+  const { platform, engineMode, content, roadbook, styleId, paletteId, ratioId, viralPriority } =
+    params;
   const style = getStylePreset(styleId);
   const palette = getPalettePreset(paletteId);
   const ratio = getAspectPreset(ratioId);
+  const vOrder =
+    viralPriority && viralPriority.length > 0
+      ? normalizePriorityOrder(viralPriority)
+      : null;
+  const p1Meta = vOrder ? VIRAL_GOAL_META[vOrder[0]] : null;
+  const p2Meta = vOrder ? VIRAL_GOAL_META[vOrder[1]] : null;
+  const viralGoalBlockZh =
+    vOrder && p1Meta && p2Meta
+      ? [
+          "",
+          `【爆款传播视觉目标（P1 ${p1Meta.label} → P2 ${p2Meta.label}）】`,
+          `- 构图转化导向：${p1Meta.posterDirection}`,
+          `- 协同加分元素：${p2Meta.triggerFormula}`,
+        ]
+      : [];
+  const viralGoalBlockEn =
+    vOrder && p1Meta && p2Meta
+      ? [
+          "",
+          `### Viral Conversion Objective (P1 ${p1Meta.label} → P2 ${p2Meta.label})`,
+          `- Visual Conversion Focus: ${p1Meta.posterDirection}`,
+          `- Secondary Engagement Lever: ${p2Meta.triggerFormula}`,
+        ]
+      : [];
 
   const itemsBlock =
     engineMode === "roadbook"
@@ -83,6 +114,7 @@ export function buildExternalPosterPrompt(params: {
       "",
       `【排版与质量要求】`,
       `瑞士国际排版风格、无水印、超高分辨率、边缘留白充足、文字与背景高对比度、信息一眼可读。`,
+      ...viralGoalBlockZh,
     ].join("\n");
   }
 
@@ -93,6 +125,7 @@ export function buildExternalPosterPrompt(params: {
       `### Art Direction & Style`,
       `- Theme: ${engineMode === "roadbook" ? "3D Hand-Cut Paper Diorama Floating Island Map (Paper-Roadbook Editorial Style) with miniature landmark silhouettes, curved dashed flight routes, fluffy paper clouds, and a clean itinerary timeline below" : `${style.enName} (${style.name}) — ${style.desc}`}`,
       `- Color Palette (${palette.name}): Background ${palette.bg}, Surface Cards ${palette.surface}, Primary Accent ${palette.accent}, Secondary Highlight ${palette.accent2}, Primary Text ${palette.text}, Muted Text ${palette.muted}.`,
+      ...viralGoalBlockEn,
       "",
       `### Exact Text to Render (Keep Chinese characters sharp, legible, and faithful)`,
       `- Top Kicker & Date: "${content.kicker}" | "${content.dateLabel}"`,
@@ -120,6 +153,7 @@ export function buildExternalPosterPrompt(params: {
       `副标题：${content.subtitle}`,
       itemsBlock,
       `品牌落款：${content.footer || "MERIDIAN 子午线 · By DAVYLAB"}`,
+      ...viralGoalBlockZh,
     ].join("\n");
   }
 
@@ -130,6 +164,7 @@ export function buildExternalPosterPrompt(params: {
     `- **目标画幅**：${ratio.label}（${ratio.width} × ${ratio.height}，适用 ${ratio.usage}）`,
     `- **视觉模式**：${engineMode === "roadbook" ? "Paper-Roadbook 纸艺微缩地标地图海报" : `${style.name} (${style.enName})`}`,
     `- **品牌规范**：统一落款 \`${content.footer || "MERIDIAN 子午线 · By DAVYLAB"}\`，配深海蓝经纬球 + 黄金脉冲点徽标`,
+    ...viralGoalBlockZh,
     "",
     `## 色彩系统（${palette.name}）`,
     `- Background: \`${palette.bg}\``,

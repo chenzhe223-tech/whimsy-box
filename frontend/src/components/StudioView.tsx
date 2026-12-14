@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowUp,
   Bot,
   Check,
   Copy,
@@ -7,8 +8,10 @@ import {
   FileJson,
   Globe,
   Image as ImageIcon,
+  ShieldCheck,
   Sparkles,
   Trash2,
+  Zap,
 } from "lucide-react";
 import {
   deleteTopicBrief,
@@ -37,6 +40,16 @@ import {
   type VideoPlatformId,
 } from "../utils/videoStudioPromptBuilder";
 import { downloadMarkdown, formatRelativeTime } from "../utils/exportBrief";
+import {
+  VIRAL_GOAL_META,
+  VIRAL_GOAL_ORDER_DEFAULT,
+  VIRAL_PRIORITY_WEIGHTS,
+  auditBriefViralReadiness,
+  buildViralStrategyDirective,
+  evaluateTopicViralProfile,
+  normalizePriorityOrder,
+  type ViralGoalId,
+} from "../utils/viralEngine";
 import { downloadTextFile } from "../utils/visualThemes";
 
 export interface StudioSeed {
@@ -44,9 +57,11 @@ export interface StudioSeed {
   itemHashes?: string[];
   topicTitle?: string;
   presetFormats?: string[];
+  presetChannels?: string[];
   presetVideoDuration?: GoldenDurationSec;
   presetVideoCast?: VideoCastMode;
   presetCustomInstruction?: string;
+  presetViralPriority?: ViralGoalId[];
 }
 
 interface StudioViewProps {
@@ -74,6 +89,10 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
   const [videoDuration, setVideoDuration] = useState<GoldenDurationSec>(45);
   const [videoAspect, setVideoAspect] = useState<VideoAspectRatio>("9:16");
   const [videoCastMode, setVideoCastMode] = useState<VideoCastMode>("solo_host");
+  const [viralPriorityMode, setViralPriorityMode] = useState<"auto" | "custom">("auto");
+  const [customViralPriority, setCustomViralPriority] = useState<ViralGoalId[]>(
+    VIRAL_GOAL_ORDER_DEFAULT
+  );
 
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -95,6 +114,9 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
         setHandoffTargetMode("video");
       }
     }
+    if (seed.presetChannels && seed.presetChannels.length > 0) {
+      setSelectedChannels(seed.presetChannels);
+    }
     if (seed.presetVideoDuration) {
       setVideoDuration(seed.presetVideoDuration);
     }
@@ -103,6 +125,12 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     }
     if (seed.presetCustomInstruction) {
       setCustomInstruction(seed.presetCustomInstruction);
+    }
+    if (seed.presetViralPriority && seed.presetViralPriority.length > 0) {
+      setViralPriorityMode("custom");
+      setCustomViralPriority(normalizePriorityOrder(seed.presetViralPriority));
+    } else {
+      setViralPriorityMode("auto");
     }
   }, [seed]);
 
@@ -136,6 +164,53 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     }
   };
 
+  const liveViralProfile = useMemo(() => {
+    const titleForEval = customTopic.trim() || activeBrief?.topic_title || pinnedItems[0]?.title || "";
+    const firstItem = pinnedItems[0];
+    return evaluateTopicViralProfile(
+      {
+        title: titleForEval,
+        summary: firstItem?.summary,
+        category: firstItem?.category,
+        platform: firstItem?.platform,
+        hotScore: firstItem?.hot_score,
+        metrics: firstItem?.metrics,
+        region: firstItem?.region,
+      },
+      viralPriorityMode === "custom" ? customViralPriority : null
+    );
+  }, [customTopic, activeBrief?.topic_title, pinnedItems, viralPriorityMode, customViralPriority]);
+
+  const effectiveViralPriority = liveViralProfile.priorityOrder;
+
+  const promoteStudioGoal = (goal: ViralGoalId) => {
+    setViralPriorityMode("custom");
+    setCustomViralPriority((prev) => {
+      const base = viralPriorityMode === "custom" ? prev : effectiveViralPriority;
+      const idx = base.indexOf(goal);
+      if (idx <= 0) return base;
+      const next = [...base];
+      const [picked] = next.splice(idx, 1);
+      next.splice(idx - 1, 0, picked);
+      return next;
+    });
+  };
+
+  const makeStudioPrimaryGoal = (goal: ViralGoalId) => {
+    setViralPriorityMode("custom");
+    setCustomViralPriority((prev) => {
+      const base = viralPriorityMode === "custom" ? prev : effectiveViralPriority;
+      return [goal, ...base.filter((g) => g !== goal)];
+    });
+  };
+
+  const applyRecommendedKit = () => {
+    setSelectedFormats(liveViralProfile.recommendedFormats);
+    setSelectedChannels(liveViralProfile.recommendedChannels);
+    setVideoDuration(liveViralProfile.recommendedVideoDuration);
+    setVideoCastMode(liveViralProfile.recommendedVideoCast);
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     const useHashes =
@@ -151,12 +226,21 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     setGenerating(true);
     setError("");
     try {
+      const viralNote = buildViralStrategyDirective(
+        effectiveViralPriority,
+        customTopic.trim() || pinnedItems[0]?.title || "热点选题",
+        liveViralProfile
+      );
+      const mergedInstruction = [customInstruction.trim(), viralNote]
+        .filter(Boolean)
+        .join("\n\n");
+
       const brief = await generateDeepBrief({
         cluster_id: seed?.clusterId ?? null,
         item_hashes: seed?.clusterId ? [] : useHashes,
         custom_topic: customTopic.trim(),
         persona: persona.trim(),
-        custom_instruction: customInstruction.trim(),
+        custom_instruction: mergedInstruction,
         target_tools: AI_HANDOFF_TOOLS.map((t) => t.id),
         content_formats: selectedFormats,
         target_channels: selectedChannels,
@@ -205,20 +289,37 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
         durationSec: videoDuration,
         aspect: videoAspect,
         castMode: videoCastMode,
+        viralPriority: effectiveViralPriority,
       })
     : "";
 
   const compiledScopedMd = activeBrief
     ? handoffTargetMode === "video" && selectedFormats.includes("短视频")
       ? compiledVideoPrompt
-      : buildScopedMarkdown(activeBrief, selectedFormats, selectedChannels)
+      : buildScopedMarkdown(
+          activeBrief,
+          selectedFormats,
+          selectedChannels,
+          effectiveViralPriority
+        )
     : "";
 
   const compiledHandoffPrompt = activeBrief
     ? handoffTargetMode === "video" && selectedFormats.includes("短视频")
       ? compiledVideoPrompt
-      : buildAiHandoffPrompt(activeBrief, handoffTool, selectedFormats, selectedChannels)
+      : buildAiHandoffPrompt(
+          activeBrief,
+          handoffTool,
+          selectedFormats,
+          selectedChannels,
+          effectiveViralPriority
+        )
     : "";
+
+  const viralAudit = useMemo(() => {
+    if (!activeBrief) return null;
+    return auditBriefViralReadiness(activeBrief, effectiveViralPriority, selectedFormats);
+  }, [activeBrief, effectiveViralPriority, selectedFormats]);
 
   const activeTargetLabel =
     handoffTargetMode === "video" && selectedFormats.includes("短视频")
@@ -255,7 +356,13 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const safeTitle = activeBrief.topic_title.slice(0, 20).replace(/[\\/:*?"<>|]/g, "_");
     downloadTextFile(
-      buildFullAssetPackageJson(activeBrief, handoffTool, selectedFormats, selectedChannels),
+      buildFullAssetPackageJson(
+        activeBrief,
+        handoffTool,
+        selectedFormats,
+        selectedChannels,
+        effectiveViralPriority
+      ),
       `[DAVYLAB]_${today}_${safeTitle}_${handoffTool}_AI移交包.json`,
       "application/json;charset=utf-8"
     );
@@ -351,6 +458,90 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                   {ch}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="studio-config-group" style={{ gridColumn: "1 / -1" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, width: "100%" }}>
+              <span className="studio-config-label" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+                <Zap size={13} style={{ color: "var(--accent)" }} />
+                爆款目标优先级（点击设为 P1 主攻，实时注入所有成稿指令）：
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className={`studio-chip ${viralPriorityMode === "auto" ? "active" : ""}`}
+                  style={{ fontSize: 11 }}
+                  onClick={() => setViralPriorityMode("auto")}
+                >
+                  智能自适应（{liveViralProfile.archetype.split(" · ")[0]}）
+                </button>
+                <button
+                  type="button"
+                  className="studio-chip"
+                  style={{ fontSize: 11 }}
+                  onClick={applyRecommendedKit}
+                  title="按当前 P1/P2 爆款目标一键套用最佳载体与短视频时长"
+                >
+                  套用推荐载体（{liveViralProfile.recommendedFormats.join("+")}）
+                </button>
+              </div>
+            </div>
+            <div className="studio-chip-group" style={{ gap: 6, marginTop: 4 }}>
+              {effectiveViralPriority.map((g, idx) => {
+                const meta = VIRAL_GOAL_META[g];
+                const score = liveViralProfile.scores[g];
+                return (
+                  <div
+                    key={g}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 9px",
+                      borderRadius: 99,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      background: idx === 0 ? meta.bgTint : "var(--bg-subtle)",
+                      border: `1.2px solid ${idx === 0 ? meta.color : meta.borderTint}`,
+                      color: idx <= 1 ? meta.color : "var(--ink-muted)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => makeStudioPrimaryGoal(g)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        color: "inherit",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                      title={`点击将「${meta.label}」置顶为 P1 主攻（${meta.psychology}）`}
+                    >
+                      P{idx + 1} {meta.label} {VIRAL_PRIORITY_WEIGHTS[idx]}% · 基因{score}
+                    </button>
+                    {idx > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => promoteStudioGoal(g)}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          padding: 0,
+                          color: "inherit",
+                          cursor: "pointer",
+                          display: "inline-flex",
+                        }}
+                        title="提升一级优先级"
+                      >
+                        <ArrowUp size={11} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -482,6 +673,66 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                   </button>
                 </div>
               </div>
+
+              {/* 爆款出厂质检仪 */}
+              {viralAudit && (
+                <div
+                  className="panel"
+                  style={{
+                    padding: "10px 12px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    background: "var(--bg-subtle)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <ShieldCheck size={15} style={{ color: "var(--accent)" }} />
+                      爆款出厂质检仪 · 当前优先级：{effectiveViralPriority.map((g, i) => `P${i + 1}${VIRAL_GOAL_META[g].shortLabel}`).join(" → ")}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        padding: "2px 9px",
+                        borderRadius: 99,
+                        background: viralAudit.overallScore >= 80 ? "rgba(5,150,105,0.14)" : "rgba(37,99,235,0.12)",
+                        color: viralAudit.overallScore >= 80 ? "#059669" : "#2563eb",
+                      }}
+                    >
+                      综合评级 {viralAudit.grade}（{viralAudit.overallScore} 分）
+                    </span>
+                  </div>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8 }}>
+                    {viralAudit.dimensions.map((d, idx) => {
+                      const meta = VIRAL_GOAL_META[d.goal];
+                      return (
+                        <div
+                          key={d.goal}
+                          style={{
+                            padding: "6px 8px",
+                            borderRadius: 7,
+                            background: "var(--surface)",
+                            border: `1px solid ${idx === 0 ? meta.borderTint : "var(--border)"}`,
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, fontWeight: 700, color: meta.color }}>
+                            <span>P{idx + 1} {d.label}</span>
+                            <span>{d.score}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "var(--ink-muted)", marginTop: 3 }}>
+                            {d.note}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                    💡 {viralAudit.suggestions.join(" ｜ ")}
+                  </div>
+                </div>
+              )}
 
               {/* 结果区 4 大专业视图切换 */}
               <div className="studio-result-tabs">

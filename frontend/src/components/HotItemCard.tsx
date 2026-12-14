@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BookmarkCheck,
   BookmarkPlus,
@@ -15,6 +15,7 @@ import {
   getPlatformLabel,
   getPlatformTheme,
 } from "../utils/exportBrief";
+import { VIRAL_GOAL_META, evaluateItemViralProfile } from "../utils/viralEngine";
 
 interface HotItemCardProps {
   item: RawItem;
@@ -49,6 +50,9 @@ export function HotItemCard({
   const platTheme = getPlatformTheme(item.platform);
   const heatText = formatHeatMetric(item.summary, item.metrics);
   const isHot = item.hot_score >= 85;
+  const viralProfile = useMemo(() => evaluateItemViralProfile(item), [item]);
+  const p1Meta = VIRAL_GOAL_META[viralProfile.primaryGoal];
+  const p2Meta = VIRAL_GOAL_META[viralProfile.secondaryGoal];
 
   const handleDeepFetch = async () => {
     setDeepLoading(true);
@@ -100,6 +104,22 @@ export function HotItemCard({
             </div>
           )}
         </div>
+
+        <span
+          style={{
+            flexShrink: 0,
+            fontSize: 11,
+            fontWeight: 700,
+            padding: "2px 7px",
+            borderRadius: 99,
+            background: p1Meta.bgTint,
+            color: p1Meta.color,
+            border: `1px solid ${p1Meta.borderTint}`,
+          }}
+          title={`智能爆款优先级：P1 ${p1Meta.label}(${viralProfile.scores[viralProfile.primaryGoal]}) → P2 ${p2Meta.label}(${viralProfile.scores[viralProfile.secondaryGoal]})`}
+        >
+          {p1Meta.badgeText} {viralProfile.scores[viralProfile.primaryGoal]}
+        </span>
 
         <span className="foot-info" style={{ flexShrink: 0, maxWidth: 160 }}>
           {heatText}
@@ -155,6 +175,20 @@ export function HotItemCard({
               {getPlatformLabel(item.platform)}
             </span>
             <span className="pill pill-category">{item.category}</span>
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: "2px 6px",
+                borderRadius: 99,
+                background: p1Meta.bgTint,
+                color: p1Meta.color,
+                border: `1px solid ${p1Meta.borderTint}`,
+              }}
+              title={`爆款基因：${viralProfile.archetype}｜P1 ${p1Meta.label}(${viralProfile.scores[viralProfile.primaryGoal]}) → P2 ${p2Meta.label}(${viralProfile.scores[viralProfile.secondaryGoal]})`}
+            >
+              {p1Meta.badgeText} {viralProfile.scores[viralProfile.primaryGoal]}
+            </span>
           </div>
 
           <span className={`heat-chip ${isHot ? "hot" : ""}`} title="综合初始热度">

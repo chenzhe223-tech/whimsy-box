@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   Clapperboard,
@@ -13,6 +13,7 @@ import {
   Rss,
   Sparkles,
   Sun,
+  Zap,
 } from "lucide-react";
 import {
   fetchClusters,
@@ -39,12 +40,19 @@ import { SearchBar } from "./components/SearchBar";
 import { SourceSidebar } from "./components/SourceSidebar";
 import { StudioView, type StudioSeed } from "./components/StudioView";
 import { TrendRadarView } from "./components/TrendRadarView";
+import { ViralFactoryView } from "./components/ViralFactoryView";
 import type { RawItem, SourceMeta, StatsResponse, TopicCluster } from "./types/api";
 import {
   buildBriefMarkdown,
   downloadMarkdown,
   formatRelativeTime,
 } from "./utils/exportBrief";
+import {
+  VIRAL_GOAL_META,
+  evaluateItemViralProfile,
+  rankItemsByViralGoal,
+  type ViralSortMode,
+} from "./utils/viralEngine";
 
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -77,7 +85,8 @@ export default function App() {
   const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"feed" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("feed");
+  const [activeTab, setActiveTab] = useState<"feed" | "viral" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("feed");
+  const [feedViralSort, setFeedViralSort] = useState<"default" | ViralSortMode>("default");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
 
@@ -267,6 +276,11 @@ export default function App() {
 
   const pinnedSet = new Set(pinnedItems.map((p) => p.item_hash));
 
+  const displayedFeedItems = useMemo(() => {
+    if (feedViralSort === "default") return items;
+    return rankItemsByViralGoal(items, feedViralSort).map((r) => r.item);
+  }, [items, feedViralSort]);
+
   return (
     <>
       <header className="topbar">
@@ -290,6 +304,14 @@ export default function App() {
           >
             <Radio size={14} />
             实时热点流
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === "viral" ? "active" : ""}`}
+            onClick={() => setActiveTab("viral")}
+          >
+            <Zap size={14} />
+            爆款制造台
           </button>
           <button
             type="button"
@@ -394,8 +416,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`workspace ${activeTab === "ai" || activeTab === "publish" || activeTab === "l2" ? "workspace-wide" : ""}`}>
-        {activeTab !== "ai" && activeTab !== "publish" && activeTab !== "l2" && (
+      <main className={`workspace ${activeTab === "ai" || activeTab === "publish" || activeTab === "l2" || activeTab === "viral" ? "workspace-wide" : ""}`}>
+        {activeTab !== "ai" && activeTab !== "publish" && activeTab !== "l2" && activeTab !== "viral" && (
           <SourceSidebar
             sources={sources}
             stats={stats}
@@ -464,7 +486,21 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "douyin" ? (
+          {activeTab === "viral" ? (
+            <ViralFactoryView
+              seedItems={items}
+              pinnedHashes={pinnedSet}
+              onTogglePin={togglePin}
+              onDispatchToStudio={(nextSeed) => {
+                setStudioSeed(nextSeed);
+                setActiveTab("studio");
+              }}
+              onDispatchToPublish={(nextPublishSeed) => {
+                setPublishSeed(nextPublishSeed);
+                setActiveTab("publish");
+              }}
+            />
+          ) : activeTab === "douyin" ? (
             <DouyinRadarView
               pinnedHashes={pinnedSet}
               onTogglePin={togglePin}
@@ -567,9 +603,59 @@ export default function App() {
                 />
               )}
 
+              {/* 四维爆款智能排序条 */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  flexWrap: "wrap",
+                  gap: 8,
+                  padding: "7px 10px",
+                  borderRadius: 10,
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: "var(--ink-muted)" }}>
+                    爆款智能重排：
+                  </span>
+                  {(
+                    [
+                      { id: "default", label: "默认热度" },
+                      { id: "composite", label: "综合爆款潜能" },
+                      { id: "share", label: "↗ 高转发" },
+                      { id: "save", label: "★ 高收藏" },
+                      { id: "like", label: "♥ 高点赞" },
+                      { id: "reach", label: "⚡ 高传播" },
+                    ] as Array<{ id: "default" | ViralSortMode; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`studio-chip ${feedViralSort === opt.id ? "active" : ""}`}
+                      style={{ fontSize: 11.5 }}
+                      onClick={() => setFeedViralSort(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => setActiveTab("viral")}
+                >
+                  <Zap size={13} />
+                  进入超级爆款制造台
+                </button>
+              </div>
+
               {loading ? (
                 <div className="empty-state">正在扫描全域热点情报...</div>
-              ) : items.length === 0 ? (
+              ) : displayedFeedItems.length === 0 ? (
                 <div className="empty-state">
                   <p>当前筛选条件下暂无热点信号。</p>
                   <button
@@ -584,7 +670,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className={viewMode === "grid" ? "feed-grid" : "feed-list"}>
-                  {items.map((item, idx) => (
+                  {displayedFeedItems.map((item, idx) => (
                     <HotItemCard
                       key={item.item_hash}
                       item={item}
@@ -593,10 +679,19 @@ export default function App() {
                       viewMode={viewMode}
                       onTogglePin={togglePin}
                       onSendItemToStudio={(it) => {
+                        const profile = evaluateItemViralProfile(it);
+                        const p1 = VIRAL_GOAL_META[profile.primaryGoal];
+                        const p2 = VIRAL_GOAL_META[profile.secondaryGoal];
                         setStudioSeed({
                           clusterId: null,
                           itemHashes: [it.item_hash],
                           topicTitle: it.title,
+                          presetFormats: profile.recommendedFormats,
+                          presetChannels: profile.recommendedChannels,
+                          presetVideoDuration: profile.recommendedVideoDuration,
+                          presetVideoCast: profile.recommendedVideoCast,
+                          presetViralPriority: profile.priorityOrder,
+                          presetCustomInstruction: `爆款战术：P1 主攻「${p1.label}」→ P2 协同「${p2.label}」｜信息基因：${profile.archetype}`,
                         });
                         setActiveTab("studio");
                       }}
