@@ -43,20 +43,21 @@
       margin: 0;
     }
   </style>
-  <h3>RADAR　/　微信报表　1.1.0</h3>
+  <h3>RADAR　/　微信报表　1.2.0</h3>
   <pre id="info">正在识别当前页</pre>
   <div id="dates" hidden>
     请核对统计区间<br /><input type="date" id="start" /> 至
     <input type="date" id="end" />
   </div>
-  <select id="target" hidden aria-label="选择接收工作台"></select>
+
   <div>
-    <button disabled id="send">发送至 RADAR 预览</button>
-    <button id="retry">重新识别</button>
+    <button disabled id="send">打开 RADAR 并预览</button>
+    <button id="copy" disabled>复制报表</button
+    ><button id="retry">重新识别</button>
   </div>
   <p id="status" role="status"></p>
   <small
-    >仅识别当前页。多页收入请分别发送。流量页只记录区间阅读总人数，日趋势请用原始
+    >仅识别当前页。多页收入请分别发送。流量页记录区间阅读总人数及可识别的当前页作品，日趋势请用原始
     XLS。By DAVYLAB</small
   >
   <script type="module" src="popup.js"></script>

@@ -136,10 +136,29 @@ export function extract(paste) {
         if (visible(node) && date.test(node.value)) dates.push(fmt(node.value));
       }
     }
+    const works = [];
+    const body = part.split(/内容标题\s*阅读人数\s*阅读人数占比/)[1] || "";
+    const pattern =
+      /(?:^|[\r\n\t])\s*([^\r\n\t]{1,200}?)\s*发表时间\s*[：:]?\s*(\d{4}[-/.]\d{1,2}[-/.]\d{1,2})(?:\s+\d\d?:\d\d(?::\d\d)?)?\s+([\d,]+)\s+(\d+(?:\.\d+)?)\s*%/g;
+    for (const m of body.matchAll(pattern)) {
+      const title = m[1].trim(),
+        dt = fmt(m[2]),
+        count = Number(m[3].replace(/,/g, "")),
+        share = Number(m[4]);
+      if (
+        title &&
+        Number.isSafeInteger(count) &&
+        share <= 100 &&
+        works.length < 200 &&
+        !works.some((w) => w.date === dt && w.title === title)
+      )
+        works.push({ date: dt, title, reads: count, share });
+    }
     const n = Number(reads[1].replace(/,/g, ""));
     if (Number.isSafeInteger(n))
       return {
         kind: "reads",
+        ...(works.length ? { works } : {}),
         reads: n,
         from: dates.at(-2) || "",
         to: dates.at(-1) || "",

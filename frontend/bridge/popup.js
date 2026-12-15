@@ -2,43 +2,7 @@ import { extract } from "./read.js";
 const $ = (id) => document.getElementById(id);
 const info = $("info"),
   send = $("send"),
-  target = $("target"),
   status = $("status");
-const radar = "https://chenzhe223-tech.github.io/whimsy-box/";
-async function deliver(report) {
-  if (
-    location.origin !== "https://chenzhe223-tech.github.io" ||
-    !["/whimsy-box/", "/whimsy-box/index.html"].includes(location.pathname) ||
-    !document.querySelector(".ops")
-  )
-    return false;
-  return new Promise((resolve) => {
-    const id = crypto.randomUUID();
-    const finish = (ok) => {
-      window.removeEventListener("message", ack);
-      clearTimeout(timer);
-      resolve(ok);
-    };
-    const ack = (e) => {
-      if (
-        e.source === window &&
-        e.origin === location.origin &&
-        e.data?.ack === id
-      )
-        finish(true);
-    };
-    const timer = setTimeout(() => finish(false), 3500);
-    window.addEventListener("message", ack);
-    window.postMessage(
-      {
-        type: "RADAR_REPORT_V4",
-        id,
-        ...(Array.isArray(report) ? { rows: report } : { summary: report }),
-      },
-      location.origin,
-    );
-  });
-}
 async function main() {
   const [tab] = await chrome.tabs.query({
     active: true,
@@ -84,69 +48,79 @@ async function main() {
     info.textContent =
       "区间阅读总人数　" +
       report.reads.toLocaleString() +
-      " 人\n请确认已选择「阅读」和「全部」渠道。";
+      " 人\n当前页作品 " +
+      (report.works?.length || 0) +
+      " 篇\n请确认已选择「阅读」和「全部」渠道。";
     $("dates").hidden = false;
     $("start").value = report.from;
     $("end").value = report.to;
   }
-  const tabs = (await chrome.tabs.query({ url: radar + "*" }))
-    .filter((t) =>
-      ["/whimsy-box/", "/whimsy-box/index.html"].includes(
-        new URL(t.url).pathname,
-      ),
-    )
-    .sort(
-      (a, b) =>
-        Number(b.windowId === tab.windowId) -
-          Number(a.windowId === tab.windowId) || a.index - b.index,
-    );
-  if (!tabs.length) {
-    status.textContent =
-      "请在同一浏览器打开 RADAR 今日工作台，再回公众号点助手。";
-    return;
-  }
-  if (tabs.length > 1) {
-    target.hidden = false;
-    for (const t of tabs)
-      target.add(
-        new Option(
-          (t.windowId === tab.windowId ? "当前窗口" : "窗口 " + t.windowId) +
-            " · 第 " +
-            (t.index + 1) +
-            " 个标签",
-          t.id,
-        ),
-      );
+
+  function check() {
+    if (Array.isArray(report)) return true;
+    report.from = $("start").value;
+    report.to = $("end").value;
+    if (report.from && report.to && report.from <= report.to) return true;
+    status.textContent = "请填入有效的起止日期";
+    return false;
   }
   send.disabled = false;
-  send.onclick = async () => {
-    if (!Array.isArray(report)) {
-      report.from = $("start").value;
-      report.to = $("end").value;
-      if (!report.from || !report.to || report.from > report.to) {
-        status.textContent = "请填入有效的起止日期";
-        return;
-      }
-    }
-    send.disabled = true;
-    status.textContent = "正在等待工作台响应…";
+  $("copy").disabled = false;
+  $("copy").onclick = async () => {
+    if (!check()) return;
+    const text = Array.isArray(report)
+      ? report.map((r) => r.join("\t")).join("\n")
+      : "流量分析\n" +
+        report.from +
+        " 至 " +
+        report.to +
+        "\n阅读总人数：" +
+        report.reads +
+        "人\n内容标题\t阅读人数\t阅读人数占比\n" +
+        (report.works || [])
+          .map(
+            (w) =>
+              w.title +
+              "\n发表时间：" +
+              w.date +
+              "\t" +
+              w.reads +
+              "\t" +
+              w.share +
+              "%",
+          )
+          .join("\n");
     try {
-      const result = await chrome.scripting.executeScript({
-        target: { tabId: target.hidden ? tabs[0].id : Number(target.value) },
-        args: [report],
-        func: deliver,
-      });
-      if (!result[0]?.result) throw Error();
-      status.textContent = "已送达，请到 RADAR 核对预览并确认保存。";
+      await navigator.clipboard.writeText(text);
+      status.textContent = "已复制。到 RADAR → 连接微信报表 → 粘贴并识别。";
     } catch {
-      status.textContent =
-        "工作台未确认接收。请刷新所选 RADAR，停留在今日工作台，先处理已有预览再发送。";
+      info.textContent = text;
+      status.textContent = "请选中上方报表文字复制。";
+    }
+  };
+  send.onclick = async () => {
+    if (!check()) return;
+    send.disabled = true;
+    status.textContent = "正在打开独立预览页…";
+    const timer = setTimeout(() => {
+      status.textContent = "若预览未打开，请点复制报表。";
+      send.disabled = false;
+    }, 5000);
+    try {
+      const res = await chrome.runtime.sendMessage({ type: "preview", report });
+      status.textContent = res?.ok
+        ? "请在新页确认保存。"
+        : "预览未就绪，请复制报表到 RADAR。";
+    } catch {
+      status.textContent = "未能打开预览，请复制报表到 RADAR。";
+    } finally {
+      clearTimeout(timer);
       send.disabled = false;
     }
   };
 }
 $("retry").onclick = () => location.reload();
 main().catch((err) => {
-  info.textContent = err.message || "无法读取当前页";
+  info.textContent = err.message || "无法识别当前页";
   send.disabled = true;
 });

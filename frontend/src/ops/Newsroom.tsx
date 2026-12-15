@@ -718,6 +718,17 @@ function Review({
         "显示经营数据后查看复盘"
       ) : (
         <>
+          {(d.wxTotals ?? []).map((x) => {
+            const w = x.works?.find(
+              (w) => w.title === t.post && w.date === day(t.published!),
+            );
+            return w ? (
+              <p key={x.from + x.to}>
+                微信阅读榜 · {x.from} 至 {x.to} · {w.reads.toLocaleString()}{" "}
+                人，占 {w.share.toFixed(2)}%（区间数据）
+              </p>
+            ) : null;
+          })}
           {work && (
             <p>
               趋势榜单匹配（各渠道不相加）

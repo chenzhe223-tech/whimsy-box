@@ -1,9 +1,56 @@
-import { extract, type Summary } from "../../bridge/read.js";
+import { extract, type Summary, type Ranking } from "../../bridge/read.js";
 import { useEffect, useState } from "react";
 import { createStore, get, set, del } from "idb-keyval";
 import { fmt, type Data } from "./model";
 import { parseFile, slots, stats, type Batch } from "./reports";
 import type { Save } from "./Ledger";
+const previewMode =
+  new URLSearchParams(location.search).get("wxpreview") === "1.2";
+function consolidate(x: Summary, previous: Summary[] = []) {
+  const same = previous.find((y) => y.from === x.from && y.to === x.to);
+  const works = new Map<string, Ranking>();
+  for (const w of [
+    ...(same?.reads === x.reads ? (same.works ?? []) : []),
+    ...(x.works ?? []),
+  ])
+    works.set(JSON.stringify([w.date, w.title]), w);
+  return [
+    { ...x, works: [...works.values()] },
+    ...previous.filter((y) => y.from !== x.from || y.to !== x.to),
+  ];
+}
+function Rankings({ data }: { data: Summary }) {
+  if (!data.works?.length) return null;
+  return (
+    <details open>
+      <summary>当前区间已识别 {data.works.length} 篇 · 阅读人数 / 占比</summary>
+      {data.works.map((w) => (
+        <div
+          key={JSON.stringify([w.date, w.title])}
+          style={{
+            display: "grid",
+            gridTemplateColumns: "minmax(0,1fr) auto",
+            gap: 12,
+            padding: "8px 0",
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          <span>
+            {w.title}
+            <br />
+            <small>{w.date} 发表</small>
+          </span>
+          <b>
+            {w.reads.toLocaleString()} 人 · {w.share.toFixed(2)}%
+          </b>
+        </div>
+      ))}
+      <small>
+        仅当前区间，按发表日期和完整标题合并。区间人数不作为发布后 7 天阅读量。
+      </small>
+    </details>
+  );
+}
 const storage = createStore("meridian-connect", "files");
 type Dir = FileSystemDirectoryHandle & {
   values(): AsyncIterable<FileSystemFileHandle | FileSystemDirectoryHandle>;
@@ -27,6 +74,7 @@ export function Connect({
     [msg, N] = useState(""),
     [busy, L] = useState(false),
     [folder, F] = useState<Dir>();
+  const [arrival, Arrive] = useState(previewMode ? "正在接收微信报表…" : "");
   const [summary, S] = useState<Summary>(),
     [paste, P] = useState("");
   const validDate = (s: string) =>
@@ -121,6 +169,19 @@ export function Connect({
   }
   useEffect(() => {
     let active = true;
+    if (previewMode) {
+      onOpen();
+      const timer = setTimeout(
+        () =>
+          Arrive((x) =>
+            x === "正在接收微信报表…"
+              ? "未收到数据。请回到微信打开助手，点「复制报表」，在下方粘贴。"
+              : x,
+          ),
+        12000,
+      );
+      return () => clearTimeout(timer);
+    }
     get<Dir>("dir", storage)
       .then((dir) => {
         if (active && dir) {
@@ -156,7 +217,32 @@ export function Connect({
         validDate(report.to) &&
         report.from <= report.to
       ) {
+        const works: Ranking[] = Array.isArray(report.works)
+          ? report.works
+              .slice(0, 200)
+              .filter(
+                (w: Ranking) =>
+                  w &&
+                  typeof w.title === "string" &&
+                  w.title.length > 0 &&
+                  w.title.length <= 200 &&
+                  typeof w.date === "string" &&
+                  validDate(w.date) &&
+                  Number.isSafeInteger(w.reads) &&
+                  w.reads >= 0 &&
+                  Number.isFinite(w.share) &&
+                  w.share >= 0 &&
+                  w.share <= 100,
+              )
+              .map(({ title, date, reads, share }: Ranking) => ({
+                title,
+                date,
+                reads,
+                share,
+              }))
+          : [];
         S({
+          works,
           kind: "reads",
           reads: report.reads,
           from: report.from,
@@ -165,7 +251,7 @@ export function Connect({
         onOpen();
         N("");
         window.postMessage({ ack: id }, location.origin);
-        return;
+        return true;
       }
       if (
         !Array.isArray(rows) ||
@@ -188,7 +274,42 @@ export function Connect({
       window.postMessage({ ack: id }, location.origin);
       onOpen();
       void inspect([new File([csv], "微信可见报表.csv")]);
+      return true;
     };
+    const receiver = document.createElement("input");
+    function accept() {
+      try {
+        const report = JSON.parse(receiver.value);
+        const ok = receive(
+          new MessageEvent("message", {
+            origin: location.origin,
+            source: window,
+            data: {
+              id: crypto.randomUUID(),
+              type: "RADAR_REPORT_V4",
+              ...(Array.isArray(report)
+                ? { rows: report }
+                : { summary: report }),
+            },
+          }),
+        );
+        if (ok) {
+          receiver.dataset.received = "yes";
+          Arrive("已接收 · 请核对下方预览");
+          history.replaceState(null, "", location.pathname);
+        } else Arrive("格式不符，未保存。请使用下方粘贴入口。");
+      } catch {
+        Arrive("无法解析，请使用下方粘贴入口。");
+      } finally {
+        receiver.value = "";
+      }
+    }
+    if (previewMode && location.hash) {
+      receiver.type = "hidden";
+      receiver.id = "wx-report-receiver";
+      receiver.addEventListener("radar-import", accept);
+      document.body.append(receiver);
+    }
     window.addEventListener("message", receive);
     const timer =
       watch && folder
@@ -199,6 +320,7 @@ export function Connect({
         : undefined;
     return () => {
       active = false;
+      receiver.remove();
       window.removeEventListener("message", receive);
       clearInterval(timer);
     };
@@ -213,7 +335,8 @@ export function Connect({
   return (
     <section>
       <h2>微信报表接入</h2>
-      <details open>
+      {arrival && <p role="status">{arrival}</p>}
+      <details open={!previewMode || arrival.includes("粘贴")}>
         <summary>直接粘贴微信数据 · 无需安装插件</summary>
         <p>
           从「财务管理 → 收入数据」复制带表头的当前页明细，或从「内容分析 →
@@ -257,22 +380,25 @@ export function Connect({
           识别预览
         </button>
       </details>
-      <details open>
-        <summary>Edge / Chrome 助手 1.1.0</summary>
+      <details open={!previewMode}>
+        <summary>Edge / Chrome 助手 1.2.0</summary>
         <p>
           <a
-            href={import.meta.env.BASE_URL + "api/v1/RADAR-Bridge.zip?v=1.1.0"}
+            href={import.meta.env.BASE_URL + "api/v1/RADAR-Bridge.zip?v=1.2.0"}
             download
           >
             下载 RADAR-Bridge.zip
           </a>
-          ，解压覆盖原扩展目录，在扩展管理重新加载并刷新微信。打开今日工作台，在微信收入或流量页面点击助手。多页数据请逐页发送并确认。区间阅读总人数单独保存，不代替每日趋势。
+          ，解压覆盖原扩展目录，在扩展管理重新加载并刷新微信。在微信收入或流量页面点击助手，选择「打开
+          RADAR 并预览」。多页数据逐页确认，阅读榜按同日同标题合并。
         </p>
       </details>
       {summary && (
         <div className="r-review">
           <b>区间阅读总人数 · {summary.reads.toLocaleString()} 人</b>
-          <p>请核对微信已选「全部」渠道和以下区间。相同区间会更新，不累加。</p>
+          <p>
+            请核对微信已选「全部」渠道和以下区间。相同区间会更新，不累加。请核实榜单属于该区间。
+          </p>
           <input
             type="date"
             aria-label="统计开始日期"
@@ -296,28 +422,32 @@ export function Connect({
               await save(
                 (a) => ({
                   ...a,
-                  wxTotals: [
-                    summary,
-                    ...(a.wxTotals ?? []).filter(
-                      (x) => x.from !== summary.from || x.to !== summary.to,
-                    ),
-                  ],
+                  wxTotals: consolidate(summary, a.wxTotals),
                 }),
                 "已保存区间阅读人数",
               );
               S(undefined);
+              Arrive("");
             }}
           >
             确认保存区间
           </button>
-          <button onClick={() => S(undefined)}>取消</button>
+          <button
+            onClick={() => {
+              S(undefined);
+              Arrive("");
+            }}
+          >
+            取消
+          </button>
+          <Rankings data={summary} />
         </div>
       )}
       {d.wxTotals?.length ? (
         <details open>
           <summary>微信阅读人数 · 独立区间</summary>
           {d.wxTotals.map((x) => (
-            <p key={x.from + x.to}>
+            <div key={x.from + x.to}>
               {x.from} 至 {x.to}　{x.reads.toLocaleString()} 人{" "}
               <button
                 onClick={() => {
@@ -332,7 +462,8 @@ export function Connect({
               >
                 移除
               </button>
-            </p>
+              <Rankings data={x} />
+            </div>
           ))}
         </details>
       ) : null}
@@ -496,6 +627,7 @@ export function Connect({
               };
             }, "已导入微信报表");
             B([]);
+            Arrive("");
             N("");
           }}
         >

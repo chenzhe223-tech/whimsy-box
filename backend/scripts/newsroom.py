@@ -79,6 +79,6 @@ def export_newsroom(out, items, stamp, live=True):
     ext = Path(__file__).resolve().parents[2]/"frontend"/"bridge"
     if ext.is_dir():
         with zipfile.ZipFile(out/"RADAR-Bridge.zip","w",zipfile.ZIP_DEFLATED) as z:
-            for name in ("manifest.json","popup.html","popup.js","read.js"):
+            for name in ("manifest.json","popup.html","popup.js","read.js","worker.js"):
                 z.write(ext/name,name)
     print("[newsroom]", len(unique), doc["feeds"])
