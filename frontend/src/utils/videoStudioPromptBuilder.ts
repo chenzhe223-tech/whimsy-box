@@ -484,11 +484,52 @@ export function buildDirectorShots(
   });
 }
 
+export function normalizeDirectorShotsTimeline(shots: DirectorShot[]): DirectorShot[] {
+  let cursor = 0;
+  return shots.map((sh, idx) => {
+    const cleanDialogue =
+      sh.dialogue && sh.dialogue.length > 0
+        ? sh.dialogue.map((d) => ({
+            speaker: d.speaker.trim() || "主理人",
+            tone: d.tone.trim() || "自然口播",
+            line: d.line.trim(),
+          }))
+        : [{ speaker: "主理人", tone: "自然口播", line: "" }];
+    const combinedLine = cleanDialogue.map((d) => d.line).join(" ");
+    const spokenChars = countSpokenChars(combinedLine);
+    const estSpokenSec = estimateSpokenDurationSec(combinedLine);
+    const durationSec = Math.min(8, Math.max(5, Math.round(sh.durationSec || recommendedSlotSecForLine(combinedLine, 5, 8))));
+    const marginSec = Number((durationSec - estSpokenSec).toFixed(1));
+    const pacingBadge =
+      marginSec >= 0.7
+        ? `${spokenChars} 字 · 预计读时 ${estSpokenSec}s / 分配 ${durationSec}s 镜（留白 ${marginSec}s，讲完不截断）`
+        : marginSec >= 0
+          ? `${spokenChars} 字 · 预计读时 ${estSpokenSec}s / 分配 ${durationSec}s 镜（留白偏紧 ${marginSec}s，建议精简 2–4 字）`
+          : `${spokenChars} 字 · 预计读时 ${estSpokenSec}s / 分配 ${durationSec}s 镜（超预算 ${Math.abs(marginSec)}s，存在截断风险！）`;
+    const start = cursor;
+    cursor += durationSec;
+    return {
+      ...sh,
+      shotNo: idx + 1,
+      durationSec,
+      spokenChars,
+      estSpokenSec,
+      pacingBadge,
+      dialogue: cleanDialogue,
+      timeRange: `${fmtSec(start)}–${fmtSec(cursor)}`,
+    };
+  });
+}
+
 export function buildFrameOneBridgeShots(
   brief: TopicBrief,
-  config: VideoProductionConfig
+  config: VideoProductionConfig,
+  overrideShots?: DirectorShot[] | null
 ): FrameOneBridgeShotInput[] {
-  const shots = buildDirectorShots(brief, config);
+  const shots =
+    overrideShots && overrideShots.length > 0
+      ? normalizeDirectorShotsTimeline(overrideShots)
+      : buildDirectorShots(brief, config);
   return shots.map((sh) => ({
     shot_id: `S${sh.shotNo}`,
     duration_sec: Math.min(8, Math.max(5, sh.durationSec)),
@@ -507,9 +548,13 @@ export function buildFrameOneBridgeShots(
 
 export function buildVideoProductionPrompt(
   brief: TopicBrief,
-  config: VideoProductionConfig
+  config: VideoProductionConfig,
+  overrideShots?: DirectorShot[] | null
 ): string {
-  const shots = buildDirectorShots(brief, config);
+  const shots =
+    overrideShots && overrideShots.length > 0
+      ? normalizeDirectorShotsTimeline(overrideShots)
+      : buildDirectorShots(brief, config);
   const distilled = inferArchetypeForBrief(brief, config.narrativeStyle || "auto");
   const archetypeMeta = NARRATIVE_ARCHETYPE_META[distilled.archetype];
   const castBundle = resolveCastConsistencyBundle(

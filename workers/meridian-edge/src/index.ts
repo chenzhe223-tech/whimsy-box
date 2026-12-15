@@ -25,7 +25,7 @@ interface RawItem {
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-API-Key",
+  "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization",
   "Content-Type": "application/json; charset=utf-8",
 };
 
@@ -885,6 +885,50 @@ export default {
           headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" },
         }
       );
+    }
+    if (url.pathname === "/api/deepseek/review" && request.method === "POST") {
+      try {
+        const authHeader = request.headers.get("Authorization") || "";
+        if (!authHeader.startsWith("Bearer ") || authHeader.length < 14) {
+          return new Response(
+            JSON.stringify({ error: "Missing Authorization Bearer API key" }),
+            { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+          );
+        }
+        const body = (await request.json()) as Record<string, unknown>;
+        const upstreamRaw =
+          typeof body.upstream_url === "string" && body.upstream_url.trim()
+            ? body.upstream_url.trim()
+            : "https://api.deepseek.com/v1/chat/completions";
+        if (!/^https:\/\/[a-zA-Z0-9.-]+(\/.*)?$/.test(upstreamRaw)) {
+          return new Response(
+            JSON.stringify({ error: "Invalid upstream_url (must be https)" }),
+            { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+          );
+        }
+        const forwardPayload: Record<string, unknown> = { ...body };
+        delete forwardPayload.upstream_url;
+        const upstreamResp = await fetch(upstreamRaw, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: authHeader,
+          },
+          body: JSON.stringify(forwardPayload),
+        });
+        const respText = await upstreamResp.text();
+        return new Response(respText, {
+          status: upstreamResp.status,
+          headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: err instanceof Error ? err.message : "DeepSeek proxy failed",
+          }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
     }
     if (url.pathname === "/api/collect/run" && request.method === "POST") {
       const sourceId = url.searchParams.get("source_id") || undefined;

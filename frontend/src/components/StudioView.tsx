@@ -43,11 +43,13 @@ import {
   buildFrameOneBridgeShots,
   buildVideoProductionPrompt,
   resolveCastConsistencyBundle,
+  type DirectorShot,
   type GoldenDurationSec,
   type VideoAspectRatio,
   type VideoCastMode,
   type VideoPlatformId,
 } from "../utils/videoStudioPromptBuilder";
+import { StoryboardInspectorPanel } from "./StoryboardInspectorPanel";
 import {
   NARRATIVE_ARCHETYPE_META,
   NARRATIVE_STYLE_OPTIONS,
@@ -147,6 +149,10 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
 
   const [copiedMd, setCopiedMd] = useState(false);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const [customShotsState, setCustomShotsState] = useState<{
+    key: string;
+    shots: DirectorShot[];
+  } | null>(null);
 
   useEffect(() => {
     if (!seed) return;
@@ -407,17 +413,49 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     ]
   );
 
+  const videoScriptBaseKey = useMemo(
+    () =>
+      [
+        activeBrief?.id ?? "none",
+        videoDuration,
+        videoCastMode,
+        narrativeStyle,
+        selectedVideoStyleId,
+        selectedCharIds.join(","),
+      ].join("|"),
+    [
+      activeBrief?.id,
+      videoDuration,
+      videoCastMode,
+      narrativeStyle,
+      selectedVideoStyleId,
+      selectedCharIds,
+    ]
+  );
+
+  const baseDirectorShots = useMemo(() => {
+    if (!activeBrief) return [];
+    return buildDirectorShots(activeBrief, activeVideoConfig);
+  }, [activeBrief, activeVideoConfig]);
+
+  const isShotsModified = Boolean(
+    customShotsState && customShotsState.key === videoScriptBaseKey
+  );
+
+  const effectiveDirectorShots = isShotsModified && customShotsState
+    ? customShotsState.shots
+    : baseDirectorShots;
+
   const activeDirectorPreview = useMemo(() => {
     if (!activeBrief) return null;
     const distilled = inferArchetypeForBrief(activeBrief, narrativeStyle);
-    const shots = buildDirectorShots(activeBrief, activeVideoConfig);
-    const totalSec = shots.reduce((acc, s) => acc + s.durationSec, 0);
+    const totalSec = effectiveDirectorShots.reduce((acc, s) => acc + s.durationSec, 0);
     return {
       archetypeLabel: NARRATIVE_ARCHETYPE_META[distilled.archetype].shortLabel,
-      shotCount: shots.length,
+      shotCount: effectiveDirectorShots.length,
       totalSec,
     };
-  }, [activeBrief, narrativeStyle, activeVideoConfig]);
+  }, [activeBrief, narrativeStyle, effectiveDirectorShots]);
 
   const activeCastBundle = useMemo(
     () => resolveCastConsistencyBundle(activeVideoConfig, persona),
@@ -429,7 +467,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     setPushingFrameOne(true);
     setFrameOneNotice(null);
     try {
-      const bridgeShots = buildFrameOneBridgeShots(activeBrief, activeVideoConfig);
+      const bridgeShots = buildFrameOneBridgeShots(
+        activeBrief,
+        activeVideoConfig,
+        isShotsModified ? effectiveDirectorShots : null
+      );
       const payload = buildFrameOneImportPayload({
         brief: activeBrief,
         visualStyleId: activeVisualStyle.id,
@@ -465,7 +507,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
 
   const handleDownloadFrameOneDraft = () => {
     if (!activeBrief) return;
-    const bridgeShots = buildFrameOneBridgeShots(activeBrief, activeVideoConfig);
+    const bridgeShots = buildFrameOneBridgeShots(
+      activeBrief,
+      activeVideoConfig,
+      isShotsModified ? effectiveDirectorShots : null
+    );
     const payload = buildFrameOneImportPayload({
       brief: activeBrief,
       visualStyleId: activeVisualStyle.id,
@@ -497,7 +543,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
     VIDEO_PLATFORM_OPTIONS.find((p) => p.id === videoPlatform) || VIDEO_PLATFORM_OPTIONS[0];
 
   const compiledVideoPrompt = activeBrief
-    ? buildVideoProductionPrompt(activeBrief, activeVideoConfig)
+    ? buildVideoProductionPrompt(
+        activeBrief,
+        activeVideoConfig,
+        isShotsModified ? effectiveDirectorShots : null
+      )
     : "";
 
   const compiledScopedMd = activeBrief
@@ -1281,6 +1331,24 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                           );
                         })}
                       </div>
+
+                      {effectiveDirectorShots.length > 0 && (
+                        <StoryboardInspectorPanel
+                          brief={activeBrief}
+                          shots={effectiveDirectorShots}
+                          isModified={isShotsModified}
+                          castMode={videoCastMode}
+                          narrativeStyle={narrativeStyle}
+                          viralPriority={effectiveViralPriority}
+                          onChangeShots={(nextShots) =>
+                            setCustomShotsState({
+                              key: videoScriptBaseKey,
+                              shots: nextShots,
+                            })
+                          }
+                          onResetShots={() => setCustomShotsState(null)}
+                        />
+                      )}
                     </div>
                   )}
 
