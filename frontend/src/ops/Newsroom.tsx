@@ -277,8 +277,9 @@ export function Newsroom({
         <p>
           精选按不同切入角度取最多 5
           条。分数用于排队，不能预测阅读量。上升仅计算同榜同题间隔 10 分钟至 3
-          小时的名次改善。来源标签可能转载同一报道。7 天单篇数据满 10 篇且同类满
-          3 篇后，按每千阅读新增关注最多加 5 分。无明确日期的预告不排期。
+          小时的名次改善。来源标签可能转载同一报道。缺乏明显切入角度的普通资讯保留在全部事件中。7
+          天单篇数据满 10 篇且同类满 3 篇后，按每千阅读新增关注最多加 5
+          分。无明确日期的预告不排期。
         </p>
       </details>
       <details>
@@ -431,7 +432,8 @@ export function Newsroom({
                   <span>{String(i + 1).padStart(2, "0")}</span>
                   <span>
                     <small>
-                      {task?.status || pools[s.pool]}　/　{s.lens}　·　
+                      {task?.status || pools[s.pool] || "待研判"}　/　{s.lens}
+                      　·　
                       {s.sources.length} 来源　
                       {!s.sampled
                         ? "趋势待测"
@@ -670,6 +672,38 @@ function Review({
   now: number;
 }) {
   const rows = results(t, d);
+  const seven = rows.find((r) => r.period === "7天");
+  const peers = (d.tickets ?? [])
+    .filter((x) => x.taskId !== t.taskId && x.story.lens === t.story.lens)
+    .map((x) => results(x, d).find((r) => r.period === "7天"))
+    .filter((x) => !!x);
+  const metric = (i: number, tag: string) => {
+    const val = seven?.v[i],
+      n = seven?.v[0];
+    if (!n || val == null) return null;
+    const samples = peers
+      .flatMap((x) =>
+        x?.v[0] && x.v[i] != null ? [(1000 * x.v[i]!) / x.v[0]] : [],
+      )
+      .sort((a, b) => a - b);
+    const mid = Math.floor(samples.length / 2),
+      baseline =
+        samples.length >= 3
+          ? (samples[mid] + samples[Math.floor((samples.length - 1) / 2)]) / 2
+          : null;
+    return (
+      <p key={tag}>
+        {tag} {((1000 * val) / n).toFixed(2)} ·{" "}
+        {baseline == null
+          ? "同类对照不足 3 篇"
+          : "同类中位数 " +
+            baseline.toFixed(2) +
+            "（" +
+            samples.length +
+            " 篇）"}
+      </p>
+    );
+  };
   const work = [...(d.batches ?? [])]
     .reverse()
     .flatMap((b) => b.works)
@@ -711,6 +745,14 @@ function Review({
               </p>
             );
           })}
+          {seven && !!seven.v[0] && (
+            <div>
+              <b>7 天 · 每千阅读表现</b>
+              {metric(3, "新增关注")}
+              {metric(5, "分享")}
+              {metric(1, "广告收入 ¥")}
+            </div>
+          )}
           <small>按编号、链接或同日同标题关联。账号收入不分摊到单篇。</small>
         </>
       )}

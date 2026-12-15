@@ -20,7 +20,19 @@ export type Feed = {
 export const pools = ["正在爆发", "即将升温", "灵感发现", "长期价值"];
 const lenses: [RegExp, string, string, string][] = [
   [
-    /演唱会|安可|谢幕|散场|重聚|告别|巡演/,
+    /(?:影院|院线|大银幕|票房).*演唱会|演唱会.*(?:影院|票房|大银幕|电影)/,
+    "银幕与现场",
+    "隔着银幕，观众为什么还要一起应援？",
+    "查明是直播、录播还是演唱会电影。对照票价、现场距离和观众参与方式，找一处影院独有的细节，核实票房统计口径。",
+  ],
+  [
+    /经济运行|社会消费品零售|工业增加值|居民收入|统计局|CPI|GDP/i,
+    "数字与体感",
+    "这组数字和日常感受为什么会有距离？",
+    "找到原始统计表，区分同比、环比和累计值。挑一项和日常开销有关的分项，解释平均数掩盖了什么。",
+  ],
+  [
+    /演唱会|安可|谢幕|散场|乐队重聚|巡演/,
     "现场与记忆",
     "散场时，哪句话让人舍不得走？",
     "找完整现场和时间码，核实前后两句。把一个动作、一首歌和观众当年的生活并排画出来，结尾邀请读者补上自己的年份。",
@@ -80,7 +92,7 @@ const lenses: [RegExp, string, string, string][] = [
     "对照首映前后两个现场，核实主办信息和观众反应，用一处细节串起变化。",
   ],
   [
-    /首个|首次|突破|发现|太空|科学|型号/,
+    /型号|辨别|辨认|分辨|区分|识别图鉴/,
     "识别图鉴",
     "普通人怎样一眼分辨？",
     "找两个容易混淆的实物，对照同一视角的可见特征，最后留一道看图辨认题。",
@@ -195,7 +207,9 @@ export function rankEvents(
             clean(s.title) + " " + (s.summary || "").replace(/&nbsp;.*$/, ""),
         )
         .join("\n");
-      const [, lens, question, outline] = lenses.find(([r]) => r.test(body))!;
+      const chosen = lenses.find(([r]) => r.test(title))!;
+      const [, lens, question, outline] =
+        chosen[1] === "事件脉络" ? lenses.find(([r]) => r.test(body))! : chosen;
       const quote = body.match(/[“「]([^”」\n]{3,75})[”」]/)?.[1];
       const moment =
         /散场|谢幕|安可|哽咽|收官|告别|落泪|发言|赛后|离场|致辞/.test(body);
@@ -233,19 +247,31 @@ export function rankEvents(
           rise = Math.max(rise, prior[1] - s.rank);
         }
       }
-      const pool = upcoming
-        ? 1
-        : rise >= 4
-          ? 0
-          : moment ||
-              quote ||
-              lens === "作品与代际" ||
-              lens === "文化现场" ||
-              lens === "现场与记忆"
-            ? 2
-            : /即将|明日|下周|将于|预告/.test(title)
-              ? 1
-              : 3;
+      const lasting = [
+        "规则变化",
+        "设备选择",
+        "可复现实测",
+        "出行决策",
+        "地方生活",
+        "识别图鉴",
+        "一笔账",
+        "数字与体感",
+      ].includes(lens);
+      const pool =
+        upcoming || /明日|下周|将于|预告|即将|倒计时|定档/.test(title)
+          ? 1
+          : rise >= 4
+            ? 0
+            : moment ||
+                quote ||
+                lens === "作品与代际" ||
+                lens === "银幕与现场" ||
+                lens === "文化现场" ||
+                lens === "现场与记忆"
+              ? 2
+              : lasting
+                ? 3
+                : 4;
       const factors = {
         榜位: best < Infinity ? Math.max(0, 18 - Math.floor(best / 2)) : 0,
         上升: Math.min(18, rise * 2),
@@ -310,9 +336,19 @@ export function shortlist(list: Story[]) {
   for (const s of safe)
     if (!picks.some((x) => x.lens === s.lens) && picks.length < 4)
       picks.push(s);
+  if (!picks.some((x) => x.pool === 3)) {
+    const guide = safe.find(
+      (x) => x.pool === 3 && !picks.some((y) => y.lens === x.lens),
+    );
+    if (guide) {
+      if (picks.length >= 4) picks.pop();
+      picks.push(guide);
+    }
+  }
   const wild = safe.find(
     (s) =>
       s.pool === 2 &&
+      (s.quote || s.lens === "现场与记忆" || s.lens === "银幕与现场") &&
       !picks.includes(s) &&
       !picks.some((x) => x.lens === s.lens),
   );

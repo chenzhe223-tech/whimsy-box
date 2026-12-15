@@ -105,3 +105,12 @@ const extract = vm.runInNewContext(
 );
 assert.equal(extract()[1].length, 8);
 console.log("RADAR 4 event, attribution and visible table tests passed");
+assert.equal(
+  rankEvents([signal("演唱会电影登顶票房")], {}, now)[0].lens,
+  "银幕与现场",
+);
+assert.equal(rankEvents([signal("普通日常消息")], {}, now)[0].pool, 4);
+assert.equal(
+  rankEvents([signal("秘书长告别演说")], {}, now)[0].lens,
+  "事件脉络",
+);
