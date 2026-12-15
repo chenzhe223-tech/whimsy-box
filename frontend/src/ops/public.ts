@@ -55,6 +55,24 @@ export function publicFeed(items: RawItem[]) {
     })
     .sort((a, b) => b.score - a.score);
   return {
+    "handoff-v3": opportunities
+      .slice(0, 5)
+      .flatMap((r) =>
+        ["INKORA", "WorldToon", "Vibe Studio", "KNOWA", "LinkR"].map(
+          (target) => ({
+            schema: "davylab.radar.brief.v3",
+            topicId: r.id,
+            workId: r.id + "|" + target,
+            title: r.title,
+            source: r.source,
+            angle: r.angle,
+            target,
+            goal: "综合经营",
+            task: "核验原始来源后按目标应用策划",
+            brand: "By DAVYLAB",
+          }),
+        ),
+      ),
     opportunities,
     "daily-picks": opportunities.slice(0, 5),
     angles: opportunities.map(({ id, title, options }) => ({

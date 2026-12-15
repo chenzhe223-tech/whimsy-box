@@ -86,7 +86,7 @@ export type Plan = {
   review: string;
   angle: string;
 };
-export type Data = {
+export type Data = import("./reports").Local & {
   rows: Row[];
   plans: Plan[];
   daily: { date: string; account: string; income: number }[];

@@ -9,8 +9,10 @@
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
+    "echarts": "^6.1.0",
     "gifenc": "^1.0.3",
     "idb-keyval": "^6.2.2",
     "lucide-react": "^0.460.0",
