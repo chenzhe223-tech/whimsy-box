@@ -1,0 +1,112 @@
+.news4 .n4head {
+  background: linear-gradient(115deg, #102441, #1d427d);
+  color: #eaf2ff;
+  padding: 24px 28px;
+  border-radius: 14px;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+.ops .n4head h2 {
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: 0.015em;
+  margin: 6px 0;
+  color: white;
+}
+.ops .n4head small {
+  color: #b4cefa;
+  letter-spacing: 0.11em;
+}
+.n4head strong {
+  color: white;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.news4 summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 7px 0;
+  font-weight: 550;
+}
+.news4 .n4tabs {
+  padding: 12px 0;
+}
+.news4 article {
+  border-top: 1px solid var(--border);
+  padding: 5px 0;
+}
+.ops .news4 .n4title {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  width: 100%;
+  text-align: left;
+  padding: 14px 6px;
+  border: none;
+  color: var(--ink);
+  white-space: normal;
+}
+.n4title span:first-child,
+.n4title span:last-child {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+.n4title b {
+  display: block;
+  font-size: 17px;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.news4 small {
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.n4body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 18px 24px;
+  background: var(--surface-subtle);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.news4 input {
+  max-width: 100%;
+  min-width: 0;
+  margin: 4px 0;
+}
+.n4body form input {
+  display: block;
+  width: 100%;
+}
+.n4body label {
+  max-width: 100%;
+}
+.n4body a {
+  color: var(--accent);
+}
+@media (max-width: 840px) {
+  .n4body {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 8px;
+  }
+  .news4 .n4head {
+    padding: 16px;
+  }
+  .ops .news4 .n4title {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    padding: 10px 0;
+  }
+  .n4title b {
+    font-size: 15px;
+  }
+}

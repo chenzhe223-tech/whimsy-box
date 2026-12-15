@@ -1,3 +1,4 @@
+import { Newsroom } from "./Newsroom";
 import { Connect } from "./Connect";
 import { aggregate, shift, stats } from "./reports";
 import { Relay, Research, Simulator } from "./Research";
@@ -121,7 +122,7 @@ export default function Desk(props: Props) {
           onClick={() => collapse(!mini)}
         >
           <PanelLeft size={17} />
-          <span>RADAR　3.0</span>
+          <span>RADAR　4.0</span>
         </button>
         {[0, 7, 1, 2, 5, 6, 3, 4].map((i) => {
           const Icon = icons[i],
@@ -176,6 +177,17 @@ export default function Desk(props: Props) {
         />
         {page === 0 && (
           <>
+            <Newsroom
+              d={d}
+              save={save}
+              hidden={hidden}
+              studio={props.studio}
+              items={props.items}
+              connect={() => {
+                P(3);
+                H(false);
+              }}
+            />
             <section className="osummary">
               <div className="okpi">
                 {[
@@ -225,7 +237,6 @@ export default function Desk(props: Props) {
                 </p>
               </section>
             )}
-            <Picks {...props} hidden={hidden} d={d} save={save} notify={N} />
           </>
         )}
         {page > 0 && hidden ? (

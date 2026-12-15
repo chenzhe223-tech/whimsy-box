@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><title>RADAR</title
+  ><style>
+    body {
+      width: 340px;
+      padding: 12px;
+      font: 14px/1.7 system-ui;
+      color: #14294a;
+    }
+    button {
+      background: #184fb1;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 7px;
+    }
+    button:disabled {
+      opacity: 0.4;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 280px;
+      overflow: auto;
+    }
+  </style>
+  <h3>RADAR　/　可见报表</h3>
+  <pre id="info">正在检查当前页</pre>
+  <button disabled id="send">发送至本机 RADAR 预览</button>
+  <p>请核对账号与日期。仅限此页可见行，不翻页、不读取登录凭据。</p>
+  <script src="popup.js"></script>
+</html>

@@ -9,7 +9,7 @@ export const stages = [
   "可延展",
   "已归档",
 ];
-export const windows = ["24小时", "7天", "30天", "累计"];
+export const windows = ["2小时", "24小时", "72小时", "7天", "30天", "累计"];
 export const fields = [
   "阅读量",
   "广告收入",
@@ -87,6 +87,8 @@ export type Plan = {
   angle: string;
 };
 export type Data = import("./reports").Local & {
+  tickets?: import("./events").Ticket[];
+  leads?: import("./events").Signal[];
   rows: Row[];
   plans: Plan[];
   daily: { date: string; account: string; income: number }[];

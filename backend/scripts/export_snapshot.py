@@ -99,6 +99,10 @@ async def export_static_api(out_dir: Path, collect_live: bool = True) -> None:
     (out_dir / "radar.json").write_text(
         json.dumps(radar_payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    from scripts.newsroom import export_newsroom
+    _, pool = db.list_items(hours=48, sort_by="hot_score", limit=3000)
+    await asyncio.to_thread(export_newsroom, out_dir, [i.model_dump(mode="json") for i in (pool or items)], generated_at, collect_live)
+
     (out_dir / "digest.json").write_text(
         json.dumps(digest_payload, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -128,3 +132,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

@@ -27,7 +27,10 @@ export function Connect({
     [busy, L] = useState(false),
     [folder, F] = useState<Dir>();
   const batches = d.batches ?? [];
-  async function inspect(files: File[], valid = () => true) {
+  const [auto, Auto] = useState(
+    () => localStorage.getItem("radarAuto") === "1",
+  );
+  async function inspect(files: File[], valid = () => true, fromDir = false) {
     L(true);
     const found: Batch[] = [],
       notes: string[] = [];
@@ -46,6 +49,41 @@ export function Connect({
     }
     if (valid()) {
       L(false);
+      if (
+        fromDir &&
+        auto &&
+        found.length &&
+        found.every((b) => !b.ads.length && !b.warning)
+      ) {
+        const dates = new Set([
+          ...batches.flatMap((b) => b.dates.map((x) => b.kind + x.date)),
+          ...d.daily
+            .filter((x) => x.account === "公众号")
+            .map((x) => "收入汇总" + x.date),
+        ]);
+        const conflict = found.some((b) =>
+          b.dates.some((x) => {
+            const k = b.kind + x.date;
+            if (dates.has(k)) return true;
+            dates.add(k);
+            return false;
+          }),
+        );
+        if (!conflict) {
+          await save(
+            (a) => {
+              if (
+                (a.batches ?? []).length !== batches.length ||
+                a.daily.length !== d.daily.length
+              )
+                throw Error("数据已变动");
+              return { ...a, batches: [...(a.batches ?? []), ...found] };
+            },
+            "已自动导入无冲突报表 " + found.length + " 份",
+          );
+          return;
+        }
+      }
       B(found);
       N(
         notes.join(" / ") ||
@@ -69,7 +107,7 @@ export function Connect({
           /^(每日收入明细|收入明细|tendency_).*\.(xls[x]?|csv)$/i.test(f.name)
         )
           files.push(await f.getFile());
-      if (valid()) await inspect(files, valid);
+      if (valid()) await inspect(files, valid, !manual);
     } catch {
       N("文件夹读取失败，请重新授权或拖入文件");
     }
@@ -88,6 +126,56 @@ export function Connect({
       active = false;
     };
   }, []);
+  const [watch, W] = useState(() => localStorage.getItem("radarWatch") === "1");
+  useEffect(() => {
+    if (busy || pending.length) return;
+    let active = true;
+    const receive = (e: MessageEvent) => {
+      if (
+        e.origin !== location.origin ||
+        e.source !== window ||
+        e.data?.type !== "RADAR_REPORT_V4" ||
+        typeof e.data.id !== "string"
+      )
+        return;
+      const { rows, id } = e.data;
+      if (
+        !Array.isArray(rows) ||
+        rows.length < 2 ||
+        rows.length > 367 ||
+        rows.some(
+          (r) =>
+            !Array.isArray(r) ||
+            r.length > 8 ||
+            r.some(
+              (x) =>
+                typeof x !== "string" || x.length > 60 || /["\n\r]/.test(x),
+            ),
+        )
+      )
+        return;
+      const csv = rows
+        .map((r) => r.map((x: string) => '"' + x + '"').join(","))
+        .join("\n");
+      window.postMessage({ ack: id }, location.origin);
+      onOpen();
+      void inspect([new File([csv], "微信可见报表.csv")]);
+    };
+    window.addEventListener("message", receive);
+    const timer =
+      watch && folder
+        ? window.setInterval(() => {
+            if (document.visibilityState === "visible")
+              if (active) void scan(folder, false);
+          }, 300000)
+        : undefined;
+    return () => {
+      active = false;
+      window.removeEventListener("message", receive);
+      clearInterval(timer);
+    };
+  }, [busy, pending, watch, folder, batches]);
+
   if (!open)
     return pending.length ? (
       <button onClick={onOpen}>
@@ -97,6 +185,19 @@ export function Connect({
   return (
     <section>
       <h2>微信报表接入</h2>
+      <details open>
+        <summary>免下载报表 · Edge / Chrome 助手</summary>
+        <p>
+          <a
+            href={import.meta.env.BASE_URL + "api/v1/RADAR-Bridge.zip"}
+            download
+          >
+            下载 RADAR-Bridge.zip
+          </a>
+          ，解压后在扩展管理打开开发者模式，加载已解压的扩展。保持一个 RADAR
+          工作台打开，在公众号收入汇总或广告明细表点击助手，核对后发送。仅支持匹配列名的可见表格，趋势表仍需原始文件。
+        </p>
+      </details>
       <p>
         仅本机解析 ·
         收入汇总按日期覆盖公众号手工日收入，明细只用于曝光分析。重复文件跳过，跨报表同日同指标以最后导入为准。
@@ -131,6 +232,8 @@ export function Connect({
               try {
                 const dir = await windowPicker();
                 await set("dir", dir, storage);
+                Auto(false);
+                localStorage.removeItem("radarAuto");
                 F(dir);
                 await scan(dir, true);
               } catch {
@@ -146,6 +249,34 @@ export function Connect({
         {folder && (
           <>
             <span>{folder.name}</span>
+            <label>
+              <input
+                type="checkbox"
+                checked={watch}
+                onChange={(e) => {
+                  W(e.target.checked);
+                  localStorage.setItem(
+                    "radarWatch",
+                    e.target.checked ? "1" : "0",
+                  );
+                }}
+              />
+              工作台可见时每 5 分钟扫描新文件
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={auto}
+                onChange={(e) => {
+                  Auto(e.target.checked);
+                  localStorage.setItem(
+                    "radarAuto",
+                    e.target.checked ? "1" : "0",
+                  );
+                }}
+              />
+              自动导入无冲突的收入汇总与内容趋势
+            </label>
             <button disabled={busy} onClick={() => scan(folder, true)}>
               重新扫描
             </button>
@@ -153,6 +284,8 @@ export function Connect({
               disabled={busy}
               onClick={async () => {
                 await del("dir", storage);
+                Auto(false);
+                localStorage.removeItem("radarAuto");
                 F(undefined);
                 B([]);
                 N("已断开目录");
@@ -164,7 +297,7 @@ export function Connect({
         )}
       </div>
       <p>
-        授权后打开工作台时扫描目录第一层的「收入明细」「每日收入明细」「tendency_」文件，只预览，不自动覆盖。加密备份不包含目录权限。
+        授权后打开工作台时扫描目录第一层的「收入明细」「每日收入明细」「tendency_」文件，默认预览，重叠日期和广告明细始终需要确认。加密备份不包含目录权限。
       </p>
       <p role="status">{msg}</p>
       {pending.map((b, i) => {
