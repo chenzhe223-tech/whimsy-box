@@ -87,6 +87,7 @@ export type Plan = {
   angle: string;
 };
 export type Data = import("./reports").Local & {
+  wxTotals?: import("../../bridge/read.js").Summary[];
   tickets?: import("./events").Ticket[];
   leads?: import("./events").Signal[];
   rows: Row[];

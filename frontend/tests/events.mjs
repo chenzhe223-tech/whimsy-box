@@ -59,8 +59,8 @@ assert.deepEqual(learn([t], { rows: [row] }), {});
 assert.equal(latest([row, { ...row, period: "72小时" }])[0].period, "7天");
 const extract = vm.runInNewContext(
   fs
-    .readFileSync(new URL("../bridge/popup.js", import.meta.url), "utf8")
-    .split("const info =")[0] + "\nextract",
+    .readFileSync(new URL("../bridge/read.js", import.meta.url), "utf8")
+    .replace("export function", "function") + "\nextract",
   {
     document: {
       querySelectorAll: () => [

@@ -1,3 +1,4 @@
+import { extract, type Summary } from "../../bridge/read.js";
 import { useEffect, useState } from "react";
 import { createStore, get, set, del } from "idb-keyval";
 import { fmt, type Data } from "./model";
@@ -26,6 +27,12 @@ export function Connect({
     [msg, N] = useState(""),
     [busy, L] = useState(false),
     [folder, F] = useState<Dir>();
+  const [summary, S] = useState<Summary>(),
+    [paste, P] = useState("");
+  const validDate = (s: string) =>
+    /^\d{4}-\d\d-\d\d$/.test(s) &&
+    Number.isFinite(Date.parse(s)) &&
+    new Date(s).toISOString().slice(0, 10) === s;
   const batches = d.batches ?? [];
   const [auto, Auto] = useState(
     () => localStorage.getItem("radarAuto") === "1",
@@ -128,7 +135,7 @@ export function Connect({
   }, []);
   const [watch, W] = useState(() => localStorage.getItem("radarWatch") === "1");
   useEffect(() => {
-    if (busy || pending.length) return;
+    if (busy || pending.length || summary) return;
     let active = true;
     const receive = (e: MessageEvent) => {
       if (
@@ -138,7 +145,28 @@ export function Connect({
         typeof e.data.id !== "string"
       )
         return;
-      const { rows, id } = e.data;
+      const { rows, id, summary: report } = e.data;
+      if (
+        report?.kind === "reads" &&
+        Number.isSafeInteger(report.reads) &&
+        report.reads >= 0 &&
+        typeof report.from === "string" &&
+        typeof report.to === "string" &&
+        validDate(report.from) &&
+        validDate(report.to) &&
+        report.from <= report.to
+      ) {
+        S({
+          kind: "reads",
+          reads: report.reads,
+          from: report.from,
+          to: report.to,
+        });
+        onOpen();
+        N("");
+        window.postMessage({ ack: id }, location.origin);
+        return;
+      }
       if (
         !Array.isArray(rows) ||
         rows.length < 2 ||
@@ -174,30 +202,140 @@ export function Connect({
       window.removeEventListener("message", receive);
       clearInterval(timer);
     };
-  }, [busy, pending, watch, folder, batches]);
+  }, [busy, pending, watch, folder, batches, summary]);
 
   if (!open)
-    return pending.length ? (
+    return pending.length || summary ? (
       <button onClick={onOpen}>
-        发现 {pending.length} 份新报表 · 前往预览
+        发现 {pending.length + Number(!!summary)} 份新报表 · 前往预览
       </button>
     ) : null;
   return (
     <section>
       <h2>微信报表接入</h2>
       <details open>
-        <summary>免下载报表 · Edge / Chrome 助手</summary>
+        <summary>直接粘贴微信数据 · 无需安装插件</summary>
+        <p>
+          从「财务管理 → 收入数据」复制带表头的当前页明细，或从「内容分析 →
+          流量分析」选择阅读、全部渠道，复制含“阅读总人数”的文字。粘贴仅在本机解析。
+        </p>
+        <textarea
+          aria-label="微信报表粘贴区"
+          rows={3}
+          maxLength={250000}
+          style={{ width: "100%", borderRadius: 8, padding: 10 }}
+          value={paste}
+          onChange={(e) => P(e.target.value)}
+          placeholder="在此粘贴表格或阅读总人数，再点识别预览"
+        />
+        <button
+          disabled={!!summary || !!pending.length || busy || !paste.trim()}
+          onClick={() => {
+            const data = extract(paste);
+            if (!data) {
+              N(
+                "未识别。收入表请连同日期、总收入和五个广告位一起复制，趋势页请复制含阅读总人数的文字。",
+              );
+              return;
+            }
+            P("");
+            N("");
+            if (Array.isArray(data)) {
+              void inspect([
+                new File(
+                  [
+                    data
+                      .map((r) => r.map((c) => '"' + c + '"').join(","))
+                      .join("\n"),
+                  ],
+                  "微信粘贴报表.csv",
+                ),
+              ]);
+            } else S(data);
+          }}
+        >
+          识别预览
+        </button>
+      </details>
+      <details open>
+        <summary>Edge / Chrome 助手 1.1.0</summary>
         <p>
           <a
-            href={import.meta.env.BASE_URL + "api/v1/RADAR-Bridge.zip"}
+            href={import.meta.env.BASE_URL + "api/v1/RADAR-Bridge.zip?v=1.1.0"}
             download
           >
             下载 RADAR-Bridge.zip
           </a>
-          ，解压后在扩展管理打开开发者模式，加载已解压的扩展。保持一个 RADAR
-          工作台打开，在公众号收入汇总或广告明细表点击助手，核对后发送。仅支持匹配列名的可见表格，趋势表仍需原始文件。
+          ，解压覆盖原扩展目录，在扩展管理重新加载并刷新微信。打开今日工作台，在微信收入或流量页面点击助手。多页数据请逐页发送并确认。区间阅读总人数单独保存，不代替每日趋势。
         </p>
       </details>
+      {summary && (
+        <div className="r-review">
+          <b>区间阅读总人数 · {summary.reads.toLocaleString()} 人</b>
+          <p>请核对微信已选「全部」渠道和以下区间。相同区间会更新，不累加。</p>
+          <input
+            type="date"
+            aria-label="统计开始日期"
+            value={summary.from}
+            onChange={(e) => S({ ...summary, from: e.target.value })}
+          />{" "}
+          至{" "}
+          <input
+            type="date"
+            aria-label="统计结束日期"
+            value={summary.to}
+            onChange={(e) => S({ ...summary, to: e.target.value })}
+          />
+          <button
+            disabled={
+              !validDate(summary.from) ||
+              !validDate(summary.to) ||
+              summary.from > summary.to
+            }
+            onClick={async () => {
+              await save(
+                (a) => ({
+                  ...a,
+                  wxTotals: [
+                    summary,
+                    ...(a.wxTotals ?? []).filter(
+                      (x) => x.from !== summary.from || x.to !== summary.to,
+                    ),
+                  ],
+                }),
+                "已保存区间阅读人数",
+              );
+              S(undefined);
+            }}
+          >
+            确认保存区间
+          </button>
+          <button onClick={() => S(undefined)}>取消</button>
+        </div>
+      )}
+      {d.wxTotals?.length ? (
+        <details open>
+          <summary>微信阅读人数 · 独立区间</summary>
+          {d.wxTotals.map((x) => (
+            <p key={x.from + x.to}>
+              {x.from} 至 {x.to}　{x.reads.toLocaleString()} 人{" "}
+              <button
+                onClick={() => {
+                  if (confirm("移除本机该区间记录？"))
+                    void save((a) => ({
+                      ...a,
+                      wxTotals: a.wxTotals?.filter(
+                        (y) => y.from !== x.from || y.to !== x.to,
+                      ),
+                    }));
+                }}
+              >
+                移除
+              </button>
+            </p>
+          ))}
+        </details>
+      ) : null}
       <p>
         仅本机解析 ·
         收入汇总按日期覆盖公众号手工日收入，明细只用于曝光分析。重复文件跳过，跨报表同日同指标以最后导入为准。
