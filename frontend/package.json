@@ -12,10 +12,12 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "gifenc": "^1.0.3",
+    "idb-keyval": "^6.2.2",
     "lucide-react": "^0.460.0",
     "mediabunny": "^1.66.5",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "read-excel-file": "^5.8.8"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

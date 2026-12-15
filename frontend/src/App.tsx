@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   Clapperboard,
@@ -54,6 +54,8 @@ import {
   type ViralSortMode,
 } from "./utils/viralEngine";
 
+const Desk = lazy(() => import("./ops/Desk"));
+
 export default function App() {
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem("whimsy_theme");
@@ -85,7 +87,7 @@ export default function App() {
   const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"feed" | "viral" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("feed");
+  const [activeTab, setActiveTab] = useState<"desk" | "feed" | "viral" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("desk");
   const [feedViralSort, setFeedViralSort] = useState<"default" | ViralSortMode>("default");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
@@ -283,7 +285,7 @@ export default function App() {
 
   return (
     <>
-      <header className="topbar">
+      <header className={activeTab==="desk"?"topbar ops-top":"topbar"}>
         <div className="brand">
           <MeridianLogo size={38} />
           <div style={{ minWidth: 0 }}>
@@ -297,6 +299,9 @@ export default function App() {
         </div>
 
         <nav className="topbar-nav" aria-label="主视图切换">
+          <button className={`tab-btn ${activeTab === "desk" ? "active" : ""}`} onClick={() => setActiveTab("desk")}>
+            <Zap size={14}/> 经营工作台
+          </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === "feed" ? "active" : ""}`}
@@ -440,7 +445,7 @@ export default function App() {
               </div>
               <span className="pulse-divider" />
               <div className="pulse-item">
-                <span className="pulse-label">活跃信源</span>
+                <span className="pulse-label">接入信源</span>
                 <span className="pulse-val">{sources.length}</span>
               </div>
               <span className="pulse-divider" />
@@ -465,6 +470,7 @@ export default function App() {
               <span className={`status-dot ${backendOnline ? "" : "offline"}`} />
               {!backendOnline
                 ? "后端离线"
+                : !stats?.last_fetched_at ? "等待数据同步"
                 : liveRefreshed
                   ? `实时直采在线 · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
                   : staticMode
@@ -486,7 +492,14 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === "viral" ? (
+          {activeTab === "desk" ? (
+            <Suspense fallback={<p>正在打开经营工作台…</p>}>
+              <Desk items={items} pins={pinnedItems} toggle={togglePin} sources={sources}
+                last={stats?.last_fetched_at} feed={() => setActiveTab("feed")}
+                refresh={() => void Promise.all([loadFeed(), loadMetadata()])}
+                studio={(seed) => { setStudioSeed(seed); setActiveTab("studio"); }} />
+            </Suspense>
+          ) : activeTab === "viral" ? (
             <ViralFactoryView
               seedItems={items}
               pinnedHashes={pinnedSet}
