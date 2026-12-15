@@ -191,8 +191,18 @@ export function parseReport(
       seen.add(dt);
       if (h.includes("总收入")) {
         b.kind = "收入汇总";
-        const income = val("总收入"),
-          parts = slots.map(val);
+        const income = val("总收入");
+        if (
+          h.length === 2 &&
+          h[0] === "日期" &&
+          h[1] === "总收入" &&
+          r.length === 2
+        ) {
+          b.warning = "只有每日总收入，未提供广告位分项。同日已有分项将保留。";
+          days.set(dt, { date: dt, income });
+          continue;
+        }
+        const parts = slots.map(val);
         if (Math.abs(income - parts.reduce((a, v) => a + v, 0)) > 0.005)
           b.warning = "广告位分项与总收入存在差额，按微信总收入列入账";
         days.set(dt, { date: dt, income, parts });

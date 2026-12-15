@@ -1,8 +1,10 @@
-import { extract, type Summary, type Ranking } from "../../bridge/read.js";
-import { useEffect, useState } from "react";
+import { pastedReport } from "./paste";
+import { read } from "./vault";
+import { type Summary, type Ranking } from "../../bridge/read.js";
+import { useEffect, useState, useRef } from "react";
 import { createStore, get, set, del } from "idb-keyval";
 import { fmt, type Data } from "./model";
-import { parseFile, slots, stats, type Batch } from "./reports";
+import { aggregate, parseFile, slots, stats, type Batch } from "./reports";
 import type { Save } from "./Ledger";
 const previewMode =
   new URLSearchParams(location.search).get("wxpreview") === "1.2";
@@ -82,6 +84,75 @@ export function Connect({
     Number.isFinite(Date.parse(s)) &&
     new Date(s).toISOString().slice(0, 10) === s;
   const batches = d.batches ?? [];
+  const recorded = open
+    ? aggregate(d).days.filter((row) => row.income != null)
+    : [];
+  const box = useRef<HTMLDivElement>(null);
+  const [hint, Hint] = useState("");
+  const [saving, Saving] = useState(false);
+  const [historyOpen, HistoryOpen] = useState(false);
+  useEffect(() => {
+    if (
+      !open ||
+      (!hint &&
+        !pending.length &&
+        !summary &&
+        !msg.includes("已跳过重复") &&
+        !msg.includes("微信粘贴报表"))
+    )
+      return;
+    const id = requestAnimationFrame(() =>
+      box.current?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [hint, open, pending, summary, msg]);
+  function identify(value: string) {
+    if (busy || saving) {
+      Hint("正在处理上一份报表，请稍后再粘贴。");
+      return;
+    }
+    if (pending.length || summary) {
+      Hint("有一份待确认的预览，请先确认或移除，再粘贴新报表。");
+      return;
+    }
+    Arrive("");
+    N("");
+    P(value.slice(0, 250000));
+    try {
+      const result = pastedReport(value);
+      Hint("");
+      if (!Array.isArray(result)) {
+        S(result);
+        return;
+      }
+      const csv = result
+        .map((row) =>
+          row.map((c) => '"' + c.replaceAll('"', '""') + '"').join(","),
+        )
+        .join("\n");
+      void inspect([new File([csv], "微信粘贴报表.csv")]);
+    } catch (e) {
+      Hint(e instanceof Error ? e.message : String(e));
+    }
+  }
+  useEffect(() => {
+    if (!open) return;
+    function handle(e: ClipboardEvent) {
+      if (e.defaultPrevented) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input,textarea,select,[contenteditable="true"]') &&
+        !target.matches("[data-wx-paste]")
+      )
+        return;
+      e.preventDefault();
+      identify(e.clipboardData?.getData("text/plain") ?? "");
+    }
+    document.addEventListener("paste", handle);
+    return () => document.removeEventListener("paste", handle);
+  });
+
   const [auto, Auto] = useState(
     () => localStorage.getItem("radarAuto") === "1",
   );
@@ -336,51 +407,264 @@ export function Connect({
     <section>
       <h2>微信报表接入</h2>
       {arrival && <p role="status">{arrival}</p>}
-      <details open={!previewMode || arrival.includes("粘贴")}>
-        <summary>直接粘贴微信数据 · 无需安装插件</summary>
+      {recorded.length > 0 && (
+        <details>
+          <summary>
+            本机已记公众号收入 · {recorded.length} 天 · ¥
+            {fmt(stats(recorded).income)}（同日不累加）
+          </summary>
+          <p>
+            {recorded[0].date} 至 {recorded.at(-1)?.date} · 仅统计有记录的日期
+          </p>
+          {recorded
+            .slice()
+            .reverse()
+            .map((r) => (
+              <div key={r.date}>
+                {r.date}　¥{fmt(r.income)}
+              </div>
+            ))}
+        </details>
+      )}
+      <div ref={box}>
+        <b>粘贴微信收入或阅读数据</b>
         <p>
-          从「财务管理 → 收入数据」复制带表头的当前页明细，或从「内容分析 →
-          流量分析」选择阅读、全部渠道，复制含“阅读总人数”的文字。粘贴仅在本机解析。
+          在本页按 Ctrl + V 即可预览。支持微信网页表格、助手复制的文字和
+          CSV。请核对后再确认入账。
         </p>
         <textarea
+          data-wx-paste="true"
           aria-label="微信报表粘贴区"
-          rows={3}
+          rows={2}
           maxLength={250000}
-          style={{ width: "100%", borderRadius: 8, padding: 10 }}
-          value={paste}
-          onChange={(e) => P(e.target.value)}
-          placeholder="在此粘贴表格或阅读总人数，再点识别预览"
-        />
-        <button
-          disabled={!!summary || !!pending.length || busy || !paste.trim()}
-          onClick={() => {
-            const data = extract(paste);
-            if (!data) {
-              N(
-                "未识别。收入表请连同日期、总收入和五个广告位一起复制，趋势页请复制含阅读总人数的文字。",
-              );
-              return;
-            }
-            P("");
-            N("");
-            if (Array.isArray(data)) {
-              void inspect([
-                new File(
-                  [
-                    data
-                      .map((r) => r.map((c) => '"' + c + '"').join(","))
-                      .join("\n"),
-                  ],
-                  "微信粘贴报表.csv",
-                ),
-              ]);
-            } else S(data);
+          style={{
+            width: "100%",
+            borderRadius: 8,
+            padding: 10,
+            boxSizing: "border-box",
           }}
-        >
-          识别预览
-        </button>
-      </details>
-      <details open={!previewMode}>
+          value={paste}
+          readOnly={busy || saving || !!pending.length || !!summary}
+          onChange={(e) => {
+            P(e.target.value);
+            Hint("");
+            N("");
+          }}
+          placeholder="粘贴「收入数据」明细，自动显示天数、日期和金额"
+        />
+        {!pending.length && !summary && (
+          <div className="orow">
+            <button
+              disabled={busy || !paste.trim()}
+              onClick={() => identify(paste)}
+            >
+              识别预览
+            </button>
+            {paste && (
+              <button
+                onClick={() => {
+                  P("");
+                  Hint("");
+                  N("");
+                }}
+              >
+                清空
+              </button>
+            )}
+          </div>
+        )}
+        <div role="status" aria-live="polite">
+          {hint && <p style={{ fontWeight: 600, color: "#ac571b" }}>{hint}</p>}
+          {busy ? (
+            <p>正在核对日期和金额…</p>
+          ) : (
+            msg && <p style={{ fontWeight: 600 }}>{msg}</p>
+          )}
+        </div>
+        {pending.map((b, i) => {
+          const s = stats(b.dates);
+          return (
+            <div className="r-review" key={b.hash}>
+              <b>
+                {b.kind} · {b.name}
+              </b>
+              <p>
+                {b.span} · {b.dates.length || b.ads.length} 天{" "}
+                {s.income != null ? " · ¥" + fmt(s.income) : ""}
+                {s.reads != null
+                  ? " · 阅读人数合计 " +
+                    fmt(s.reads) +
+                    " · 发表 " +
+                    s.posts +
+                    " 篇 · 榜单条目 " +
+                    b.works.length
+                  : ""}
+              </p>
+              {b.ads.length > 0 && (
+                <select
+                  aria-label="明细广告位"
+                  value={b.slot}
+                  onChange={(e) =>
+                    B(
+                      pending.map((x, j) =>
+                        j === i ? { ...x, slot: e.target.value } : x,
+                      ),
+                    )
+                  }
+                >
+                  {["未标明", ...slots].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              )}
+              {b.ads.length > 0 && (
+                <p>
+                  明细收入 ¥{fmt(b.ads.reduce((sum, x) => sum + x.income, 0))} ·
+                  仅供广告分析，不计入账号总收入。请用「财务管理 →
+                  收入数据」表入账。
+                </p>
+              )}
+              {b.kind === "收入汇总" && (
+                <details>
+                  <summary>核对每日收入与广告位</summary>
+                  {b.dates.map((r) => (
+                    <p key={r.date}>
+                      <b>
+                        {r.date}　¥{fmt(r.income)}
+                      </b>
+                      　
+                      {r.parts
+                        ?.map((v, j) => slots[j] + " ¥" + fmt(v))
+                        .join(" · ")}
+                    </p>
+                  ))}
+                </details>
+              )}
+              <small>{b.warning}</small>{" "}
+              <button
+                onClick={() => {
+                  B(pending.filter((x) => x !== b));
+                  N("");
+                  Hint("");
+                  Arrive("");
+                }}
+              >
+                移除
+              </button>
+            </div>
+          );
+        })}
+        {!!pending.length && (
+          <button
+            className="primary"
+            disabled={saving}
+            onClick={async () => {
+              Saving(true);
+              Hint("");
+              try {
+                await save((a) => {
+                  const old = a.batches ?? [];
+                  return {
+                    ...a,
+                    batches: [
+                      ...old,
+                      ...pending.filter(
+                        (b) => !old.some((x) => x.hash === b.hash),
+                      ),
+                    ],
+                  };
+                }, "已导入微信报表");
+                const stored = await read();
+                if (
+                  !pending.every((b) =>
+                    stored.batches?.some((x) => x.hash === b.hash),
+                  )
+                )
+                  throw Error();
+                const details = pending
+                  .map(
+                    (b) =>
+                      b.kind +
+                      " " +
+                      b.span +
+                      (b.kind === "收入汇总"
+                        ? " · ¥" + fmt(stats(b.dates).income)
+                        : ""),
+                  )
+                  .join(" / ");
+                B([]);
+                P("");
+                Arrive("");
+                N("已保存到本机 · " + details);
+              } catch {
+                Hint("尚未确认写入，预览已保留。请检查浏览器存储权限。");
+              } finally {
+                Saving(false);
+              }
+            }}
+          >
+            确认导入 {pending.length} 份报表
+          </button>
+        )}
+        {summary && (
+          <div className="r-review">
+            <b>区间阅读总人数 · {summary.reads.toLocaleString()} 人</b>
+            <p>
+              请核对微信已选「全部」渠道和以下区间。相同区间会更新，不累加。请核实榜单属于该区间。
+            </p>
+            <input
+              type="date"
+              aria-label="统计开始日期"
+              value={summary.from}
+              onChange={(e) => S({ ...summary, from: e.target.value })}
+            />{" "}
+            至{" "}
+            <input
+              type="date"
+              aria-label="统计结束日期"
+              value={summary.to}
+              onChange={(e) => S({ ...summary, to: e.target.value })}
+            />
+            <button
+              disabled={
+                !validDate(summary.from) ||
+                !validDate(summary.to) ||
+                summary.from > summary.to
+              }
+              onClick={async () => {
+                await save(
+                  (a) => ({
+                    ...a,
+                    wxTotals: consolidate(summary, a.wxTotals),
+                  }),
+                  "已保存区间阅读人数",
+                );
+                HistoryOpen(true);
+                P("");
+                Hint("");
+                N("");
+                S(undefined);
+                Arrive("");
+              }}
+            >
+              确认保存区间
+            </button>
+            <button
+              onClick={() => {
+                P("");
+                Hint("");
+                N("");
+                S(undefined);
+                Arrive("");
+              }}
+            >
+              取消
+            </button>
+            <Rankings data={summary} />
+          </div>
+        )}
+      </div>
+      <details>
         <summary>Edge / Chrome 助手 1.2.0</summary>
         <p>
           <a
@@ -393,58 +677,11 @@ export function Connect({
           RADAR 并预览」。多页数据逐页确认，阅读榜按同日同标题合并。
         </p>
       </details>
-      {summary && (
-        <div className="r-review">
-          <b>区间阅读总人数 · {summary.reads.toLocaleString()} 人</b>
-          <p>
-            请核对微信已选「全部」渠道和以下区间。相同区间会更新，不累加。请核实榜单属于该区间。
-          </p>
-          <input
-            type="date"
-            aria-label="统计开始日期"
-            value={summary.from}
-            onChange={(e) => S({ ...summary, from: e.target.value })}
-          />{" "}
-          至{" "}
-          <input
-            type="date"
-            aria-label="统计结束日期"
-            value={summary.to}
-            onChange={(e) => S({ ...summary, to: e.target.value })}
-          />
-          <button
-            disabled={
-              !validDate(summary.from) ||
-              !validDate(summary.to) ||
-              summary.from > summary.to
-            }
-            onClick={async () => {
-              await save(
-                (a) => ({
-                  ...a,
-                  wxTotals: consolidate(summary, a.wxTotals),
-                }),
-                "已保存区间阅读人数",
-              );
-              S(undefined);
-              Arrive("");
-            }}
-          >
-            确认保存区间
-          </button>
-          <button
-            onClick={() => {
-              S(undefined);
-              Arrive("");
-            }}
-          >
-            取消
-          </button>
-          <Rankings data={summary} />
-        </div>
-      )}
       {d.wxTotals?.length ? (
-        <details open>
+        <details
+          open={historyOpen}
+          onToggle={(e) => HistoryOpen(e.currentTarget.open)}
+        >
           <summary>微信阅读人数 · 独立区间</summary>
           {d.wxTotals.map((x) => (
             <div key={x.from + x.to}>
@@ -568,72 +805,6 @@ export function Connect({
       <p>
         授权后打开工作台时扫描目录第一层的「收入明细」「每日收入明细」「tendency_」文件，默认预览，重叠日期和广告明细始终需要确认。加密备份不包含目录权限。
       </p>
-      <p role="status">{msg}</p>
-      {pending.map((b, i) => {
-        const s = stats(b.dates);
-        return (
-          <div className="r-review" key={b.hash}>
-            <b>
-              {b.kind} · {b.name}
-            </b>
-            <p>
-              {b.span} · {b.dates.length || b.ads.length} 天{" "}
-              {s.income != null ? " · ¥" + fmt(s.income) : ""}
-              {s.reads != null
-                ? " · 阅读人数合计 " +
-                  fmt(s.reads) +
-                  " · 发表 " +
-                  s.posts +
-                  " 篇 · 榜单条目 " +
-                  b.works.length
-                : ""}
-            </p>
-            {b.ads.length > 0 && (
-              <select
-                aria-label="明细广告位"
-                value={b.slot}
-                onChange={(e) =>
-                  B(
-                    pending.map((x, j) =>
-                      j === i ? { ...x, slot: e.target.value } : x,
-                    ),
-                  )
-                }
-              >
-                {["未标明", ...slots].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            )}
-            <small>{b.warning}</small>{" "}
-            <button onClick={() => B(pending.filter((x) => x !== b))}>
-              移除
-            </button>
-          </div>
-        );
-      })}
-      {!!pending.length && (
-        <button
-          className="primary"
-          onClick={async () => {
-            await save((a) => {
-              const old = a.batches ?? [];
-              return {
-                ...a,
-                batches: [
-                  ...old,
-                  ...pending.filter((b) => !old.some((x) => x.hash === b.hash)),
-                ],
-              };
-            }, "已导入微信报表");
-            B([]);
-            Arrive("");
-            N("");
-          }}
-        >
-          确认导入 {pending.length} 份报表
-        </button>
-      )}
       {batches.length > 0 && (
         <details>
           <summary>历史与撤销 · {batches.length} 份</summary>
