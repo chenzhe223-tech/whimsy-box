@@ -14,12 +14,15 @@ import {
   GEMINI_MODEL_OPTIONS,
   GEMINI_OPENAI_BASE_URL,
   getGeminiBudgetStatus,
+  getManagedLlmKeyStatus,
   loadMonthlyUsageLedger,
   loadUnifiedLlmConfig,
+  refreshManagedLlmStatus,
   resetMonthlyUsageLedger,
   saveUnifiedLlmConfig,
   testLlmConnection,
   type LlmProviderId,
+  type ManagedLlmKeyStatus,
   type UnifiedLlmConfig,
 } from "../utils/llmClient";
 
@@ -33,6 +36,9 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [managedStatus, setManagedStatus] = useState<ManagedLlmKeyStatus>(() =>
+    getManagedLlmKeyStatus()
+  );
   const [, setUsageVersion] = useState(0);
 
   useEffect(() => {
@@ -41,6 +47,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
       setTestResult(null);
       setSavedNotice(false);
       setUsageVersion((v) => v + 1);
+      void refreshManagedLlmStatus().then((st) => setManagedStatus(st));
     }
   }, [open]);
 
@@ -86,16 +93,16 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
     desc: string;
   }> = [
     {
-      id: "deepseek",
-      title: "DeepSeek 官方 API",
-      badge: "主力推荐",
-      desc: "直连 api.deepseek.com（deepseek-chat / deepseek-reasoner），中文口播与深度分析性价比最高",
+      id: "gemini",
+      title: "Gemini 4 Neon（分析首选）",
+      badge: `月限 $${cfg.geminiMonthlyBudgetUsd}`,
+      desc: "优先采用 gemini-4-neon + Google Search 联网实证检索；本月费用满 $10 自动切换 DeepSeek",
     },
     {
-      id: "gemini",
-      title: "Google Gemini API",
-      badge: `月限 $${cfg.geminiMonthlyBudgetUsd}`,
-      desc: "OpenAI 兼容接口（gemini-2.5-flash-lite / flash），内置每月 $10 赠金硬上限与自动回退",
+      id: "deepseek",
+      title: "DeepSeek 官方 API",
+      badge: "自动兜底",
+      desc: "直连 api.deepseek.com（deepseek-chat / deepseek-reasoner），Gemini 超额或受限时无缝接管",
     },
     {
       id: "custom",
@@ -136,8 +143,17 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
           >
             <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2, color: "var(--accent)" }} />
             <div>
-              所有 API Key 仅保存在本机浏览器 <code>localStorage</code>，一份配置同时驱动
-              <strong>「选题复筛 → 剧本直出 → 分镜精修」</strong>全链路；Edge 代理已启用严格域名白名单防护。
+              支持<strong>浏览器本地存储</strong>与<strong>Cloudflare Worker 云端加密托管</strong>双模式；优先以
+              <strong> Gemini 4 Neon </strong>做联网实证分析，月费用达到 <strong>${cfg.geminiMonthlyBudgetUsd}</strong> 后自动切换
+              <strong> DeepSeek 官方 API</strong>。
+              {(managedStatus.geminiManaged || managedStatus.deepseekManaged) && (
+                <div style={{ marginTop: 4, color: "#059669", fontWeight: 600 }}>
+                  ✓ 已检测到云端托管 Secret：
+                  {managedStatus.geminiManaged ? " GEMINI_API_KEY" : ""}
+                  {managedStatus.deepseekManaged ? " DEEPSEEK_API_KEY" : ""}
+                  （本机留空即可直接调用）
+                </div>
+              )}
             </div>
           </div>
 
@@ -196,11 +212,14 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
               </span>
             </div>
             <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-              <span>DeepSeek API Key（sk-...）</span>
+              <span>
+                DeepSeek API Key（sk-...
+                {managedStatus.deepseekManaged ? " · 云端已托管，可留空" : ""}）
+              </span>
               <input
                 type="password"
                 className="input"
-                placeholder="sk-xxxxxxxxxxxxxxxx"
+                placeholder={managedStatus.deepseekManaged ? "留空则使用云端加密托管 Key" : "sk-xxxxxxxxxxxxxxxx"}
                 value={cfg.deepseekApiKey}
                 onChange={(e) => setCfg((p) => ({ ...p, deepseekApiKey: e.target.value }))}
               />
@@ -312,11 +331,14 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
             )}
 
             <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-              <span>Gemini API Key（AIza...，可选）</span>
+              <span>
+                Gemini API Key（AIza...
+                {managedStatus.geminiManaged ? " · 云端已托管，可留空" : ""}）
+              </span>
               <input
                 type="password"
                 className="input"
-                placeholder="AIzaSy..."
+                placeholder={managedStatus.geminiManaged ? "留空则使用云端加密托管 Key" : "AIzaSy..."}
                 value={cfg.geminiApiKey}
                 onChange={(e) => setCfg((p) => ({ ...p, geminiApiKey: e.target.value }))}
               />
@@ -324,7 +346,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 120px", gap: 8 }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-                <span>轻量模型（推荐默认）</span>
+                <span>主力分析模型（推荐 Neon）</span>
                 <select
                   className="input"
                   value={cfg.geminiFastModel}
@@ -338,7 +360,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                 </select>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-                <span>标准模型</span>
+                <span>深度推理模型</span>
                 <select
                   className="input"
                   value={cfg.geminiReasoningModel}
@@ -370,21 +392,33 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
               </label>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer" }}>
                 <input
                   type="checkbox"
-                  checked={cfg.autoFallbackToDeepSeek}
-                  onChange={(e) => setCfg((p) => ({ ...p, autoFallbackToDeepSeek: e.target.checked }))}
+                  checked={cfg.enableGoogleSearchGrounding}
+                  onChange={(e) =>
+                    setCfg((p) => ({ ...p, enableGoogleSearchGrounding: e.target.checked }))
+                  }
                 />
-                <span>Gemini 超出每月限额时自动回退至 DeepSeek 官方 API</span>
+                <span>开启 Gemini 原生 Google Search 实时查证（每月 5,000 次免费搜索，先挖数据再写分镜）</span>
               </label>
-              <button type="button" className="btn btn-sm" onClick={handleResetUsage}>
-                重置本月统计
-              </button>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={cfg.autoFallbackToDeepSeek}
+                    onChange={(e) => setCfg((p) => ({ ...p, autoFallbackToDeepSeek: e.target.checked }))}
+                  />
+                  <span>Gemini 月费用达上限或受限时，自动无缝切换至 DeepSeek 官方 API</span>
+                </label>
+                <button type="button" className="btn btn-sm" onClick={handleResetUsage}>
+                  重置本月统计
+                </button>
+              </div>
             </div>
             <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
-              默认网关：{GEMINI_OPENAI_BASE_URL}（按官方阶梯价保守上界估算，仅作本机预算护栏）。
+              网关：{GEMINI_OPENAI_BASE_URL} + Interactions Grounding API（gemini-4-neon 官方价 $3/$15 per 1M tokens 精准计费）。
             </div>
           </div>
 

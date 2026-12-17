@@ -5,24 +5,41 @@ export type LlmModelTier = "fast" | "reasoning";
 
 export interface UnifiedLlmConfig {
   activeProvider: LlmProviderId;
-  // DeepSeek Official (primary default)
+  // DeepSeek Official (auto-fallback & secondary workhorse)
   deepseekApiKey: string;
   deepseekBaseUrl: string;
   deepseekFastModel: string;
   deepseekReasoningModel: string;
-  // Gemini API (secondary with strict monthly $10 credit guardrail)
+  // Gemini API (primary analysis engine with strict monthly $10 guardrail)
   geminiApiKey: string;
   geminiBaseUrl: string;
   geminiFastModel: string;
   geminiReasoningModel: string;
   geminiMonthlyBudgetUsd: number;
   autoFallbackToDeepSeek: boolean;
+  enableGoogleSearchGrounding: boolean;
   // Optional Custom OpenAI-compatible gateway
   customApiKey: string;
   customBaseUrl: string;
   customModel: string;
   // Transport
   useEdgeProxyFallback: boolean;
+}
+
+export interface ManagedLlmKeyStatus {
+  checked: boolean;
+  deepseekManaged: boolean;
+  geminiManaged: boolean;
+}
+
+export interface GeminiGroundedResult {
+  content: string;
+  modelUsed: string;
+  citations: Array<{ title: string; url: string }>;
+  searchQueries: string[];
+  promptTokens: number;
+  completionTokens: number;
+  estimatedUsd: number;
 }
 
 export interface MonthlyProviderUsage {
@@ -59,26 +76,33 @@ export interface LlmCallResult {
   fallbackNotice?: string;
 }
 
-const LLM_CONFIG_STORAGE_KEY = "meridian_llm_config_v1";
+const LLM_CONFIG_STORAGE_KEY = "meridian_llm_config_v2";
+const LEGACY_V1_CONFIG_STORAGE_KEY = "meridian_llm_config_v1";
 const LLM_USAGE_STORAGE_KEY = "meridian_llm_usage_v1";
 const LEGACY_DEEPSEEK_STORAGE_KEY = "meridian_deepseek_review_cfg_v1";
 export const LLM_CONFIG_CHANGED_EVENT = "meridian:llm-config-changed";
 
 export const DEEPSEEK_OFFICIAL_BASE_URL = "https://api.deepseek.com/v1";
 export const GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+export const GEMINI_INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 
 export const DEEPSEEK_MODEL_OPTIONS = [
-  { id: "deepseek-chat", label: "deepseek-chat（DeepSeek V3 官方标准 · 推荐主力）" },
+  { id: "deepseek-chat", label: "deepseek-chat（DeepSeek V3 官方标准 · 自动兜底主力）" },
   { id: "deepseek-reasoner", label: "deepseek-reasoner（DeepSeek R1 深度推理）" },
 ] as const;
 
 export const GEMINI_MODEL_OPTIONS = [
-  { id: "gemini-2.5-flash", label: "gemini-2.5-flash（均衡高性价比 · 约 $0.30/$2.50 per 1M）" },
-  { id: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite（极致省预算 · 约 $0.10/$0.40 per 1M）" },
+  { id: "gemini-4-neon", label: "gemini-4-neon（最新旗舰 · 联网分析首选 · $3/$15 per 1M）" },
+  { id: "gemini-4-hydrogen", label: "gemini-4-hydrogen（高速均衡 · 省预算联网备选）" },
+  { id: "gemini-2.5-flash", label: "gemini-2.5-flash（轻量兼容 · $0.30/$2.50 per 1M）" },
+  { id: "gemini-2.5-flash-lite", label: "gemini-2.5-flash-lite（极省预算 · $0.10/$0.40 per 1M）" },
 ] as const;
 
-/** Conservative upper-bound USD per 1M tokens so spend tracking never under-reports budget usage */
+/** Official/conservative upper-bound USD per 1M tokens so spend tracking never under-reports budget usage */
 const MODEL_PRICE_PER_1M: Record<string, { input: number; output: number }> = {
+  "gemini-4-neon": { input: 3.0, output: 15.0 },
+  "gemini-4-carbon": { input: 3.0, output: 15.0 },
+  "gemini-4-hydrogen": { input: 0.5, output: 3.0 },
   "deepseek-chat": { input: 0.28, output: 0.42 },
   "deepseek-reasoner": { input: 0.55, output: 2.19 },
   "gemini-2.5-flash-lite": { input: 0.1, output: 0.4 },
@@ -86,6 +110,39 @@ const MODEL_PRICE_PER_1M: Record<string, { input: number; output: number }> = {
   "gemini-2.5-pro": { input: 1.25, output: 10.0 },
   "gemini-2.0-flash": { input: 0.1, output: 0.4 },
 };
+
+let managedStatusCache: ManagedLlmKeyStatus = {
+  checked: false,
+  deepseekManaged: false,
+  geminiManaged: false,
+};
+
+export function getManagedLlmKeyStatus(): ManagedLlmKeyStatus {
+  return { ...managedStatusCache };
+}
+
+export async function refreshManagedLlmStatus(): Promise<ManagedLlmKeyStatus> {
+  const apiBase = getApiBase();
+  if (!apiBase) return { ...managedStatusCache };
+  try {
+    const resp = await fetch(`${apiBase}/api/llm/status`, { cache: "no-store" });
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        deepseek_managed?: boolean;
+        gemini_managed?: boolean;
+      };
+      managedStatusCache = {
+        checked: true,
+        deepseekManaged: Boolean(data.deepseek_managed),
+        geminiManaged: Boolean(data.gemini_managed),
+      };
+      emitConfigChanged();
+    }
+  } catch {
+    // ignore offline/static mode
+  }
+  return { ...managedStatusCache };
+}
 
 function currentMonthKey(): string {
   const d = new Date();
@@ -117,17 +174,18 @@ function emitConfigChanged(): void {
 
 export function getDefaultLlmConfig(): UnifiedLlmConfig {
   return {
-    activeProvider: "deepseek",
+    activeProvider: "gemini",
     deepseekApiKey: "",
     deepseekBaseUrl: DEEPSEEK_OFFICIAL_BASE_URL,
     deepseekFastModel: "deepseek-chat",
     deepseekReasoningModel: "deepseek-reasoner",
     geminiApiKey: "",
     geminiBaseUrl: GEMINI_OPENAI_BASE_URL,
-    geminiFastModel: "gemini-2.5-flash-lite",
-    geminiReasoningModel: "gemini-2.5-flash",
+    geminiFastModel: "gemini-4-neon",
+    geminiReasoningModel: "gemini-4-neon",
     geminiMonthlyBudgetUsd: 10,
     autoFallbackToDeepSeek: true,
+    enableGoogleSearchGrounding: true,
     customApiKey: "",
     customBaseUrl: "",
     customModel: "deepseek-chat",
@@ -157,9 +215,9 @@ export function loadUnifiedLlmConfig(): UnifiedLlmConfig {
         .replace(/\/+$/, "");
       return {
         activeProvider:
-          parsed.activeProvider === "gemini" || parsed.activeProvider === "custom"
+          parsed.activeProvider === "deepseek" || parsed.activeProvider === "custom"
             ? parsed.activeProvider
-            : "deepseek",
+            : "gemini",
         deepseekApiKey: typeof parsed.deepseekApiKey === "string" ? parsed.deepseekApiKey.trim() : "",
         deepseekBaseUrl,
         deepseekFastModel: sanitizeDeepSeekModel(
@@ -182,12 +240,56 @@ export function loadUnifiedLlmConfig(): UnifiedLlmConfig {
             : 10,
         autoFallbackToDeepSeek:
           typeof parsed.autoFallbackToDeepSeek === "boolean" ? parsed.autoFallbackToDeepSeek : true,
+        enableGoogleSearchGrounding:
+          typeof parsed.enableGoogleSearchGrounding === "boolean"
+            ? parsed.enableGoogleSearchGrounding
+            : true,
         customApiKey: typeof parsed.customApiKey === "string" ? parsed.customApiKey.trim() : "",
         customBaseUrl: (parsed.customBaseUrl || "").trim().replace(/\/+$/, ""),
         customModel: (parsed.customModel || defaults.customModel).trim(),
         useEdgeProxyFallback:
           typeof parsed.useEdgeProxyFallback === "boolean" ? parsed.useEdgeProxyFallback : true,
       };
+    }
+
+    // One-time migration from v1 config: preserve user API keys while activating Gemini 4 Neon primary + $10 DeepSeek fallback
+    const v1Raw = localStorage.getItem(LEGACY_V1_CONFIG_STORAGE_KEY);
+    if (v1Raw) {
+      const parsed = JSON.parse(v1Raw) as Partial<UnifiedLlmConfig>;
+      const deepseekBaseUrl = (parsed.deepseekBaseUrl || defaults.deepseekBaseUrl)
+        .trim()
+        .replace(/\/+$/, "");
+      const migrated: UnifiedLlmConfig = {
+        ...defaults,
+        activeProvider: "gemini",
+        deepseekApiKey: typeof parsed.deepseekApiKey === "string" ? parsed.deepseekApiKey.trim() : "",
+        deepseekBaseUrl,
+        deepseekFastModel: sanitizeDeepSeekModel(
+          parsed.deepseekFastModel || "deepseek-chat",
+          deepseekBaseUrl
+        ),
+        deepseekReasoningModel: sanitizeDeepSeekModel(
+          parsed.deepseekReasoningModel || "deepseek-reasoner",
+          deepseekBaseUrl
+        ),
+        geminiApiKey: typeof parsed.geminiApiKey === "string" ? parsed.geminiApiKey.trim() : "",
+        geminiBaseUrl: (parsed.geminiBaseUrl || defaults.geminiBaseUrl).trim().replace(/\/+$/, ""),
+        geminiFastModel: "gemini-4-neon",
+        geminiReasoningModel: "gemini-4-neon",
+        geminiMonthlyBudgetUsd:
+          typeof parsed.geminiMonthlyBudgetUsd === "number" && parsed.geminiMonthlyBudgetUsd > 0
+            ? parsed.geminiMonthlyBudgetUsd
+            : 10,
+        autoFallbackToDeepSeek: true,
+        enableGoogleSearchGrounding: true,
+        customApiKey: typeof parsed.customApiKey === "string" ? parsed.customApiKey.trim() : "",
+        customBaseUrl: (parsed.customBaseUrl || "").trim().replace(/\/+$/, ""),
+        customModel: (parsed.customModel || "deepseek-chat").trim(),
+        useEdgeProxyFallback:
+          typeof parsed.useEdgeProxyFallback === "boolean" ? parsed.useEdgeProxyFallback : true,
+      };
+      saveUnifiedLlmConfig(migrated);
+      return migrated;
     }
 
     // One-time seamless migration from legacy Storyboard DeepSeek config
@@ -238,12 +340,16 @@ export function saveUnifiedLlmConfig(cfg: UnifiedLlmConfig): void {
       deepseekReasoningModel: sanitizeDeepSeekModel(cfg.deepseekReasoningModel, deepseekBaseUrl),
       geminiApiKey: cfg.geminiApiKey.trim(),
       geminiBaseUrl: (cfg.geminiBaseUrl || GEMINI_OPENAI_BASE_URL).trim().replace(/\/+$/, ""),
-      geminiFastModel: (cfg.geminiFastModel || "gemini-2.5-flash-lite").trim(),
-      geminiReasoningModel: (cfg.geminiReasoningModel || "gemini-2.5-flash").trim(),
+      geminiFastModel: (cfg.geminiFastModel || "gemini-4-neon").trim(),
+      geminiReasoningModel: (cfg.geminiReasoningModel || "gemini-4-neon").trim(),
       geminiMonthlyBudgetUsd: Math.min(
         500,
         Math.max(0.5, Number((cfg.geminiMonthlyBudgetUsd || 10).toFixed(2)))
       ),
+      enableGoogleSearchGrounding:
+        typeof cfg.enableGoogleSearchGrounding === "boolean"
+          ? cfg.enableGoogleSearchGrounding
+          : true,
       customApiKey: cfg.customApiKey.trim(),
       customBaseUrl: cfg.customBaseUrl.trim().replace(/\/+$/, ""),
       customModel: (cfg.customModel || "deepseek-chat").trim(),
@@ -348,10 +454,18 @@ export function getGeminiBudgetStatus(cfg = loadUnifiedLlmConfig()): {
   return { spentUsd, budgetUsd, remainingUsd, usedPct, level };
 }
 
+function hasDeepSeekAvailable(cfg: UnifiedLlmConfig): boolean {
+  return Boolean(cfg.deepseekApiKey.trim() || managedStatusCache.deepseekManaged);
+}
+
+function hasGeminiAvailable(cfg: UnifiedLlmConfig): boolean {
+  return Boolean(cfg.geminiApiKey.trim() || managedStatusCache.geminiManaged);
+}
+
 export function isLlmConfigured(cfg = loadUnifiedLlmConfig()): boolean {
-  if (cfg.activeProvider === "deepseek") return Boolean(cfg.deepseekApiKey.trim());
+  if (cfg.activeProvider === "deepseek") return hasDeepSeekAvailable(cfg);
   if (cfg.activeProvider === "gemini") {
-    return Boolean(cfg.geminiApiKey.trim() || (cfg.autoFallbackToDeepSeek && cfg.deepseekApiKey.trim()));
+    return hasGeminiAvailable(cfg) || Boolean(cfg.autoFallbackToDeepSeek && hasDeepSeekAvailable(cfg));
   }
   return Boolean(cfg.customApiKey.trim() && cfg.customBaseUrl.trim());
 }
@@ -364,7 +478,7 @@ export function getLlmStatusSummary(cfg = loadUnifiedLlmConfig()): {
   budgetWarn: boolean;
 } {
   if (cfg.activeProvider === "deepseek") {
-    const ok = Boolean(cfg.deepseekApiKey.trim());
+    const ok = hasDeepSeekAvailable(cfg);
     return {
       configured: ok,
       provider: "deepseek",
@@ -375,14 +489,26 @@ export function getLlmStatusSummary(cfg = loadUnifiedLlmConfig()): {
   }
   if (cfg.activeProvider === "gemini") {
     const budget = getGeminiBudgetStatus(cfg);
-    const ok = Boolean(cfg.geminiApiKey.trim());
+    const geminiOk = hasGeminiAvailable(cfg);
+    const deepseekOk = hasDeepSeekAvailable(cfg);
+    if (budget.level === "exceeded" && cfg.autoFallbackToDeepSeek && deepseekOk) {
+      return {
+        configured: true,
+        provider: "deepseek",
+        badgeText: `已切 DeepSeek (Gemini $${budget.spentUsd.toFixed(1)}/$${budget.budgetUsd.toFixed(0)})`,
+        modelName: cfg.deepseekFastModel,
+        budgetWarn: true,
+      };
+    }
     return {
-      configured: ok || Boolean(cfg.autoFallbackToDeepSeek && cfg.deepseekApiKey.trim()),
-      provider: "gemini",
-      badgeText: ok
-        ? `Gemini $${budget.spentUsd.toFixed(2)}/$${budget.budgetUsd.toFixed(0)}`
-        : "配置 AI 引擎",
-      modelName: cfg.geminiReasoningModel,
+      configured: geminiOk || Boolean(cfg.autoFallbackToDeepSeek && deepseekOk),
+      provider: geminiOk ? "gemini" : "deepseek",
+      badgeText: geminiOk
+        ? `Neon $${budget.spentUsd.toFixed(2)}/$${budget.budgetUsd.toFixed(0)}`
+        : deepseekOk
+          ? "DeepSeek 兜底"
+          : "配置 AI 引擎",
+      modelName: geminiOk ? cfg.geminiFastModel : cfg.deepseekFastModel,
       budgetWarn: budget.level !== "ok",
     };
   }
@@ -410,6 +536,7 @@ function resolveExecutionTarget(
   provider: LlmProviderId;
   endpoint: string;
   apiKey: string;
+  useManagedProxyOnly: boolean;
   model: string;
   fallbackNotice?: string;
 } {
@@ -419,24 +546,25 @@ function resolveExecutionTarget(
   if (provider === "gemini") {
     const budget = getGeminiBudgetStatus(cfg);
     if (budget.level === "exceeded") {
-      if (cfg.autoFallbackToDeepSeek && cfg.deepseekApiKey.trim()) {
+      if (cfg.autoFallbackToDeepSeek && hasDeepSeekAvailable(cfg)) {
         provider = "deepseek";
-        fallbackNotice = `Gemini 本月估算支出已达 $${budget.spentUsd.toFixed(2)} / $${budget.budgetUsd.toFixed(2)} 赠金上限，已自动切换至 DeepSeek 官方 API 继续执行。`;
+        fallbackNotice = `Gemini 本月估算支出已达 $${budget.spentUsd.toFixed(2)} / $${budget.budgetUsd.toFixed(2)} 上限，已自动切换至 DeepSeek 官方 API 继续执行。`;
       } else {
         throw new Error(
-          `Gemini API 本月估算支出已达 $${budget.spentUsd.toFixed(2)} / $${budget.budgetUsd.toFixed(2)} 预算上限，已自动熔断。请切换到 DeepSeek 官方 API，或在「AI 引擎设置」中确认预算。`
+          `Gemini API 本月估算支出已达 $${budget.spentUsd.toFixed(2)} / $${budget.budgetUsd.toFixed(2)} 预算上限，已自动熔断。请配置 DeepSeek 官方 API Key 实现自动切换。`
         );
       }
-    } else if (!cfg.geminiApiKey.trim() && cfg.autoFallbackToDeepSeek && cfg.deepseekApiKey.trim()) {
+    } else if (!hasGeminiAvailable(cfg) && cfg.autoFallbackToDeepSeek && hasDeepSeekAvailable(cfg)) {
       provider = "deepseek";
-      fallbackNotice = "未配置 Gemini API Key，已自动回退至 DeepSeek 官方 API。";
+      fallbackNotice = "尚未配置 Gemini API Key，已自动切换至 DeepSeek 官方 API。";
     }
   }
 
   if (provider === "deepseek") {
     const apiKey = cfg.deepseekApiKey.trim();
-    if (!apiKey) {
-      throw new Error("尚未配置 DeepSeek 官方 API Key，请点击顶部「AI 引擎」按钮填写（仅存本机浏览器）。");
+    const useManagedProxyOnly = !apiKey && managedStatusCache.deepseekManaged;
+    if (!apiKey && !useManagedProxyOnly) {
+      throw new Error("尚未配置 DeepSeek 官方 API Key，请点击顶部「AI 引擎」按钮填写或配置云端托管密钥。");
     }
     const base = cfg.deepseekBaseUrl || DEEPSEEK_OFFICIAL_BASE_URL;
     const rawModel =
@@ -447,6 +575,7 @@ function resolveExecutionTarget(
       provider: "deepseek",
       endpoint: resolveChatEndpoint(base),
       apiKey,
+      useManagedProxyOnly,
       model: sanitizeDeepSeekModel(rawModel, base),
       fallbackNotice,
     };
@@ -454,18 +583,20 @@ function resolveExecutionTarget(
 
   if (provider === "gemini") {
     const apiKey = cfg.geminiApiKey.trim();
-    if (!apiKey) {
-      throw new Error("尚未配置 Gemini API Key，请点击顶部「AI 引擎」按钮填写。");
+    const useManagedProxyOnly = !apiKey && managedStatusCache.geminiManaged;
+    if (!apiKey && !useManagedProxyOnly) {
+      throw new Error("尚未配置 Gemini API Key，请点击顶部「AI 引擎」按钮填写或配置云端托管密钥。");
     }
     const base = cfg.geminiBaseUrl || GEMINI_OPENAI_BASE_URL;
     const model =
       modelOverride ||
       (tier === "reasoning" ? cfg.geminiReasoningModel : cfg.geminiFastModel) ||
-      "gemini-2.5-flash";
+      "gemini-4-neon";
     return {
       provider: "gemini",
       endpoint: resolveChatEndpoint(base),
       apiKey,
+      useManagedProxyOnly,
       model,
       fallbackNotice,
     };
@@ -480,6 +611,7 @@ function resolveExecutionTarget(
     provider: "custom",
     endpoint: resolveChatEndpoint(base),
     apiKey,
+    useManagedProxyOnly: false,
     model: modelOverride || cfg.customModel || "deepseek-chat",
     fallbackNotice,
   };
@@ -512,12 +644,15 @@ async function postOpenAiCompatible(params: {
   }
 
   const body = params.bodyWrapper ? params.bodyWrapper(payload) : payload;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (params.apiKey) {
+    headers.Authorization = `Bearer ${params.apiKey}`;
+  }
   const resp = await fetch(params.endpoint, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${params.apiKey}`,
-    },
+    headers,
     body: JSON.stringify(body),
   });
 
@@ -556,6 +691,79 @@ async function postOpenAiCompatible(params: {
   return { content, promptTokens, completionTokens };
 }
 
+function isQuotaOrBillingError(msg: string): boolean {
+  return /HTTP\s*(402|403|429)|quota|billing|resource_exhausted|rate\s*limit|free\s*tier|credit|exceeded/i.test(
+    msg
+  );
+}
+
+async function executeTargetChat(
+  target: ReturnType<typeof resolveExecutionTarget>,
+  cfg: UnifiedLlmConfig,
+  options: {
+    systemPrompt: string;
+    userPrompt: string;
+    temperature: number;
+    jsonMode: boolean;
+    maxTokens?: number;
+  }
+): Promise<{ content: string; promptTokens: number; completionTokens: number }> {
+  const apiBase = getApiBase();
+  if (target.useManagedProxyOnly) {
+    if (!apiBase) {
+      throw new Error("未配置本地 API Key，且当前未连接 Edge 代理服务。");
+    }
+    return postOpenAiCompatible({
+      endpoint: `${apiBase}/api/llm/chat`,
+      apiKey: "",
+      model: target.model,
+      systemPrompt: options.systemPrompt,
+      userPrompt: options.userPrompt,
+      temperature: options.temperature,
+      jsonMode: options.jsonMode,
+      maxTokens: options.maxTokens,
+      bodyWrapper: (payload) => ({
+        ...payload,
+        upstream_url: target.endpoint,
+      }),
+    });
+  }
+
+  try {
+    return await postOpenAiCompatible({
+      endpoint: target.endpoint,
+      apiKey: target.apiKey,
+      model: target.model,
+      systemPrompt: options.systemPrompt,
+      userPrompt: options.userPrompt,
+      temperature: options.temperature,
+      jsonMode: options.jsonMode,
+      maxTokens: options.maxTokens,
+    });
+  } catch (directErr) {
+    const msg = directErr instanceof Error ? directErr.message : String(directErr);
+    const isNetworkError =
+      /failed to fetch|networkerror|load failed|cors/i.test(msg) && cfg.useEdgeProxyFallback;
+    if (!isNetworkError || !apiBase) {
+      throw directErr;
+    }
+    return postOpenAiCompatible({
+      endpoint: `${apiBase}/api/llm/chat`,
+      apiKey: target.apiKey,
+      model: target.model,
+      systemPrompt: options.systemPrompt,
+      userPrompt: options.userPrompt,
+      temperature: options.temperature,
+      jsonMode: options.jsonMode,
+      maxTokens: options.maxTokens,
+      bodyWrapper: (payload) => ({
+        ...payload,
+        upstream_url: target.endpoint,
+      }),
+    });
+  }
+}
+
 export async function callUnifiedLlmChat(options: LlmCallOptions): Promise<LlmCallResult> {
   const baseCfg = loadUnifiedLlmConfig();
   const cfg: UnifiedLlmConfig = options.configOverride
@@ -565,7 +773,7 @@ export async function callUnifiedLlmChat(options: LlmCallOptions): Promise<LlmCa
   const temperature = options.temperature ?? 0.4;
   const jsonMode = Boolean(options.jsonMode);
 
-  const target = resolveExecutionTarget(
+  let target = resolveExecutionTarget(
     cfg,
     tier,
     options.providerOverride,
@@ -574,38 +782,38 @@ export async function callUnifiedLlmChat(options: LlmCallOptions): Promise<LlmCa
 
   let rawResult: { content: string; promptTokens: number; completionTokens: number };
   try {
-    rawResult = await postOpenAiCompatible({
-      endpoint: target.endpoint,
-      apiKey: target.apiKey,
-      model: target.model,
+    rawResult = await executeTargetChat(target, cfg, {
       systemPrompt: options.systemPrompt,
       userPrompt: options.userPrompt,
       temperature,
       jsonMode,
       maxTokens: options.maxTokens,
     });
-  } catch (directErr) {
-    const msg = directErr instanceof Error ? directErr.message : String(directErr);
-    const isNetworkError =
-      /failed to fetch|networkerror|load failed|cors/i.test(msg) && cfg.useEdgeProxyFallback;
-    const apiBase = getApiBase();
-    if (!isNetworkError || !apiBase) {
-      throw directErr;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    // Automatic runtime failover from Gemini -> DeepSeek on quota / billing / free-tier / network errors
+    if (
+      target.provider === "gemini" &&
+      !options.providerOverride &&
+      cfg.autoFallbackToDeepSeek &&
+      hasDeepSeekAvailable(cfg) &&
+      (isQuotaOrBillingError(msg) || /failed to fetch|networkerror|HTTP 5\d\d/i.test(msg))
+    ) {
+      const dsTarget = resolveExecutionTarget(cfg, tier, "deepseek");
+      rawResult = await executeTargetChat(dsTarget, cfg, {
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature,
+        jsonMode,
+        maxTokens: options.maxTokens,
+      });
+      target = {
+        ...dsTarget,
+        fallbackNotice: `Gemini 调用受限（${msg.slice(0, 80)}），已自动无缝切换至 DeepSeek 官方 API。`,
+      };
+    } else {
+      throw err;
     }
-    rawResult = await postOpenAiCompatible({
-      endpoint: `${apiBase}/api/llm/chat`,
-      apiKey: target.apiKey,
-      model: target.model,
-      systemPrompt: options.systemPrompt,
-      userPrompt: options.userPrompt,
-      temperature,
-      jsonMode,
-      maxTokens: options.maxTokens,
-      bodyWrapper: (payload) => ({
-        ...payload,
-        upstream_url: target.endpoint,
-      }),
-    });
   }
 
   const estimatedUsd = estimateCallCostUsd(
@@ -623,6 +831,155 @@ export async function callUnifiedLlmChat(options: LlmCallOptions): Promise<LlmCa
     completionTokens: rawResult.completionTokens,
     estimatedUsd,
     fallbackNotice: target.fallbackNotice,
+  };
+}
+
+/**
+ * Call Gemini official Interactions API (v1beta/interactions) with native Google Search Grounding.
+ * Strictly respects the $10/month Gemini budget cap and records exact token spend.
+ */
+export async function callGeminiGroundedInteraction(params: {
+  systemInstruction: string;
+  input: string;
+  model?: string;
+  thinkingLevel?: "low" | "medium" | "high";
+  enableSearch?: boolean;
+}): Promise<GeminiGroundedResult | null> {
+  const cfg = loadUnifiedLlmConfig();
+  if (!cfg.enableGoogleSearchGrounding && params.enableSearch !== true) return null;
+  if (!hasGeminiAvailable(cfg)) return null;
+
+  const budget = getGeminiBudgetStatus(cfg);
+  if (budget.level === "exceeded") return null;
+
+  const model = (params.model || cfg.geminiFastModel || "gemini-4-neon").trim();
+  const payload: Record<string, unknown> = {
+    model,
+    system_instruction: params.systemInstruction,
+    input: params.input,
+  };
+  if (params.enableSearch !== false) {
+    payload.tools = [{ type: "google_search" }];
+  }
+  if (/gemini-4/i.test(model)) {
+    payload.generation_config = {
+      thinking_level: params.thinkingLevel || "low",
+    };
+  }
+
+  const localKey = cfg.geminiApiKey.trim();
+  const apiBase = getApiBase();
+
+  const sendVia = async (url: string, keyHeader: string): Promise<any> => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "Api-Revision": "2026-05-20",
+    };
+    if (keyHeader) {
+      headers["x-goog-api-key"] = keyHeader;
+    }
+    const resp = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}: ${text.slice(0, 220)}`);
+    }
+    return JSON.parse(text);
+  };
+
+  let data: any;
+  if (localKey) {
+    try {
+      data = await sendVia(GEMINI_INTERACTIONS_URL, localKey);
+    } catch (directErr) {
+      const msg = directErr instanceof Error ? directErr.message : String(directErr);
+      if (
+        cfg.useEdgeProxyFallback &&
+        apiBase &&
+        /failed to fetch|networkerror|load failed|cors/i.test(msg)
+      ) {
+        data = await sendVia(`${apiBase}/api/llm/gemini-interactions`, localKey);
+      } else {
+        throw directErr;
+      }
+    }
+  } else if (managedStatusCache.geminiManaged && apiBase) {
+    data = await sendVia(`${apiBase}/api/llm/gemini-interactions`, "");
+  } else {
+    return null;
+  }
+
+  const textParts: string[] = [];
+  const citations: Array<{ title: string; url: string }> = [];
+  const searchQueries: string[] = [];
+  const seenUrls = new Set<string>();
+
+  const collectContentBlock = (blk: any) => {
+    if (!blk || typeof blk !== "object") return;
+    if (typeof blk.text === "string" && blk.text.trim()) {
+      textParts.push(blk.text);
+    }
+    if (Array.isArray(blk.annotations)) {
+      for (const ann of blk.annotations) {
+        const u = String(ann?.url || ann?.uri || "").trim();
+        if (u && !seenUrls.has(u)) {
+          seenUrls.add(u);
+          citations.push({
+            title: String(ann?.title || u).trim(),
+            url: u,
+          });
+        }
+      }
+    }
+  };
+
+  const steps = Array.isArray(data?.steps) ? data.steps : [];
+  for (const step of steps) {
+    if (step?.type === "google_search_call" && Array.isArray(step?.arguments?.queries)) {
+      for (const q of step.arguments.queries) {
+        if (typeof q === "string" && q.trim()) searchQueries.push(q.trim());
+      }
+    }
+    if (step?.type === "model_output" && Array.isArray(step?.content)) {
+      for (const blk of step.content) collectContentBlock(blk);
+    }
+  }
+
+  // Also support legacy/flat outputs array if returned
+  if (textParts.length === 0 && Array.isArray(data?.outputs)) {
+    for (const out of data.outputs) {
+      if (out?.type === "text") collectContentBlock(out);
+    }
+  }
+
+  const content = textParts.join("\n").trim();
+  if (!content) return null;
+
+  const usage = data?.usage || {};
+  const promptTokens =
+    Number(usage.total_input_tokens || usage.input_tokens || 0) ||
+    estimateTokenCountFallback(`${params.systemInstruction}\n${params.input}`);
+  const outputOnly = Number(usage.total_output_tokens || usage.output_tokens || 0);
+  const thoughtTokens = Number(usage.total_thought_tokens || usage.thought_tokens || 0);
+  const completionTokens =
+    outputOnly + thoughtTokens > 0
+      ? outputOnly + thoughtTokens
+      : estimateTokenCountFallback(content);
+
+  const estimatedUsd = estimateCallCostUsd(model, promptTokens, completionTokens);
+  recordMonthlyUsage("gemini", promptTokens, completionTokens, estimatedUsd);
+
+  return {
+    content,
+    modelUsed: model,
+    citations,
+    searchQueries,
+    promptTokens,
+    completionTokens,
+    estimatedUsd,
   };
 }
 

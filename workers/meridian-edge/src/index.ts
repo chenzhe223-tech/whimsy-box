@@ -25,7 +25,7 @@ interface RawItem {
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization, x-goog-api-key, Api-Revision",
   "Content-Type": "application/json; charset=utf-8",
 };
 
@@ -313,6 +313,7 @@ function decodeXmlEntities(text: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -671,12 +672,219 @@ interface WorkerEnv {
 
 const ALLOWED_LLM_UPSTREAMS: Record<string, string[]> = {
   "api.deepseek.com": ["/v1/chat/completions", "/chat/completions"],
-  "generativelanguage.googleapis.com": ["/v1beta/openai/chat/completions"],
+  "generativelanguage.googleapis.com": [
+    "/v1beta/openai/chat/completions",
+    "/v1beta/interactions",
+  ],
   "api.openai.com": ["/v1/chat/completions"],
   "openrouter.ai": ["/api/v1/chat/completions"],
 };
 
 const MAX_LLM_BODY_BYTES = 160_000;
+
+interface NewsFactArticle {
+  title: string;
+  source: string;
+  published_at: string;
+  url: string;
+  snippet: string;
+  excerpt: string;
+}
+
+function parseNewsRssXml(xml: string, fallbackSource: string): NewsFactArticle[] {
+  const results: NewsFactArticle[] = [];
+  const itemMatches = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+  for (const block of itemMatches.slice(0, 10)) {
+    const titleRaw = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
+    const linkRaw = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] || "";
+    const descRaw = block.match(/<description[^>]*>([\s\S]*?)<\/description>/i)?.[1] || "";
+    const pubRaw = block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1] || "";
+    const srcRaw =
+      block.match(/<source[^>]*>([\s\S]*?)<\/source>/i)?.[1] ||
+      block.match(/<News:Source[^>]*>([\s\S]*?)<\/News:Source>/i)?.[1] ||
+      fallbackSource;
+    const title = decodeXmlEntities(titleRaw);
+    const url = decodeXmlEntities(linkRaw);
+    const snippet = decodeXmlEntities(descRaw).slice(0, 360);
+    if (!title) continue;
+    results.push({
+      title,
+      source: decodeXmlEntities(srcRaw) || fallbackSource,
+      published_at: decodeXmlEntities(pubRaw),
+      url,
+      snippet,
+      excerpt: "",
+    });
+  }
+  return results;
+}
+
+async function fetchTextWithTimeout(url: string, timeoutMs = 4500): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      redirect: "follow",
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+      },
+    });
+    if (!resp.ok) return "";
+    return await resp.text();
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractReadableExcerpt(html: string): string {
+  if (!html) return "";
+  const cleaned = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<nav[\s\S]*?<\/nav>/gi, " ")
+    .replace(/<footer[\s\S]*?<\/footer>/gi, " ");
+  const paras: string[] = [];
+  const pMatches = cleaned.match(/<p[^>]*>[\s\S]*?<\/p>/gi) || [];
+  for (const p of pMatches) {
+    const text = decodeXmlEntities(p);
+    if (text.length < 24 || text.length > 420) continue;
+    if (/版权所有|违法和不良信息|ICP备|下载客户端|扫码关注|责任编辑|免责声明/.test(text)) continue;
+    paras.push(text);
+  }
+  if (paras.length === 0) return "";
+  // Prioritize paragraphs containing numbers, percentages, metrics, or policy terms
+  const scored = paras.map((text, idx) => {
+    const hasNum = /\d+(\.\d+)?(%|万|亿|元|项|家|倍|年|月|日|吨|公里|人次)/.test(text) ? 3 : 0;
+    const earlyBonus = idx < 5 ? 1.5 : 0;
+    return { text, idx, score: hasNum + earlyBonus };
+  });
+  const top = scored
+    .sort((a, b) => b.score - a.score || a.idx - b.idx)
+    .slice(0, 5)
+    .sort((a, b) => a.idx - b.idx)
+    .map((x) => x.text);
+  return top.join("\n").slice(0, 950);
+}
+
+async function researchPublicFacts(
+  query: string,
+  extraUrls: string[] = []
+): Promise<{ query: string; fetched_at: string; articles: NewsFactArticle[]; sources_checked: string[] }> {
+  const cleanQ = query.trim().slice(0, 120);
+  const nowIso = new Date().toISOString();
+  const sourcesChecked: string[] = [];
+  const [bingXml, googleXml] = await Promise.all([
+    fetchTextWithTimeout(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(cleanQ)}&format=rss&mkt=zh-CN`,
+      5000
+    ),
+    fetchTextWithTimeout(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+      5000
+    ),
+  ]);
+
+  const combined: NewsFactArticle[] = [];
+  if (bingXml) {
+    sourcesChecked.push("bing_news_rss");
+    combined.push(...parseNewsRssXml(bingXml, "Bing News"));
+  }
+  if (googleXml) {
+    sourcesChecked.push("google_news_rss");
+    combined.push(...parseNewsRssXml(googleXml, "Google News"));
+  }
+
+  // Deduplicate by normalized title prefix
+  const seen = new Set<string>();
+  const unique: NewsFactArticle[] = [];
+  for (const art of combined) {
+    const key = art.title.replace(/[\s\-_|·，。！？「」【】]/g, "").slice(0, 20).toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(art);
+    if (unique.length >= 8) break;
+  }
+
+  // Enrich up to 3 direct readable URLs (either from search or extraUrls)
+  const candidateUrls: Array<{ idx: number; url: string }> = [];
+  unique.forEach((a, idx) => {
+    if (
+      a.url &&
+      /^https?:\/\//i.test(a.url) &&
+      !/news\.google\.com\/rss\/articles|s\.weibo\.com|douyin\.com\/search/i.test(a.url)
+    ) {
+      candidateUrls.push({ idx, url: a.url });
+    }
+  });
+
+  await Promise.all(
+    candidateUrls.slice(0, 3).map(async ({ idx, url }) => {
+      let targetUrl = url;
+      try {
+        const u = new URL(url);
+        const unwrapped = u.searchParams.get("url");
+        if (unwrapped && /^https?:\/\//i.test(unwrapped)) {
+          targetUrl = unwrapped;
+        }
+      } catch {
+        // keep original
+      }
+      const html = await fetchTextWithTimeout(targetUrl, 4000);
+      const excerpt = extractReadableExcerpt(html);
+      if (excerpt) {
+        unique[idx].excerpt = excerpt;
+        unique[idx].url = targetUrl;
+      }
+    })
+  );
+
+  // Also attempt extra source URLs passed from Radar items (skip search pages)
+  const cleanExtras = extraUrls
+    .filter(
+      (u) =>
+        typeof u === "string" &&
+        /^https?:\/\//i.test(u) &&
+        !/s\.weibo\.com|douyin\.com\/search|news\.google\.com/i.test(u)
+    )
+    .slice(0, 2);
+  if (cleanExtras.length > 0) {
+    const extraResults = await Promise.all(
+      cleanExtras.map(async (u) => {
+        const html = await fetchTextWithTimeout(u, 4000);
+        const excerpt = extractReadableExcerpt(html);
+        if (!excerpt) return null;
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || cleanQ;
+        return {
+          title: decodeXmlEntities(titleMatch).slice(0, 120),
+          source: new URL(u).hostname.replace(/^www\./, ""),
+          published_at: nowIso,
+          url: u,
+          snippet: excerpt.slice(0, 240),
+          excerpt,
+        } satisfies NewsFactArticle;
+      })
+    );
+    for (const item of extraResults) {
+      if (item) {
+        sourcesChecked.push("direct_url_extract");
+        unique.unshift(item);
+      }
+    }
+  }
+
+  return {
+    query: cleanQ,
+    fetched_at: nowIso,
+    articles: unique.slice(0, 8),
+    sources_checked: Array.from(new Set(sourcesChecked)),
+  };
+}
 
 function resolveAllowedLlmUpstream(raw: unknown): { url: URL; host: string } | null {
   const candidate =
@@ -919,6 +1127,85 @@ export default {
         }
       );
     }
+    if (url.pathname === "/api/llm/status") {
+      return new Response(
+        JSON.stringify({
+          deepseek_managed: Boolean(env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY.trim().length > 8),
+          gemini_managed: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 8),
+        }),
+        { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+      );
+    }
+    if (url.pathname === "/api/research/facts" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { query?: string; urls?: string[] };
+        const q = String(body?.query || "").trim();
+        if (!q) {
+          return new Response(JSON.stringify({ error: "Missing query" }), {
+            status: 400,
+            headers: CORS_HEADERS,
+          });
+        }
+        const data = await researchPublicFacts(q, Array.isArray(body?.urls) ? body.urls : []);
+        return new Response(JSON.stringify(data), {
+          headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: err instanceof Error ? err.message : "Fact research failed",
+            articles: [],
+          }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+    }
+    if (url.pathname === "/api/llm/gemini-interactions" && request.method === "POST") {
+      try {
+        const rawBodyText = await request.text();
+        if (rawBodyText.length > MAX_LLM_BODY_BYTES) {
+          return new Response(
+            JSON.stringify({ error: "Request payload too large (max 160KB)" }),
+            { status: 413, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+          );
+        }
+        const headerKey =
+          (request.headers.get("x-goog-api-key") || "").trim() ||
+          (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+        const apiKey = headerKey.length >= 10 ? headerKey : (env.GEMINI_API_KEY || "").trim();
+        if (!apiKey) {
+          return new Response(
+            JSON.stringify({ error: "Missing Gemini API key (neither client key nor Worker GEMINI_API_KEY secret)" }),
+            { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+          );
+        }
+        const apiRevision = request.headers.get("Api-Revision") || "2026-05-20";
+        const upstreamResp = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/interactions",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+              "Api-Revision": apiRevision,
+            },
+            body: rawBodyText,
+          }
+        );
+        const respText = await upstreamResp.text();
+        return new Response(respText, {
+          status: upstreamResp.status,
+          headers: { ...CORS_HEADERS, "Cache-Control": "no-store" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: err instanceof Error ? err.message : "Gemini interactions proxy failed",
+          }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+    }
     if (
       (url.pathname === "/api/llm/chat" || url.pathname === "/api/deepseek/review") &&
       request.method === "POST"
@@ -1008,6 +1295,10 @@ export default {
             "/api/douyin/radar",
             "/api/wechat/resolve",
             "/api/collect/run",
+            "/api/llm/status",
+            "/api/llm/chat",
+            "/api/llm/gemini-interactions",
+            "/api/research/facts",
           ],
         }),
         { headers: CORS_HEADERS }

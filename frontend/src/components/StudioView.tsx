@@ -52,6 +52,7 @@ import {
   LLM_CONFIG_CHANGED_EVENT,
   getLlmStatusSummary,
 } from "../utils/llmClient";
+import { researchTopicFacts, type FactDossier } from "../utils/factResearcher";
 import {
   NARRATIVE_ARCHETYPE_META,
   inferArchetypeForBrief,
@@ -152,6 +153,10 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
   const [copiedMd, setCopiedMd] = useState(false);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
   const [showStrategyPanel, setShowStrategyPanel] = useState(false);
+  const [sourceNotes, setSourceNotes] = useState("");
+  const [showSourceNotesBox, setShowSourceNotesBox] = useState(false);
+  const [researchingFacts, setResearchingFacts] = useState(false);
+  const [factDossier, setFactDossier] = useState<FactDossier | null>(null);
   const [llmStatus, setLlmStatus] = useState(() => getLlmStatusSummary());
   const [customShotsState, setCustomShotsState] = useState<{
     key: string;
@@ -162,6 +167,8 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
     if (!seed) return;
     if (seed.topicTitle) {
       setCustomTopic(seed.topicTitle);
+      setFactDossier(null);
+      setSourceNotes("");
     }
     if (seed.presetFormats && seed.presetFormats.length > 0) {
       setSelectedFormats(seed.presetFormats);
@@ -272,6 +279,31 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
     setVideoCastMode(liveViralProfile.recommendedVideoCast);
   };
 
+  const handleResearchFacts = async () => {
+    const query = customTopic.trim() || pinnedItems[0]?.title || "";
+    if (!query) {
+      setError("请先输入或选中一个热点选题，再执行联网查证。");
+      return;
+    }
+    setResearchingFacts(true);
+    setError("");
+    try {
+      const dossier = await researchTopicFacts({
+        topicTitle: query,
+        matchedItems: pinnedItems,
+        userSourceNotes: sourceNotes,
+      });
+      setFactDossier(dossier);
+      if (dossier.sufficiency === "headline_only") {
+        setShowSourceNotesBox(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setResearchingFacts(false);
+    }
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     const useHashes =
@@ -287,14 +319,18 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
     setGenerating(true);
     setError("");
     try {
+      const targetTitle = customTopic.trim() || pinnedItems[0]?.title || "热点选题";
       const viralNote = buildViralStrategyDirective(
         effectiveViralPriority,
-        customTopic.trim() || pinnedItems[0]?.title || "热点选题",
+        targetTitle,
         liveViralProfile
       );
       const mergedInstruction = [customInstruction.trim(), viralNote]
         .filter(Boolean)
         .join("\n\n");
+
+      const reusableDossier =
+        factDossier && factDossier.query === targetTitle ? factDossier : null;
 
       const brief = await generateDeepBrief({
         cluster_id: seed?.clusterId ?? null,
@@ -302,6 +338,8 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
         custom_topic: customTopic.trim(),
         persona: persona.trim(),
         custom_instruction: mergedInstruction,
+        source_notes: sourceNotes.trim() || undefined,
+        prefetched_dossier: reusableDossier,
         target_tools: AI_HANDOFF_TOOLS.map((t) => t.id),
         content_formats: selectedFormats,
         target_channels: selectedChannels,
@@ -673,7 +711,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
           {onOpenLlmSettings && (
             <button type="button" className="btn btn-sm" onClick={onOpenLlmSettings}>
               <Bot size={12.5} />
-              {llmStatus.configured ? "切换引擎/预算" : "配置 DeepSeek Key"}
+              {llmStatus.configured ? "切换引擎/预算" : "配置 Gemini / DeepSeek Key"}
             </button>
           )}
         </div>
@@ -702,10 +740,125 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
         <input
           className="search-input"
           style={{ paddingLeft: 12, paddingRight: 12 }}
-          placeholder="输入或微调核心议题标题（如：中美具身智能机器人量产竞赛：普通人看懂的 3 个关键信号）"
+          placeholder="输入或微调核心议题标题（如：海南自贸港发布封关一年成绩单）"
           value={customTopic}
           onChange={(e) => setCustomTopic(e.target.value)}
         />
+
+        {/* 实证事实底稿区：先联网查证事实与数据，再生成分镜 */}
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            padding: "9px 12px",
+            borderRadius: 10,
+            background: "var(--bg-subtle)",
+            border: "1px solid var(--line)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+              <strong style={{ color: "var(--ink)" }}>事实底稿（先摆事实、讲数据，再成稿）</strong>
+              {factDossier ? (
+                <span
+                  style={{
+                    fontSize: 11,
+                    padding: "2px 8px",
+                    borderRadius: 999,
+                    fontWeight: 600,
+                    background:
+                      factDossier.sufficiency === "rich"
+                        ? "rgba(16,185,129,0.14)"
+                        : factDossier.sufficiency === "partial"
+                          ? "rgba(37,99,235,0.12)"
+                          : "rgba(245,158,11,0.16)",
+                    color:
+                      factDossier.sufficiency === "rich"
+                        ? "#047857"
+                        : factDossier.sufficiency === "partial"
+                          ? "#1d4ed8"
+                          : "#b45309",
+                  }}
+                >
+                  {factDossier.sufficiency === "rich"
+                    ? `实证充实 · ${factDossier.keyMetrics.length} 项数据 / ${factDossier.sources.length} 信源`
+                    : factDossier.sufficiency === "partial"
+                      ? `部分实证 · ${factDossier.sources.length} 条报道线索`
+                      : "仅标题 · 建议补充原文或数据"}
+                </span>
+              ) : (
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                  生成时将自动联网查证最新报道与核心指标，也可提前预检或粘贴官方通稿
+                </span>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={researchingFacts}
+                onClick={() => void handleResearchFacts()}
+              >
+                <Globe size={12.5} />
+                {researchingFacts ? "正在联网查证数据..." : "先联网查证事实与数据"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setShowSourceNotesBox((v) => !v)}
+              >
+                {showSourceNotesBox ? "收起原文粘贴框" : sourceNotes ? "查看已贴原文" : "+ 粘贴通稿/数据原文"}
+              </button>
+            </div>
+          </div>
+
+          {factDossier && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
+              {factDossier.notice && (
+                <div style={{ color: factDossier.sufficiency === "headline_only" ? "#b45309" : "var(--ink-muted)", fontSize: 11.5 }}>
+                  {factDossier.notice}
+                </div>
+              )}
+              {factDossier.keyMetrics.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {factDossier.keyMetrics.slice(0, 6).map((m, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        fontSize: 11.5,
+                        padding: "3px 8px",
+                        borderRadius: 8,
+                        background: "var(--surface)",
+                        border: "1px solid var(--line)",
+                        color: "var(--ink)",
+                      }}
+                      title={m.context}
+                    >
+                      <strong>{m.label}</strong>：{m.value}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {factDossier.summaryOverview && (
+                <div style={{ color: "var(--ink-secondary)", lineHeight: 1.5 }}>
+                  {factDossier.summaryOverview}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showSourceNotesBox && (
+            <textarea
+              className="search-input"
+              rows={4}
+              style={{ padding: "8px 10px", fontSize: 12, lineHeight: 1.5, resize: "vertical" }}
+              placeholder="可选：直接粘贴官方成绩单全文、发布会核心数据、新闻报道正文，AI 将严格基于这些一手数据写分镜，绝不空谈..."
+              value={sourceNotes}
+              onChange={(e) => setSourceNotes(e.target.value)}
+            />
+          )}
+        </div>
 
         {/* 交付形态 + 漫画连载 + 目标上传渠道 */}
         <div className="studio-config-grid">
@@ -1065,6 +1218,78 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
                   </div>
                 </div>
               )}
+
+              {/* 实证数据台账与充分度门禁条 */}
+              {activeBrief.result?.fact_check &&
+                ((activeBrief.result.fact_check.key_metrics?.length || 0) > 0 ||
+                  activeBrief.result.fact_check.evidence_sufficiency === "headline_only") && (
+                  <div
+                    className="panel"
+                    style={{
+                      padding: "10px 12px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 7,
+                      background:
+                        activeBrief.result.fact_check.evidence_sufficiency === "headline_only"
+                          ? "rgba(245,158,11,0.09)"
+                          : "rgba(16,185,129,0.06)",
+                      border:
+                        activeBrief.result.fact_check.evidence_sufficiency === "headline_only"
+                          ? "1px solid rgba(245,158,11,0.38)"
+                          : "1px solid rgba(16,185,129,0.26)",
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
+                      <strong
+                        style={{
+                          color:
+                            activeBrief.result.fact_check.evidence_sufficiency === "headline_only"
+                              ? "#b45309"
+                              : "#047857",
+                        }}
+                      >
+                        {activeBrief.result.fact_check.evidence_sufficiency === "headline_only"
+                          ? "⚠️ 事实门禁提醒：本稿仅基于热榜标题生成，缺少官方成绩单/报道具体数据"
+                          : `✓ 实证事实台账已锚定（命中 ${activeBrief.result.fact_check.key_metrics?.length || 0} 项核心数据）`}
+                      </strong>
+                      {activeBrief.result.fact_check.evidence_sufficiency === "headline_only" && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setShowSourceNotesBox(true);
+                            void handleResearchFacts();
+                          }}
+                        >
+                          <Globe size={12} /> 联网补齐事实或粘贴原文
+                        </button>
+                      )}
+                    </div>
+                    {activeBrief.result.fact_check.key_metrics &&
+                      activeBrief.result.fact_check.key_metrics.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {activeBrief.result.fact_check.key_metrics.slice(0, 8).map((m, i) => (
+                            <span
+                              key={i}
+                              style={{
+                                fontSize: 11.5,
+                                padding: "3px 9px",
+                                borderRadius: 8,
+                                background: "var(--surface)",
+                                border: "1px solid var(--border)",
+                                color: "var(--ink)",
+                              }}
+                              title={m.context || m.source || ""}
+                            >
+                              <strong>{m.label}</strong>：{m.value}
+                              {m.source ? ` · ${m.source}` : ""}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                  </div>
+                )}
 
               {/* 结果区 4 大专业视图切换 */}
               <div className="studio-result-tabs">

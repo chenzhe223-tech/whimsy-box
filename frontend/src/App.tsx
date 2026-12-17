@@ -52,6 +52,7 @@ import {
 import {
   LLM_CONFIG_CHANGED_EVENT,
   getLlmStatusSummary,
+  refreshManagedLlmStatus,
 } from "./utils/llmClient";
 import {
   VIRAL_GOAL_META,
@@ -174,6 +175,7 @@ export default function App() {
 
   useEffect(() => {
     void loadMetadata();
+    void refreshManagedLlmStatus();
   }, [loadMetadata]);
 
   // 静态快照超过 30 分钟未更新时，自动发起一次浏览器端全网实时直采，确保打开即见今日最新热点

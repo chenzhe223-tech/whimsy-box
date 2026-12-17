@@ -26,6 +26,7 @@ import {
 import { collectLiveInBrowser } from "./liveBrowserCollector";
 import { buildScopedMarkdown } from "../utils/aiHandoffBuilder";
 import { generateBriefWithUnifiedLlm } from "../utils/aiBriefGenerator";
+import type { FactDossier } from "../utils/factResearcher";
 import { isLlmConfigured } from "../utils/llmClient";
 import { buildArchetypeBriefBundle } from "../utils/narrativeScriptEngine";
 
@@ -1469,6 +1470,8 @@ export async function generateDeepBrief(payload: {
   custom_topic?: string;
   persona?: string;
   custom_instruction?: string;
+  source_notes?: string;
+  prefetched_dossier?: FactDossier | null;
   target_tools?: string[];
   content_formats?: string[];
   target_channels?: string[];

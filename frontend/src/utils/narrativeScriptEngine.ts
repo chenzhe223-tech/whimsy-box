@@ -1,6 +1,8 @@
 import type { RawItem, TopicBrief } from "../types/api";
 
 export type NarrativeArchetypeId =
+  | "policy_report"
+  | "fact_explainer"
   | "social_legal"
   | "breaking_safety"
   | "tech_ai"
@@ -19,9 +21,35 @@ export interface NarrativeStyleMeta {
   defaultTargetShots: number;
   bgmStyleZh: string;
   visualMoodEn: string;
+  /** True when the topic is primarily fact/report/data driven and must NOT fabricate "two-sides fighting" */
+  factFirstNoForcedDebate?: boolean;
 }
 
 export const NARRATIVE_ARCHETYPE_META: Record<NarrativeArchetypeId, NarrativeStyleMeta> = {
+  policy_report: {
+    id: "policy_report",
+    label: "政策报告 · 成绩单与数据拆解",
+    shortLabel: "政策/成绩单",
+    fitDesc: "官方成绩单、周年总结、封关/自贸港/试点进展、白皮书、行业年度报告与核心数据通报",
+    beatFlow: "硬核数据锚点 → 核心成绩单内容 → 关键政策落地细节 → 普通人/企业切身影响 → 冷静观察与后续考验 → 务实收尾",
+    defaultTargetShots: 6,
+    bgmStyleZh: "明快沉稳的现代纪实轻节拍，突出清晰数据播报与专业质感",
+    visualMoodEn:
+      "clean editorial broadcast studio lighting, crisp authoritative warm key light, uncluttered architectural background",
+    factFirstNoForcedDebate: true,
+  },
+  fact_explainer: {
+    id: "fact_explainer",
+    label: "事实拆解 · 信息增量与解读",
+    shortLabel: "事实拆解",
+    fitDesc: "通用热点、行业进展、公共议题与科普解读（默认优先摆事实、讲数据，再延展观点）",
+    beatFlow: "核心看点开场 → 一手事实还原 → 关键数据与细节 → 现实切身影响 → 理性延伸观察 → 开放互动",
+    defaultTargetShots: 6,
+    bgmStyleZh: "克制清爽的现代新闻节拍，人声清晰自然不浮夸",
+    visualMoodEn:
+      "refined warm documentary studio lighting, grounded conversational presence, clean depth of field",
+    factFirstNoForcedDebate: true,
+  },
   social_legal: {
     id: "social_legal",
     label: "社会法理 · 情感与纠纷故事",
@@ -109,9 +137,9 @@ export const NARRATIVE_STYLE_OPTIONS: Array<{
 
 // ---------- Speech Duration & Anti-Cutoff Math ----------
 // Calibrated for Google Flow (Veo 3) / Kling / TTS clear Mandarin lip-sync.
-export const SAFE_SPEECH_CHARS_PER_SEC = 3.15;
-export const CLIP_LEAD_IN_SEC = 0.65;
-export const CLIP_TAIL_BREATH_SEC = 0.85;
+export const SAFE_SPEECH_CHARS_PER_SEC = 3.35;
+export const CLIP_LEAD_IN_SEC = 0.6;
+export const CLIP_TAIL_BREATH_SEC = 0.75;
 
 export function countSpokenChars(line: string): number {
   const cleaned = line
@@ -212,6 +240,11 @@ export function splitSpokenLineToBudget(rawLine: string, maxChars = 20): string[
 
 const ARCHETYPE_PATTERNS: Array<{ id: NarrativeArchetypeId; weight: number; re: RegExp }> = [
   {
+    id: "policy_report",
+    weight: 3.6,
+    re: /成绩单|封关|自贸港|自贸区|白皮书|蓝皮书|年度报告|周年|进展|成效|工作报告|政策落地|新政|改革试点|免税|零关税|进出口|外贸|统计局|发布会|国新办|规划纲要|实施意见|数据出炉|突破.*亿|同比增长/i,
+  },
+  {
     id: "social_legal",
     weight: 3.1,
     re: /起诉|索赔|判决|法院|律师|维权|纠纷|赔偿|离婚|彩礼|赡养|职场|裁员|加班|校园|霸凌|医患|邻里|物业|消费者|投诉|诈骗|警方|通报/i,
@@ -252,6 +285,8 @@ export function detectNarrativeArchetype(
   const secondaryText = facts.slice(0, 3).join(" ");
 
   const scores: Record<NarrativeArchetypeId, number> = {
+    policy_report: 0,
+    fact_explainer: 0,
     social_legal: 0,
     breaking_safety: 0,
     tech_ai: 0,
@@ -267,20 +302,21 @@ export function detectNarrativeArchetype(
       primaryMatches.length * rule.weight * 2.2 + secondaryMatches.length * rule.weight * 0.6;
   }
 
-  if (/社会|民生|法治/.test(categoryHint)) scores.social_legal += 2;
+  if (/政策|宏观|政务|报告|经济/.test(categoryHint)) scores.policy_report += 2;
+  if (/法治|维权/.test(categoryHint)) scores.social_legal += 2;
   if (/AI|具身|科技/.test(categoryHint)) scores.tech_ai += 2;
   if (/财经|商业/.test(categoryHint)) scores.finance_biz += 2;
   if (/娱乐|综艺|体育/.test(categoryHint)) scores.entertainment += 2;
 
-  let best: NarrativeArchetypeId = "social_legal";
-  let bestScore = -1;
+  let best: NarrativeArchetypeId = "fact_explainer";
+  let bestScore = 0;
   for (const [id, score] of Object.entries(scores) as Array<[NarrativeArchetypeId, number]>) {
     if (score > bestScore) {
       bestScore = score;
       best = id;
     }
   }
-  return bestScore > 0 ? best : "social_legal";
+  return bestScore > 0 ? best : "fact_explainer";
 }
 
 export interface DistilledTopic {
@@ -407,35 +443,35 @@ export function buildNarrativeBeatBlueprints(
       transition: "镜头轻推切入争议点",
     },
     {
-      beat: "争议焦点",
+      beat: "关键细节与数据",
       role: "conflict",
       cameraZh: "中近景微侧切（Tight medium angle）",
       cameraEn: "Tight medium shot with slight 15-degree angle shift, crisp facial expression",
-      visualZh: `${leadName}微倾身体点出各方分歧，情绪克制但有张力。`,
+      visualZh: `${leadName}语气清晰，进一步拆解「${st}」里的关键数字与落地变化。`,
       visualEn: "Subtle lean-in with earnest analytical expression, clean depth of field",
-      soloLine: `大家吵得最凶的，其实是${f2}。`,
-      dualQuestion: `那为什么网上观点差这么大？`,
-      dualAnswer: `分歧点正好卡在${f2}。`,
-      narrationLine: `真正把舆论拉扯开的，是${f2}。`,
-      tone: "突出反差张力",
-      sfxAndBgm: "背景乐轻收半拍突出人声",
-      onScreenText: "各方真正分歧在哪？",
-      transition: "动作顺接转入判断边界",
+      soloLine: `再看具体落地的细节：${f2}。`,
+      dualQuestion: `除了标题之外，里面最实在的内容是什么？`,
+      dualAnswer: `重点都在这条具体变化里：${f2}。`,
+      narrationLine: `再往细了看，最关键的变化是${f2}。`,
+      tone: "条理清晰",
+      sfxAndBgm: meta.bgmStyleZh,
+      onScreenText: f2.slice(0, 14) || "核心细节与变化",
+      transition: "动作顺接转入现实影响",
     },
     {
-      beat: "关键转折",
+      beat: "延伸解读与判断",
       role: "turn",
       cameraZh: "中景稳定推镜（Steady medium push-in）",
       cameraEn: "Steady medium push-in, decisive expression, clean studio framing",
-      visualZh: `${leadName}双手清晰比划，把表层情绪和核心事实边界分开。`,
+      visualZh: `${leadName}手势沉稳，基于前面摆出的事实进一步交代后续关键看点。`,
       visualEn: "Measured clarifying hand gesture separating two points, composed demeanor",
-      soloLine: `把情绪放一边，先看规则和长远影响。`,
-      dualQuestion: `那这件事我们该怎么理性判断？`,
-      dualAnswer: `别只看第一波情绪，要看落地后的真实结果。`,
-      narrationLine: `把第一波情绪放一边，重点看规则与后续变化。`,
+      soloLine: `把这几组事实合起来看，趋势就很清楚。`,
+      dualQuestion: `那结合这些事实，接下来最该关注什么？`,
+      dualAnswer: `核心要看这些举措落地后的持续兑现效果。`,
+      narrationLine: `把已公开的数据和措施放在一起，方向就很明确。`,
       tone: "冷静笃定",
       sfxAndBgm: meta.bgmStyleZh,
-      onScreenText: "先看事实与规则边界",
+      onScreenText: "用事实和数据看趋势",
       transition: "平切至行动参考",
     },
     {

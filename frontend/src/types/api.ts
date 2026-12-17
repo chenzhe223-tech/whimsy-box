@@ -157,6 +157,9 @@ export interface FactCheckReport {
   unverified_claims: string[];
   timeline: string[];
   source_links: string[];
+  key_metrics?: Array<{ label: string; value: string; context?: string; source?: string }>;
+  evidence_sufficiency?: "rich" | "partial" | "headline_only";
+  research_provider?: string;
 }
 
 export interface EmotionInsightReport {
@@ -196,6 +199,9 @@ export interface StoryboardSegment {
   visual_cue: string;
   voiceover: string;
   subtitle_highlight: string;
+  beat_type?: string;
+  fact_anchor?: string;
+  data_overlay?: string;
 }
 
 export interface WeChatVideoPack {

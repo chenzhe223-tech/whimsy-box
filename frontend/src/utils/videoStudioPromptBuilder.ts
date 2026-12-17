@@ -140,6 +140,8 @@ export interface DirectorShot {
   dialogue: DialogueLine[];
   sfxAndBgm: string;
   onScreenText: string;
+  factAnchor?: string;
+  dataOverlay?: string;
   transition: string;
 }
 
@@ -372,6 +374,8 @@ export function buildDirectorShots(
     visualEn: string;
     sfxAndBgm: string;
     onScreenText: string;
+    factAnchor?: string;
+    dataOverlay?: string;
     transition: string;
   }) => {
     const chunks = splitSpokenLineToBudget(params.line, maxCharsPerClip);
@@ -402,6 +406,8 @@ export function buildDirectorShots(
         dialogue: [{ speaker: params.speaker, tone: params.tone, line: chunk }],
         sfxAndBgm: params.sfxAndBgm,
         onScreenText: params.onScreenText,
+        factAnchor: params.factAnchor,
+        dataOverlay: params.dataOverlay,
         transition: chunkIdx < chunks.length - 1 ? "动作顺接（保持同一场景无缝续讲）" : params.transition,
       });
     });
@@ -459,17 +465,19 @@ export function buildDirectorShots(
       const cam = cameraCycle[idx % cameraCycle.length];
       const isLast = idx === pickedSegs.length - 1;
       const isFirst = idx === 0;
-      const beatLabel = isFirst
-        ? "开场钩子"
-        : isLast
-          ? "互动收尾"
-          : `核心推进 · 第 ${idx + 1} 镜`;
+      const beatLabel =
+        seg.beat_type?.trim() ||
+        (isFirst ? "数据/核心锚点" : isLast ? "务实收尾" : `实证推进 · 第 ${idx + 1} 镜`);
       const visualZh = seg.visual_cue?.trim() || `${lead}自然出镜讲述本镜要点。`;
       const visualEn = sanitizeFlowText(
         `Natural authentic studio presentation matching beat "${beatLabel}", expressive subtle micro-expressions and hand gestures, zero on-screen text or watermarks`
       );
+      const dataOverlay = seg.data_overlay?.trim() || "";
+      const factAnchor = seg.fact_anchor?.trim() || "";
       const onScreenText =
-        seg.subtitle_highlight?.trim() || seg.voiceover.replace(/[，。！？]/g, " ").trim().slice(0, 14);
+        dataOverlay ||
+        seg.subtitle_highlight?.trim() ||
+        seg.voiceover.replace(/[，。！？]/g, " ").trim().slice(0, 16);
 
       if (config.castMode === "dual_dialogue" && idx % 2 === 1) {
         pushSingleSpeakerShot({
@@ -484,13 +492,15 @@ export function buildDirectorShots(
           visualEn,
           sfxAndBgm: archetypeMeta.bgmStyleZh,
           onScreenText,
+          factAnchor,
+          dataOverlay,
           transition: isLast ? "自然淡出留白 0.5 秒" : "正反打顺切回主理人",
         });
       } else {
         pushSingleSpeakerShot({
           speaker: config.castMode === "cinematic_narration" ? "旁白" : lead,
           speakerSubjectEn: `${lead} (the exact same locked lead character)`,
-          tone: isFirst ? "开场抓人" : isLast ? "亲切互动" : "自然口播",
+          tone: isFirst ? "数据开场" : isLast ? "亲切互动" : "实证口播",
           line: seg.voiceover,
           beat: beatLabel,
           cameraZh: cam.zh,
@@ -499,6 +509,8 @@ export function buildDirectorShots(
           visualEn,
           sfxAndBgm: archetypeMeta.bgmStyleZh,
           onScreenText,
+          factAnchor,
+          dataOverlay,
           transition: isLast ? "自然淡出留白 0.5 秒" : cam.transition,
         });
       }

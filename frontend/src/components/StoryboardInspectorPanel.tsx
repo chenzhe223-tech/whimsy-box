@@ -1091,6 +1091,34 @@ export function StoryboardInspectorPanel({
                     </div>
                   </div>
 
+                  {/* Evidence & Data Overlay strip */}
+                  {(sh.factAnchor || sh.dataOverlay) && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: 8,
+                        fontSize: 11.5,
+                        padding: "5px 8px",
+                        borderRadius: 7,
+                        background: "rgba(16,185,129,0.07)",
+                        border: "1px solid rgba(16,185,129,0.22)",
+                        color: "var(--ink-secondary)",
+                      }}
+                    >
+                      {sh.dataOverlay && (
+                        <span style={{ color: "#047857", fontWeight: 700 }}>
+                          📊 屏幕数据卡：{sh.dataOverlay}
+                        </span>
+                      )}
+                      {sh.factAnchor && (
+                        <span>
+                          🔎 依据事实：{sh.factAnchor}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Dialogue & speaker edit row */}
                   <div
                     style={{
