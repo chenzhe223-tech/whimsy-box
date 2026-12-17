@@ -1,5 +1,12 @@
-import { getApiBase } from "../api/client";
 import type { TopicBrief } from "../types/api";
+import {
+  DEEPSEEK_OFFICIAL_BASE_URL,
+  callUnifiedLlmChat,
+  extractJsonFromLlmText,
+  loadUnifiedLlmConfig,
+  sanitizeDeepSeekModel,
+  saveUnifiedLlmConfig,
+} from "./llmClient";
 import {
   NARRATIVE_ARCHETYPE_META,
   countSpokenChars,
@@ -20,12 +27,10 @@ import {
 } from "./videoStudioPromptBuilder";
 import { VIRAL_GOAL_META, type ViralGoalId } from "./viralEngine";
 
-const DEEPSEEK_CONFIG_STORAGE_KEY = "meridian_deepseek_review_cfg_v1";
-
 export const DEEPSEEK_MODEL_PRESETS = [
-  { id: "deepseek-flash", label: "deepseek-flash（默认首选 · 极速三维审查）" },
-  { id: "deepseek-chat", label: "deepseek-chat（DeepSeek V3 官方标准）" },
+  { id: "deepseek-chat", label: "deepseek-chat（DeepSeek V3 官方主力 · 推荐默认）" },
   { id: "deepseek-reasoner", label: "deepseek-reasoner（DeepSeek R1 深度推理）" },
+  { id: "gemini-2.5-flash", label: "gemini-2.5-flash（Gemini 预算护栏模式）" },
 ] as const;
 
 export interface DeepSeekReviewConfig {
@@ -78,52 +83,68 @@ export interface DeepSeekReviewRequestContext {
 }
 
 export function loadDeepSeekReviewConfig(): DeepSeekReviewConfig {
-  const defaults: DeepSeekReviewConfig = {
-    apiKey: "",
-    model: "deepseek-flash",
-    baseUrl: "https://api.deepseek.com/v1",
-    useEdgeProxyFallback: true,
-  };
-  try {
-    if (typeof window === "undefined") return defaults;
-    const raw = localStorage.getItem(DEEPSEEK_CONFIG_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<DeepSeekReviewConfig>;
+  const unified = loadUnifiedLlmConfig();
+  if (unified.activeProvider === "gemini") {
     return {
-      apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey.trim() : "",
-      model:
-        typeof parsed.model === "string" && parsed.model.trim()
-          ? parsed.model.trim()
-          : "deepseek-flash",
-      baseUrl:
-        typeof parsed.baseUrl === "string" && parsed.baseUrl.trim()
-          ? parsed.baseUrl.trim().replace(/\/+$/, "")
-          : "https://api.deepseek.com/v1",
-      useEdgeProxyFallback:
-        typeof parsed.useEdgeProxyFallback === "boolean"
-          ? parsed.useEdgeProxyFallback
-          : true,
+      apiKey: unified.geminiApiKey,
+      model: unified.geminiReasoningModel || "gemini-2.5-flash",
+      baseUrl: unified.geminiBaseUrl,
+      useEdgeProxyFallback: unified.useEdgeProxyFallback,
     };
-  } catch {
-    return defaults;
   }
+  if (unified.activeProvider === "custom" && unified.customBaseUrl) {
+    return {
+      apiKey: unified.customApiKey,
+      model: unified.customModel || "deepseek-chat",
+      baseUrl: unified.customBaseUrl,
+      useEdgeProxyFallback: unified.useEdgeProxyFallback,
+    };
+  }
+  return {
+    apiKey: unified.deepseekApiKey,
+    model: sanitizeDeepSeekModel(unified.deepseekFastModel, unified.deepseekBaseUrl),
+    baseUrl: unified.deepseekBaseUrl || DEEPSEEK_OFFICIAL_BASE_URL,
+    useEdgeProxyFallback: unified.useEdgeProxyFallback,
+  };
 }
 
 export function saveDeepSeekReviewConfig(cfg: DeepSeekReviewConfig): void {
-  try {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(
-      DEEPSEEK_CONFIG_STORAGE_KEY,
-      JSON.stringify({
-        apiKey: cfg.apiKey.trim(),
-        model: cfg.model.trim() || "deepseek-flash",
-        baseUrl: (cfg.baseUrl.trim() || "https://api.deepseek.com/v1").replace(/\/+$/, ""),
-        useEdgeProxyFallback: Boolean(cfg.useEdgeProxyFallback),
-      })
-    );
-  } catch {
-    // ignore storage error
+  const unified = loadUnifiedLlmConfig();
+  const base = (cfg.baseUrl.trim() || DEEPSEEK_OFFICIAL_BASE_URL).replace(/\/+$/, "");
+  const isGemini = /generativelanguage\.googleapis\.com/i.test(base) || /^gemini-/i.test(cfg.model.trim());
+  const isDeepSeekOfficial = /api\.deepseek\.com/i.test(base);
+
+  if (isGemini) {
+    saveUnifiedLlmConfig({
+      ...unified,
+      activeProvider: "gemini",
+      geminiApiKey: cfg.apiKey.trim(),
+      geminiReasoningModel: cfg.model.trim() || "gemini-2.5-flash",
+      useEdgeProxyFallback: Boolean(cfg.useEdgeProxyFallback),
+    });
+    return;
   }
+
+  if (isDeepSeekOfficial) {
+    saveUnifiedLlmConfig({
+      ...unified,
+      activeProvider: "deepseek",
+      deepseekApiKey: cfg.apiKey.trim(),
+      deepseekBaseUrl: base,
+      deepseekFastModel: sanitizeDeepSeekModel(cfg.model, base),
+      useEdgeProxyFallback: Boolean(cfg.useEdgeProxyFallback),
+    });
+    return;
+  }
+
+  saveUnifiedLlmConfig({
+    ...unified,
+    activeProvider: "custom",
+    customApiKey: cfg.apiKey.trim(),
+    customBaseUrl: base,
+    customModel: cfg.model.trim() || "deepseek-chat",
+    useEdgeProxyFallback: Boolean(cfg.useEdgeProxyFallback),
+  });
 }
 
 export function buildDeepSeekReviewMessages(ctx: DeepSeekReviewRequestContext): {
@@ -274,8 +295,8 @@ export function buildDeepSeekReviewMessages(ctx: DeepSeekReviewRequestContext): 
 export function buildDeepSeekCopyablePrompt(ctx: DeepSeekReviewRequestContext): string {
   const { systemPrompt, userPrompt } = buildDeepSeekReviewMessages(ctx);
   return [
-    "# [MERIDIAN × deepseek-flash 分镜三维专业复核 Prompt]",
-    "> 将整段复制发给 DeepSeek（推荐 `deepseek-flash` / DeepSeek V3），把返回的 JSON 粘贴回本页「粘贴导入 DeepSeek 复核 JSON」即可自动展示 Diff 并一键采纳。",
+    "# [MERIDIAN × AI 分镜三维专业复核 Prompt]",
+    "> 将整段复制发给 DeepSeek（推荐官方 `deepseek-chat` / `deepseek-reasoner`）或 Gemini，把返回的 JSON 粘贴回本页「粘贴导入复核 JSON」即可自动展示 Diff 并一键采纳。",
     "",
     "## 系统角色与三大审查标准",
     systemPrompt,
@@ -302,21 +323,8 @@ function normalizeDimension(raw: unknown): ReviewDimensionId {
   return "fact_logic";
 }
 
-function extractJsonObjectText(raw: string): string {
-  let cleaned = raw.trim();
-  // Strip optional reasoning tags like <think>...</think>
-  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-  // Prefer fenced ```json ... ```
-  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fence && fence[1]) {
-    cleaned = fence[1].trim();
-  }
-  const firstBrace = cleaned.indexOf("{");
-  const lastBrace = cleaned.lastIndexOf("}");
-  if (firstBrace >= 0 && lastBrace > firstBrace) {
-    return cleaned.slice(firstBrace, lastBrace + 1);
-  }
-  return cleaned;
+export function extractJsonObjectText(raw: string): string {
+  return extractJsonFromLlmText(raw);
 }
 
 export function parseDeepSeekReviewResponse(
@@ -486,113 +494,52 @@ export function applyDeepSeekRevisions(
   return normalizeDirectorShotsTimeline(next);
 }
 
-async function callOpenAiCompatibleChat(params: {
-  endpoint: string;
-  apiKey: string;
-  model: string;
-  systemPrompt: string;
-  userPrompt: string;
-  extraHeaders?: Record<string, string>;
-  bodyWrapper?: (payload: Record<string, unknown>) => Record<string, unknown>;
-}): Promise<string> {
-  const basePayload: Record<string, unknown> = {
-    model: params.model,
-    temperature: 0.35,
-    messages: [
-      { role: "system", content: params.systemPrompt },
-      { role: "user", content: params.userPrompt },
-    ],
-  };
-  // Request JSON mode for chat/flash models (reasoner models may reject response_format)
-  if (!/reasoner|r1/i.test(params.model)) {
-    basePayload.response_format = { type: "json_object" };
-  }
-
-  const body = params.bodyWrapper ? params.bodyWrapper(basePayload) : basePayload;
-  const resp = await fetch(params.endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${params.apiKey}`,
-      ...(params.extraHeaders || {}),
-    },
-    body: JSON.stringify(body),
-  });
-
-  const text = await resp.text();
-  if (!resp.ok) {
-    let errDetail = text.slice(0, 260);
-    try {
-      const parsed = JSON.parse(text);
-      errDetail = parsed?.error?.message || parsed?.error || errDetail;
-    } catch {
-      // keep raw text
-    }
-    if (/model.*not\s*exist|invalid.*model|unknown.*model/i.test(errDetail)) {
-      throw new Error(
-        `当前网关暂未开放模型「${params.model}」（${errDetail}）。若使用 DeepSeek 官方 Key，请在模型栏切换为 deepseek-chat，或填写支持 deepseek-flash 的兼容网关 Base URL。`
-      );
-    }
-    throw new Error(`HTTP ${resp.status}：${errDetail}`);
-  }
-
-  const data = JSON.parse(text);
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("模型返回内容为空，请重试。");
-  }
-  return content;
-}
-
 export async function runDeepSeekStoryboardReview(
   ctx: DeepSeekReviewRequestContext,
   cfg: DeepSeekReviewConfig
 ): Promise<DeepSeekReviewResult> {
-  const apiKey = cfg.apiKey.trim();
-  if (!apiKey) {
-    throw new Error(
-      "尚未填写 DeepSeek API Key。请点击「配置 deepseek-flash」填入你的 Key（仅存本机浏览器），或使用「复制三维复核 Prompt」免 Key 复核。"
-    );
-  }
-  const model = cfg.model.trim() || "deepseek-flash";
-  const baseUrl = (cfg.baseUrl.trim() || "https://api.deepseek.com/v1").replace(/\/+$/, "");
-  const directEndpoint = baseUrl.endsWith("/chat/completions")
-    ? baseUrl
-    : `${baseUrl}/chat/completions`;
+  const unified = loadUnifiedLlmConfig();
+  const base = (cfg.baseUrl.trim() || DEEPSEEK_OFFICIAL_BASE_URL).replace(/\/+$/, "");
+  const isGemini =
+    /generativelanguage\.googleapis\.com/i.test(base) || /^gemini-/i.test(cfg.model.trim());
+  const isDeepSeekOfficial = /api\.deepseek\.com/i.test(base);
+
+  const mergedOverride = isGemini
+    ? {
+        activeProvider: "gemini" as const,
+        geminiApiKey: cfg.apiKey.trim() || unified.geminiApiKey,
+        geminiReasoningModel: cfg.model.trim() || unified.geminiReasoningModel,
+        useEdgeProxyFallback: cfg.useEdgeProxyFallback,
+      }
+    : isDeepSeekOfficial
+      ? {
+          activeProvider: "deepseek" as const,
+          deepseekApiKey: cfg.apiKey.trim() || unified.deepseekApiKey,
+          deepseekBaseUrl: base,
+          deepseekFastModel: sanitizeDeepSeekModel(cfg.model, base),
+          useEdgeProxyFallback: cfg.useEdgeProxyFallback,
+        }
+      : {
+          activeProvider: "custom" as const,
+          customApiKey: cfg.apiKey.trim() || unified.customApiKey,
+          customBaseUrl: base,
+          customModel: cfg.model.trim() || unified.customModel,
+          useEdgeProxyFallback: cfg.useEdgeProxyFallback,
+        };
+
   const { systemPrompt, userPrompt } = buildDeepSeekReviewMessages(ctx);
+  const res = await callUnifiedLlmChat({
+    systemPrompt,
+    userPrompt,
+    tier: /reasoner|r1/i.test(cfg.model) ? "reasoning" : "fast",
+    temperature: 0.35,
+    jsonMode: true,
+    configOverride: mergedOverride,
+  });
 
-  try {
-    const rawText = await callOpenAiCompatibleChat({
-      endpoint: directEndpoint,
-      apiKey,
-      model,
-      systemPrompt,
-      userPrompt,
-    });
-    return parseDeepSeekReviewResponse(rawText, ctx.shots, model);
-  } catch (directErr) {
-    const msg = directErr instanceof Error ? directErr.message : String(directErr);
-    // Only fallback to Edge proxy on network / CORS failure, not on 401/400/model errors
-    const isNetworkError =
-      /failed to fetch|networkerror|load failed|cors/i.test(msg) &&
-      cfg.useEdgeProxyFallback;
-    const apiBase = getApiBase();
-    if (!isNetworkError || !apiBase) {
-      throw directErr;
-    }
-
-    const proxyUrl = `${apiBase}/api/deepseek/review`;
-    const rawText = await callOpenAiCompatibleChat({
-      endpoint: proxyUrl,
-      apiKey,
-      model,
-      systemPrompt,
-      userPrompt,
-      bodyWrapper: (payload) => ({
-        ...payload,
-        upstream_url: directEndpoint,
-      }),
-    });
-    return parseDeepSeekReviewResponse(rawText, ctx.shots, model);
+  const parsed = parseDeepSeekReviewResponse(res.content, ctx.shots, res.modelUsed);
+  if (res.fallbackNotice) {
+    parsed.review_summary = `${res.fallbackNotice}｜${parsed.review_summary}`;
   }
+  return parsed;
 }

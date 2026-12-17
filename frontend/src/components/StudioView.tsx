@@ -3,6 +3,8 @@ import {
   ArrowUp,
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clapperboard,
   Copy,
   Download,
@@ -10,13 +12,9 @@ import {
   FileJson,
   Globe,
   Image as ImageIcon,
-  Lock,
-  Palette,
-  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
-  UserCheck,
   Zap,
 } from "lucide-react";
 import {
@@ -36,10 +34,9 @@ import {
   type AiHandoffTool,
 } from "../utils/aiHandoffBuilder";
 import {
-  GOLDEN_DURATION_OPTIONS,
-  VIDEO_CAST_OPTIONS,
   VIDEO_PLATFORM_OPTIONS,
   buildDirectorShots,
+  buildDirectorShotsSrt,
   buildFrameOneBridgeShots,
   buildVideoProductionPrompt,
   resolveCastConsistencyBundle,
@@ -50,9 +47,13 @@ import {
   type VideoPlatformId,
 } from "../utils/videoStudioPromptBuilder";
 import { StoryboardInspectorPanel } from "./StoryboardInspectorPanel";
+import { VideoCastLockPanel } from "./VideoCastLockPanel";
+import {
+  LLM_CONFIG_CHANGED_EVENT,
+  getLlmStatusSummary,
+} from "../utils/llmClient";
 import {
   NARRATIVE_ARCHETYPE_META,
-  NARRATIVE_STYLE_OPTIONS,
   inferArchetypeForBrief,
   type NarrativeStyleSelection,
 } from "../utils/narrativeScriptEngine";
@@ -96,9 +97,10 @@ interface StudioViewProps {
   seed: StudioSeed | null;
   pinnedItems: RawItem[];
   onClearSeed: () => void;
+  onOpenLlmSettings?: () => void;
 }
 
-export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) {
+export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }: StudioViewProps) {
   const [customTopic, setCustomTopic] = useState(seed?.topicTitle || "");
   const [persona, setPersona] = useState(
     "DAVYLAB 理性深度观察者，擅长将科技、财经与社会趋势转化为图文、漫画与多平台爆款脚本"
@@ -149,6 +151,8 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
 
   const [copiedMd, setCopiedMd] = useState(false);
   const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const [showStrategyPanel, setShowStrategyPanel] = useState(false);
+  const [llmStatus, setLlmStatus] = useState(() => getLlmStatusSummary());
   const [customShotsState, setCustomShotsState] = useState<{
     key: string;
     shots: DirectorShot[];
@@ -184,6 +188,12 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
       setViralPriorityMode("auto");
     }
   }, [seed]);
+
+  useEffect(() => {
+    const syncLlm = () => setLlmStatus(getLlmStatusSummary());
+    window.addEventListener(LLM_CONFIG_CHANGED_EVENT, syncLlm);
+    return () => window.removeEventListener(LLM_CONFIG_CHANGED_EVENT, syncLlm);
+  }, []);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -627,9 +637,51 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* 三步创作流程引导条 + 当前 AI 引擎状态 */}
+      <div className="studio-stepper">
+        <div className="studio-step active">
+          <span className="studio-step-num">1</span>
+          <span>定题与形态</span>
+        </div>
+        <span className="studio-step-arrow">→</span>
+        <div className={`studio-step ${activeBrief ? "active" : ""}`}>
+          <span className="studio-step-num">2</span>
+          <span>真 AI 成稿与分镜精修</span>
+        </div>
+        <span className="studio-step-arrow">→</span>
+        <div className={`studio-step ${activeBrief && resultTab === "handoff" ? "active" : ""}`}>
+          <span className="studio-step-num">3</span>
+          <span>多端移交 / 视频导出</span>
+        </div>
+
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span
+            style={{
+              fontSize: 11.5,
+              padding: "3px 9px",
+              borderRadius: 999,
+              fontWeight: 600,
+              background: llmStatus.configured ? "rgba(16,185,129,0.12)" : "rgba(245,158,11,0.14)",
+              color: llmStatus.configured ? "#047857" : "#b45309",
+              border: `1px solid ${llmStatus.configured ? "rgba(16,185,129,0.35)" : "rgba(245,158,11,0.4)"}`,
+            }}
+          >
+            {llmStatus.configured
+              ? `真 AI 直出已就绪 · ${llmStatus.badgeText}（${llmStatus.modelName}）`
+              : "未配置 AI Key · 当前仅生成离线结构骨架"}
+          </span>
+          {onOpenLlmSettings && (
+            <button type="button" className="btn btn-sm" onClick={onOpenLlmSettings}>
+              <Bot size={12.5} />
+              {llmStatus.configured ? "切换引擎/预算" : "配置 DeepSeek Key"}
+            </button>
+          )}
+        </div>
+      </div>
+
       <form className="panel" onSubmit={handleGenerate} style={{ display: "flex", flexDirection: "column", gap: 11 }}>
         <div className="panel-header" style={{ marginBottom: 0 }}>
-          <span className="panel-title">DAVYLAB 深思脚本工坊 · 全量素材与多 AI 工具移交中心</span>
+          <span className="panel-title">Step 1 · 选题定义与内容形态</span>
           {seed?.clusterId ? (
             <span className="stage-badge stage-golden">
               已绑定话题簇 #{seed.clusterId}
@@ -654,23 +706,6 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
           value={customTopic}
           onChange={(e) => setCustomTopic(e.target.value)}
         />
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <input
-            className="search-input"
-            style={{ paddingLeft: 12, paddingRight: 12, fontSize: 13 }}
-            placeholder="账号人设（Persona）"
-            value={persona}
-            onChange={(e) => setPersona(e.target.value)}
-          />
-          <input
-            className="search-input"
-            style={{ paddingLeft: 12, paddingRight: 12, fontSize: 13 }}
-            placeholder="自定义要求（选填，如：系列漫画偏轻松讽刺、X 渠道全英文 Thread）"
-            value={customInstruction}
-            onChange={(e) => setCustomInstruction(e.target.value)}
-          />
-        </div>
 
         {/* 交付形态 + 漫画连载 + 目标上传渠道 */}
         <div className="studio-config-grid">
@@ -718,274 +753,170 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
             </div>
           </div>
 
-          <div className="studio-config-group" style={{ gridColumn: "1 / -1" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, width: "100%" }}>
-              <span className="studio-config-label" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          {/* 折叠式高级策略区：账号人设 + 爆款目标优先级 + 自定义要求 */}
+          <div
+            className="studio-config-group"
+            style={{
+              gridColumn: "1 / -1",
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              padding: "9px 12px",
+              borderRadius: 10,
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--line)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setShowStrategyPanel((v) => !v)}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+                flexWrap: "wrap",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                cursor: "pointer",
+                width: "100%",
+                textAlign: "left",
+              }}
+            >
+              <span className="studio-config-label" style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 700, color: "var(--ink)" }}>
                 <Zap size={13} style={{ color: "var(--accent)" }} />
-                爆款目标优先级（点击设为 P1 主攻，实时注入所有成稿指令）：
+                人设、战术要求与爆款目标优先级（高级微调）
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className={`studio-chip ${viralPriorityMode === "auto" ? "active" : ""}`}
-                  style={{ fontSize: 11 }}
-                  onClick={() => setViralPriorityMode("auto")}
-                >
-                  智能自适应（{liveViralProfile.archetype.split(" · ")[0]}）
-                </button>
-                <button
-                  type="button"
-                  className="studio-chip"
-                  style={{ fontSize: 11 }}
-                  onClick={applyRecommendedKit}
-                  title="按当前 P1/P2 爆款目标一键套用最佳载体与短视频时长"
-                >
-                  套用推荐载体（{liveViralProfile.recommendedFormats.join("+")}）
-                </button>
-              </div>
-            </div>
-            <div className="studio-chip-group" style={{ gap: 6, marginTop: 4 }}>
-              {effectiveViralPriority.map((g, idx) => {
-                const meta = VIRAL_GOAL_META[g];
-                const score = liveViralProfile.scores[g];
-                return (
-                  <div
-                    key={g}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      padding: "4px 9px",
-                      borderRadius: 99,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      background: idx === 0 ? meta.bgTint : "var(--bg-subtle)",
-                      border: `1.2px solid ${idx === 0 ? meta.color : meta.borderTint}`,
-                      color: idx <= 1 ? meta.color : "var(--ink-muted)",
-                    }}
-                  >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "var(--ink-muted)" }}>
+                <span>
+                  P1 主攻：{VIRAL_GOAL_META[effectiveViralPriority[0]].label} · P2：{VIRAL_GOAL_META[effectiveViralPriority[1]].label}
+                  {customInstruction.trim() ? " · 已填定制要求" : ""}
+                </span>
+                {showStrategyPanel ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </span>
+            </button>
+
+            {showStrategyPanel && (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <input
+                    className="search-input"
+                    style={{ paddingLeft: 12, paddingRight: 12, fontSize: 13 }}
+                    placeholder="账号人设（Persona）"
+                    value={persona}
+                    onChange={(e) => setPersona(e.target.value)}
+                  />
+                  <input
+                    className="search-input"
+                    style={{ paddingLeft: 12, paddingRight: 12, fontSize: 13 }}
+                    placeholder="自定义要求（选填，如：偏冷静犀利、突出对比数据）"
+                    value={customInstruction}
+                    onChange={(e) => setCustomInstruction(e.target.value)}
+                  />
+                </div>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                  <div className="studio-chip-group" style={{ gap: 6 }}>
+                    {effectiveViralPriority.map((g, idx) => {
+                      const meta = VIRAL_GOAL_META[g];
+                      const score = liveViralProfile.scores[g];
+                      return (
+                        <div
+                          key={g}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "4px 9px",
+                            borderRadius: 99,
+                            fontSize: 12,
+                            fontWeight: 700,
+                            background: idx === 0 ? meta.bgTint : "var(--bg-card)",
+                            border: `1.2px solid ${idx === 0 ? meta.color : meta.borderTint}`,
+                            color: idx <= 1 ? meta.color : "var(--ink-muted)",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => makeStudioPrimaryGoal(g)}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              padding: 0,
+                              color: "inherit",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                            title={`点击将「${meta.label}」置顶为 P1 主攻`}
+                          >
+                            P{idx + 1} {meta.label} {VIRAL_PRIORITY_WEIGHTS[idx]}% · {score}
+                          </button>
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => promoteStudioGoal(g)}
+                              style={{
+                                background: "transparent",
+                                border: "none",
+                                padding: 0,
+                                color: "inherit",
+                                cursor: "pointer",
+                                display: "inline-flex",
+                              }}
+                              title="提升一级优先级"
+                            >
+                              <ArrowUp size={11} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                     <button
                       type="button"
-                      onClick={() => makeStudioPrimaryGoal(g)}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        color: "inherit",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                      title={`点击将「${meta.label}」置顶为 P1 主攻（${meta.psychology}）`}
+                      className={`studio-chip ${viralPriorityMode === "auto" ? "active" : ""}`}
+                      style={{ fontSize: 11 }}
+                      onClick={() => setViralPriorityMode("auto")}
                     >
-                      P{idx + 1} {meta.label} {VIRAL_PRIORITY_WEIGHTS[idx]}% · 基因{score}
+                      智能自适应
                     </button>
-                    {idx > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => promoteStudioGoal(g)}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          padding: 0,
-                          color: "inherit",
-                          cursor: "pointer",
-                          display: "inline-flex",
-                        }}
-                        title="提升一级优先级"
-                      >
-                        <ArrowUp size={11} />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="studio-chip"
+                      style={{ fontSize: 11 }}
+                      onClick={applyRecommendedKit}
+                    >
+                      套用推荐载体
+                    </button>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              </>
+            )}
           </div>
 
           {selectedFormats.includes("短视频") && (
-            <div
-              className="studio-config-group"
-              style={{
-                gridColumn: "1 / -1",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "stretch",
-                gap: 10,
-                padding: "11px 13px",
-                borderRadius: 10,
-                background: "var(--bg-subtle)",
-                border: "1px solid var(--line)",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <span className="studio-config-label" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, color: "var(--ink)" }}>
-                  <Clapperboard size={14} style={{ color: "var(--accent)" }} />
-                  短视频导演参数 &amp; FrameOne 一镜角色/画风硬锁
-                </span>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <span
-                    className="pill"
-                    style={{
-                      fontSize: 11,
-                      background: frameOneState.connected ? "rgba(16,185,129,0.12)" : "var(--bg-card)",
-                      color: frameOneState.connected ? "#047857" : "var(--ink-muted)",
-                      border: `1px solid ${frameOneState.connected ? "rgba(16,185,129,0.4)" : "var(--line)"}`,
-                    }}
-                  >
-                    {frameOneState.connected
-                      ? `🟢 FrameOne 一镜已连接（${frameOneState.styles.length}套画风 · ${frameOneState.characters.length}角色）`
-                      : `⚪ 本机 FrameOne 未启动（已启用内置一致性锁 · ${frameOneState.styles.length}套画风）`}
-                  </span>
-                  <input
-                    type="text"
-                    className="input"
-                    value={frameOneUrl}
-                    onChange={(e) => setFrameOneUrl(e.target.value)}
-                    style={{ width: 158, padding: "3px 8px", fontSize: 11.5 }}
-                    title="FrameOne 本地服务地址（默认 http://127.0.0.1:8787）"
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={probingFrameOne}
-                    onClick={() => void syncFrameOne(frameOneUrl)}
-                  >
-                    <RefreshCw size={12} className={probingFrameOne ? "spin" : ""} />
-                    {probingFrameOne ? "探测中..." : "同步 FrameOne"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="studio-chip-group" style={{ gap: 8 }}>
-                <select
-                  className="select-pill"
-                  value={narrativeStyle}
-                  onChange={(e) => setNarrativeStyle(e.target.value as NarrativeStyleSelection)}
-                  style={{ padding: "4px 9px", fontSize: 12, maxWidth: 230 }}
-                  title="自动识别选题所属赛道并切换对应剧本结构，避免套壳违和"
-                >
-                  {NARRATIVE_STYLE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      剧本：{opt.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="select-pill"
-                  value={String(videoDuration)}
-                  onChange={(e) =>
-                    setVideoDuration(
-                      (e.target.value === "auto" ? "auto" : Number(e.target.value)) as GoldenDurationSec
-                    )
-                  }
-                  style={{ padding: "4px 9px", fontSize: 12 }}
-                  title="默认智能按剧本字数动态分配每镜 5–8s，杜绝台词说到一半被截断"
-                >
-                  {GOLDEN_DURATION_OPTIONS.map((opt) => (
-                    <option key={String(opt.sec)} value={String(opt.sec)}>
-                      {opt.label}（{opt.shots}）
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="select-pill"
-                  value={videoAspect}
-                  onChange={(e) => setVideoAspect(e.target.value as VideoAspectRatio)}
-                  style={{ padding: "4px 9px", fontSize: 12 }}
-                >
-                  <option value="9:16">9:16 竖屏（抖音/视频号/Shorts）</option>
-                  <option value="16:9">16:9 横屏（YouTube/B站/短片）</option>
-                </select>
-                <select
-                  className="select-pill"
-                  value={videoCastMode}
-                  onChange={(e) => setVideoCastMode(e.target.value as VideoCastMode)}
-                  style={{ padding: "4px 9px", fontSize: 12 }}
-                >
-                  {VIDEO_CAST_OPTIONS.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                  <Palette size={13} style={{ color: "var(--accent)" }} />
-                  <select
-                    className="select-pill"
-                    value={activeVisualStyle.id}
-                    onChange={(e) => setSelectedVideoStyleId(e.target.value)}
-                    style={{ padding: "4px 9px", fontSize: 12, maxWidth: 270 }}
-                    title="选择统一画面风格，将自动写入全部镜头 Prompt"
-                  >
-                    {frameOneState.styles.map((st) => (
-                      <option key={st.id} value={st.id}>
-                        画风：{st.name}（{st.tag}）
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", fontSize: 11.5, color: "var(--ink-muted)" }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontWeight: 700, color: "var(--ink)" }}>
-                    <UserCheck size={13} style={{ color: "var(--teal)" }} />
-                    角色一致性锁定（{videoCastMode === "dual_dialogue" ? "双人模式最多选 2 位" : "单人模式锁定 1 位主角"}，自动写入全部镜头防止 Flow 换脸）：
-                  </span>
-                  <span>当前画风：{activeVisualStyle.desc}</span>
-                </div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {frameOneState.characters.map((ch) => {
-                    const isPicked = activeCastBundle.characters.some((x) => x.id === ch.id);
-                    const isFromFrameOne = ch.source === "archive" || ch.source === "registry";
-                    return (
-                      <button
-                        key={ch.id}
-                        type="button"
-                        onClick={() => toggleCharacterSelection(ch.id)}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          padding: "4px 10px",
-                          borderRadius: 99,
-                          fontSize: 12,
-                          fontWeight: isPicked ? 700 : 500,
-                          cursor: "pointer",
-                          background: isPicked ? "var(--accent-soft, rgba(185,28,28,0.1))" : "var(--bg-card)",
-                          color: isPicked ? "var(--accent)" : "var(--ink)",
-                          border: `1.2px solid ${isPicked ? "var(--accent)" : "var(--line)"}`,
-                        }}
-                        title={ch.visual_anchor}
-                      >
-                        {ch.avatar_url && (
-                          <img
-                            src={ch.avatar_url}
-                            alt={ch.name}
-                            style={{ width: 18, height: 18, borderRadius: "50%", objectFit: "cover" }}
-                          />
-                        )}
-                        {isPicked && <Lock size={11} />}
-                        <span>{ch.name}</span>
-                        {isFromFrameOne && (
-                          <span style={{ fontSize: 10, opacity: 0.78 }}>
-                            {ch.locked ? "一镜已锁" : "一镜角色"}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="text"
-                  className="input"
-                  value={customCharacterAnchor}
-                  onChange={(e) => setCustomCharacterAnchor(e.target.value)}
-                  placeholder="可选：自定义补充/覆盖外貌定妆词（如：30岁东亚女性，齐肩黑发，驼色风衣，珍珠耳钉，全片严禁换脸换装）"
-                  style={{ fontSize: 12, padding: "6px 10px" }}
-                />
-              </div>
-            </div>
+            <VideoCastLockPanel
+              narrativeStyle={narrativeStyle}
+              onChangeNarrativeStyle={setNarrativeStyle}
+              videoDuration={videoDuration}
+              onChangeVideoDuration={setVideoDuration}
+              videoAspect={videoAspect}
+              onChangeVideoAspect={setVideoAspect}
+              videoCastMode={videoCastMode}
+              onChangeVideoCastMode={setVideoCastMode}
+              activeVisualStyle={activeVisualStyle}
+              onChangeVideoStyleId={setSelectedVideoStyleId}
+              frameOneUrl={frameOneUrl}
+              onChangeFrameOneUrl={setFrameOneUrl}
+              frameOneState={frameOneState}
+              probingFrameOne={probingFrameOne}
+              onSyncFrameOne={(url) => void syncFrameOne(url)}
+              activeCastBundle={activeCastBundle}
+              onToggleCharacter={toggleCharacterSelection}
+              customCharacterAnchor={customCharacterAnchor}
+              onChangeCustomCharacterAnchor={setCustomCharacterAnchor}
+            />
           )}
         </div>
 
@@ -1026,7 +957,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                   >
                     <div className="source-name">{h.topic_title}</div>
                     <div className="source-meta">
-                      <span>{h.engine_mode === "llm" ? h.model_used : "启发式引擎"}</span>
+                      <span>{/llm/i.test(h.engine_mode || "") ? `AI · ${h.model_used.split("（")[0]}` : "离线骨架"}</span>
                       <span>· {formatRelativeTime(h.created_at)}</span>
                     </div>
                   </button>
@@ -1233,6 +1164,19 @@ export function StudioView({ seed, pinnedItems, onClearSeed }: StudioViewProps) 
                             title="导出符合 FrameOne 格式的草稿 JSON，离线也可随时导入"
                           >
                             <FileJson size={13} /> 导出 FrameOne 草稿 (.json)
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              if (!activeBrief || effectiveDirectorShots.length === 0) return;
+                              const srt = buildDirectorShotsSrt(effectiveDirectorShots);
+                              const slug = activeBrief.topic_title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 24);
+                              downloadTextFile(srt, `${slug || "radar_script"}_subtitles.srt`, "text/plain;charset=utf-8");
+                            }}
+                            title="导出精确对齐每镜 5–8s 时间轴的 .srt 字幕文件，可直接拖入剪映 / CapCut / Premiere"
+                          >
+                            <Download size={13} /> 导出剪映字幕 (.srt)
                           </button>
                         </div>
                       </div>

@@ -270,7 +270,7 @@ export function StoryboardInspectorPanel({
       const parsed = parseDeepSeekReviewResponse(
         importJsonText,
         shots,
-        `${dsConfig.model || "deepseek-flash"} (手动导入)`
+        `${dsConfig.model || "deepseek-chat"} (手动导入)`
       );
       setDsResult(parsed);
       setDismissedShotNos([]);
@@ -333,7 +333,7 @@ export function StoryboardInspectorPanel({
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <FileCheck2 size={16} style={{ color: "var(--accent)" }} />
           <span style={{ fontSize: 13.5, fontWeight: 800, color: "var(--ink)" }}>
-            分镜质检检查器 · 三维审查 & {dsConfig.model || "deepseek-flash"} 专业复核
+            分镜质检检查器 · 三维审查 & {dsConfig.model || "deepseek-chat"} 专业复核
           </span>
           <span
             style={{
@@ -385,8 +385,8 @@ export function StoryboardInspectorPanel({
           >
             <Sparkles size={13} className={reviewingAll ? "spin" : ""} />
             {reviewingAll
-              ? `${dsConfig.model || "deepseek-flash"} 正在三维审查...`
-              : `${dsConfig.model || "deepseek-flash"} 全片三维复核`}
+              ? `${dsConfig.model || "deepseek-chat"} 正在三维审查...`
+              : `${dsConfig.model || "deepseek-chat"} 全片三维复核`}
           </button>
           <button
             type="button"
@@ -482,7 +482,7 @@ export function StoryboardInspectorPanel({
                   type="text"
                   className="input"
                   style={{ fontSize: 12, padding: "6px 10px" }}
-                  placeholder="模型名称（默认 deepseek-flash）"
+                  placeholder="模型名称（默认 deepseek-chat）"
                   value={dsConfig.model}
                   onChange={(e) =>
                     setDsConfig((prev) => ({ ...prev, model: e.target.value }))
@@ -604,7 +604,7 @@ export function StoryboardInspectorPanel({
               type="text"
               className="input"
               style={{ flex: "1 1 320px", fontSize: 12, padding: "6px 10px" }}
-              placeholder="可选：给 deepseek-flash 的定制复核/重生成要求（如：第2镜太生硬改成聊家常口吻，加强第3到第4镜的画面衔接）"
+              placeholder="可选：给 AI 审校的定制复核/重生成要求（如：第2镜太生硬改成聊家常口吻，加强第3到第4镜的画面衔接）"
               value={userReviewNote}
               onChange={(e) => setUserReviewNote(e.target.value)}
             />
@@ -879,7 +879,7 @@ export function StoryboardInspectorPanel({
               }}
             >
               <CheckCircle2 size={14} />
-              当前筛选维度未发现本地硬伤；可随时点右上角「{dsConfig.model || "deepseek-flash"} 全片三维复核」做语义级深度精修。
+              当前筛选维度未发现本地硬伤；可随时点右上角「{dsConfig.model || "deepseek-chat"} 全片三维复核」做语义级深度精修。
             </div>
           )}
 
@@ -1045,7 +1045,7 @@ export function StoryboardInspectorPanel({
                         style={{ fontSize: 11, padding: "2px 7px" }}
                         disabled={reviewingAll || reviewingShotNo != null}
                         onClick={() => void triggerDeepSeekReview(sh.shotNo)}
-                        title={`调用 ${dsConfig.model || "deepseek-flash"} 定向审查并重写第 ${sh.shotNo} 镜`}
+                        title={`调用 ${dsConfig.model || "deepseek-chat"} 定向审查并重写第 ${sh.shotNo} 镜`}
                       >
                         <RefreshCw
                           size={11}

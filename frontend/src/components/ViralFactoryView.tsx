@@ -20,8 +20,10 @@ import {
   VIRAL_GOAL_META,
   VIRAL_GOAL_ORDER_DEFAULT,
   VIRAL_PRIORITY_WEIGHTS,
+  aiScreenTopCandidates,
   evaluateItemViralProfile,
   rankItemsByViralGoal,
+  type AiScreenedPick,
   type RankedViralItem,
   type ViralGoalId,
   type ViralSortMode,
@@ -87,6 +89,14 @@ export function ViralFactoryView({
   const [categoryFilter, setCategoryFilter] = useState<string>("全部");
   const [keyword, setKeyword] = useState("");
   const [displayLimit, setDisplayLimit] = useState(24);
+  const [aiScreening, setAiScreening] = useState(false);
+  const [aiScreenError, setAiScreenError] = useState("");
+  const [aiScreenResult, setAiScreenResult] = useState<{
+    picks: AiScreenedPick[];
+    modelUsed: string;
+    estimatedUsd: number;
+    fallbackNotice?: string;
+  } | null>(null);
   const inFlightRef = useRef(false);
   const lastSyncedTsRef = useRef<number>(0);
   const seedItemsRef = useRef<RawItem[]>(seedItems);
@@ -289,7 +299,21 @@ export function ViralFactoryView({
     setCustomPriority((prev) => [goal, ...prev.filter((g) => g !== goal)]);
   };
 
-  const handleDispatchStudio = (entry: RankedViralItem) => {
+  const handleAiScreen = async () => {
+    if (filtered.length === 0) return;
+    setAiScreening(true);
+    setAiScreenError("");
+    try {
+      const res = await aiScreenTopCandidates(filtered, sortMode);
+      setAiScreenResult(res);
+    } catch (err) {
+      setAiScreenError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAiScreening(false);
+    }
+  };
+
+  const handleDispatchStudio = (entry: RankedViralItem, extraAngle?: string) => {
     const { item, profile } = entry;
     const p1 = VIRAL_GOAL_META[profile.primaryGoal];
     const p2 = VIRAL_GOAL_META[profile.secondaryGoal];
@@ -302,7 +326,9 @@ export function ViralFactoryView({
       presetVideoDuration: profile.recommendedVideoDuration,
       presetVideoCast: profile.recommendedVideoCast,
       presetViralPriority: profile.priorityOrder,
-      presetCustomInstruction: `爆款战术：P1 主攻「${p1.label}」→ P2 协同「${p2.label}」｜信息基因：${profile.archetype}｜建议开场钩子：${profile.hookBlueprint}`,
+      presetCustomInstruction: extraAngle
+        ? `AI 精选切入角：${extraAngle}｜爆款战术：P1 主攻「${p1.label}」→ P2 协同「${p2.label}」`
+        : `爆款战术：P1 主攻「${p1.label}」→ P2 协同「${p2.label}」｜信息基因：${profile.archetype}｜建议开场钩子：${profile.hookBlueprint}`,
     });
   };
 
@@ -384,6 +410,16 @@ export function ViralFactoryView({
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <button
               type="button"
+              className="btn btn-primary"
+              disabled={aiScreening || filtered.length === 0}
+              onClick={() => void handleAiScreen()}
+              title="调用 DeepSeek / Gemini 对当前 Top 15 候选做编辑部级价值复筛，淘汰标题党并给出差异化切入角"
+            >
+              <Sparkles size={13.5} className={aiScreening ? "spin" : ""} />
+              {aiScreening ? "AI 复筛 Top 15 中..." : "AI 精选复筛 Top 5"}
+            </button>
+            <button
+              type="button"
               className="btn"
               onClick={toggleAutoRefresh}
               style={{
@@ -441,6 +477,93 @@ export function ViralFactoryView({
             >
               ✕
             </button>
+          </div>
+        )}
+
+        {aiScreenError && (
+          <div className="banner banner-error" style={{ margin: 0 }}>
+            <span>AI 精选复筛失败：{aiScreenError}</span>
+          </div>
+        )}
+
+        {aiScreenResult && aiScreenResult.picks.length > 0 && (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "var(--bg-subtle)",
+              border: "1.2px solid var(--accent)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Sparkles size={14} style={{ color: "var(--accent)" }} />
+                AI 编辑部精选 Top {aiScreenResult.picks.length}（{aiScreenResult.modelUsed} · 本次约 ${aiScreenResult.estimatedUsd.toFixed(4)}）
+              </strong>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => setAiScreenResult(null)}
+              >
+                收起精选
+              </button>
+            </div>
+            {aiScreenResult.fallbackNotice && (
+              <div style={{ fontSize: 11.5, color: "#b45309" }}>{aiScreenResult.fallbackNotice}</div>
+            )}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 8 }}>
+              {aiScreenResult.picks.map((pick, idx) => {
+                const matched = filtered.find((x) => x.item.item_hash === pick.item_hash);
+                return (
+                  <div
+                    key={pick.item_hash}
+                    style={{
+                      padding: "9px 10px",
+                      borderRadius: 8,
+                      background: "var(--bg-card)",
+                      border: "1px solid var(--line)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: "1px 7px",
+                          borderRadius: 999,
+                          background: pick.verdict === "强推" ? "rgba(185,28,28,0.12)" : "rgba(5,150,105,0.12)",
+                          color: pick.verdict === "强推" ? "#b91c1c" : "#047857",
+                        }}
+                      >
+                        #{idx + 1} {pick.verdict} · {pick.recommended_format}
+                      </span>
+                      {matched && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleDispatchStudio(matched, pick.differentiated_angle)}
+                        >
+                          带此角度创作 →
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35 }}>{pick.title}</div>
+                    <div style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                      <strong>为何值得做：</strong>{pick.why_now}
+                    </div>
+                    <div style={{ fontSize: 11.5, color: "var(--ink)" }}>
+                      <strong>差异化切入角：</strong>{pick.differentiated_angle}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 

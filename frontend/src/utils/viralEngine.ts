@@ -1,4 +1,5 @@
 import type { RawItem, TopicBrief } from "../types/api";
+import { callUnifiedLlmJson } from "./llmClient";
 import type { AspectRatioId, PaletteId, VisualStyleId } from "./visualThemes";
 import type { GoldenDurationSec, VideoCastMode } from "./videoStudioPromptBuilder";
 
@@ -254,16 +255,60 @@ function toNumber(v: unknown): number {
   return 0;
 }
 
-function computeFreshnessBonus(publishedAt?: string | null, fetchedAt?: string | null): number {
+function computeFreshnessDelta(publishedAt?: string | null, fetchedAt?: string | null): number {
   const ref = publishedAt || fetchedAt;
-  if (!ref) return 4;
+  if (!ref) return 0;
   const ts = Date.parse(ref);
-  if (!Number.isFinite(ts)) return 4;
+  if (!Number.isFinite(ts)) return 0;
   const ageHours = Math.max(0, (Date.now() - ts) / 3600000);
-  if (ageHours <= 6) return 12;
-  if (ageHours <= 18) return 9;
-  if (ageHours <= 48) return 5;
-  return 1;
+  if (ageHours <= 4) return 12;
+  if (ageHours <= 12) return 9;
+  if (ageHours <= 24) return 4;
+  if (ageHours <= 48) return -7;
+  return -15;
+}
+
+function titleBigramsForResonance(title: string): Set<string> {
+  const clean = (title || "")
+    .replace(/[^\u4e00-\u9fffA-Za-z0-9]/g, "")
+    .toLowerCase();
+  const grams = new Set<string>();
+  for (let i = 0; i < clean.length - 1; i += 1) {
+    grams.add(clean.slice(i, i + 2));
+  }
+  return grams;
+}
+
+function computePoolCrossPlatformResonance(items: RawItem[]): Map<string, string[]> {
+  const gramSets = items.map((it) => ({
+    hash: it.item_hash,
+    platform: (it.platform || "").toLowerCase(),
+    grams: titleBigramsForResonance(it.title),
+  }));
+  const map = new Map<string, string[]>();
+  const n = Math.min(gramSets.length, 220);
+
+  for (let i = 0; i < n; i += 1) {
+    const a = gramSets[i];
+    const platforms = new Set<string>([a.platform]);
+    if (a.grams.size >= 3) {
+      for (let j = 0; j < n; j += 1) {
+        if (i === j) continue;
+        const b = gramSets[j];
+        if (b.platform === a.platform || b.grams.size < 3) continue;
+        let overlap = 0;
+        for (const g of a.grams) {
+          if (b.grams.has(g)) overlap += 1;
+        }
+        const sim = overlap / Math.min(a.grams.size, b.grams.size);
+        if (sim >= 0.42) {
+          platforms.add(b.platform);
+        }
+      }
+    }
+    map.set(a.hash, Array.from(platforms));
+  }
+  return map;
 }
 
 function trimTitle(title: string, maxLen = 28): string {
@@ -422,6 +467,7 @@ export function evaluateTopicViralProfile(
     platform?: string;
     platforms?: string[];
     hotScore?: number;
+    rank?: number | null;
     publishedAt?: string | null;
     fetchedAt?: string | null;
     metrics?: Record<string, unknown>;
@@ -433,15 +479,21 @@ export function evaluateTopicViralProfile(
   const summary = (input.summary || "").trim();
   const category = (input.category || "").trim();
   const platform = (input.platform || "").toLowerCase();
-  const platforms = (input.platforms || (platform ? [platform] : [])).map((p) =>
-    p.toLowerCase()
+  const platforms = Array.from(
+    new Set((input.platforms || (platform ? [platform] : [])).map((p) => p.toLowerCase()))
   );
   const fullText = `${title} ${summary} ${category}`.toLowerCase();
 
+  // Cap keyword bonuses so keywords act as soft signal tags rather than inflating noise to 90+
   const saveHits = countHits(fullText, SAVE_KEYWORDS);
   const shareHits = countHits(fullText, SHARE_KEYWORDS);
   const likeHits = countHits(fullText, LIKE_KEYWORDS);
   const reachHits = countHits(fullText, REACH_KEYWORDS);
+
+  const saveKwBonus = Math.min(10, saveHits * 3.5);
+  const shareKwBonus = Math.min(10, shareHits * 3.5);
+  const likeKwBonus = Math.min(10, likeHits * 3.5);
+  const reachKwBonus = Math.min(9, reachHits * 3.2);
 
   const hasDigits = /\d+/.test(title);
   const hasQuestionOrBang = /[?？!！]/.test(title);
@@ -453,54 +505,65 @@ export function evaluateTopicViralProfile(
     isOverseas &&
     !platforms.some((p) => p === "douyin" || p === "weibo" || p === "xiaohongshu");
 
-  const freshness = computeFreshnessBonus(input.publishedAt, input.fetchedAt);
-  const hotNorm = Math.min(18, Math.max(0, ((input.hotScore || 50) / 100) * 16));
+  // Evidence-first objective signals: freshness (with real staleness penalty), rank, cross-platform resonance
+  const freshness = computeFreshnessDelta(input.publishedAt, input.fetchedAt);
+  const hotNorm = Math.min(16, Math.max(0, ((input.hotScore || 50) / 100) * 16));
+  const rankBonus =
+    typeof input.rank === "number" && input.rank > 0
+      ? input.rank <= 5
+        ? 8
+        : input.rank <= 15
+          ? 4
+          : 0
+      : 0;
+  const crossPlatformCount = platforms.length;
+  const resonanceBonus =
+    crossPlatformCount >= 3 ? 14 : crossPlatformCount === 2 ? 8 : 0;
 
-  // Base scores (grounded in 50-65 baseline + rich feature bonuses)
-  let share = 54 + shareHits * 8 + hotNorm * 0.6 + freshness * 0.45;
-  let save = 50 + saveHits * 9 + (hasDigits ? 7 : 0) + (summary.length > 60 ? 5 : 0);
-  let like = 52 + likeHits * 9 + (hasQuestionOrBang ? 6 : 0) + hotNorm * 0.45;
+  let share = 46 + shareKwBonus + hotNorm * 0.65 + freshness * 0.55 + rankBonus * 0.6 + resonanceBonus * 0.8;
+  let save = 44 + saveKwBonus + (hasDigits ? 5 : 0) + (summary.length > 70 ? 5 : 0) + freshness * 0.35 + resonanceBonus * 0.5;
+  let like = 45 + likeKwBonus + (hasQuestionOrBang ? 4 : 0) + hotNorm * 0.55 + freshness * 0.6 + rankBonus * 0.7;
   let reach =
-    55 +
-    reachHits * 7.5 +
-    hotNorm * 0.75 +
-    freshness * 0.7 +
-    (hasQuestionOrBang ? 5 : 0) +
-    (isBlueOcean ? 12 : 0) +
-    (platforms.length >= 2 ? 9 : 0);
+    46 +
+    reachKwBonus +
+    hotNorm * 0.8 +
+    freshness * 0.85 +
+    rankBonus +
+    resonanceBonus +
+    (isBlueOcean ? 9 : 0);
 
-  // Category & platform affinity tuning
+  // Category & platform affinity tuning (moderate calibrated weights)
   if (category.includes("AI") || category.includes("科技") || category.includes("开发")) {
-    save += 10;
-    reach += 6;
-    share += 5;
+    save += 7;
+    reach += 4;
+    share += 4;
   }
   if (category.includes("财经") || category.includes("商业") || category.includes("创投")) {
-    share += 11;
-    save += 6;
+    share += 8;
+    save += 5;
   }
   if (category.includes("社会") || category.includes("职场") || category.includes("热点")) {
-    like += 9;
-    share += 8;
-    reach += 8;
+    like += 6;
+    share += 6;
+    reach += 6;
   }
   if (category.includes("娱乐") || category.includes("生活") || category.includes("文化")) {
-    like += 11;
-    reach += 7;
+    like += 8;
+    reach += 5;
   }
 
   if (platform === "github" || platform === "arxiv" || platform === "hackernews") {
-    save += 11;
-    reach += 7;
+    save += 8;
+    reach += 5;
   } else if (platform === "douyin" || platform === "bilibili" || platform === "xiaohongshu") {
-    like += 9;
-    reach += 9;
-  } else if (platform === "wechat" || platform === "wechat_mp" || platform === "cls" || platform === "36kr") {
-    share += 10;
-    save += 6;
-  } else if (platform === "weibo" || platform === "zhihu" || platform === "baidu") {
-    reach += 10;
     like += 6;
+    reach += 6;
+  } else if (platform === "wechat" || platform === "wechat_mp" || platform === "cls" || platform === "36kr") {
+    share += 7;
+    save += 5;
+  } else if (platform === "weibo" || platform === "zhihu" || platform === "baidu") {
+    reach += 6;
+    like += 4;
   }
 
   // Real engagement metric calibration (e.g. Apify Douyin digg/share/collect/comment)
@@ -551,24 +614,26 @@ export function evaluateTopicViralProfile(
   const blueprints = buildBlueprints(title || "当前选题", primaryGoal, secondaryGoal, isBlueOcean);
 
   const diagnosisReasons: string[] = [];
+  if (crossPlatformCount >= 2) {
+    diagnosisReasons.push(`已检测跨 ${crossPlatformCount} 个平台同步共振，真实破圈信号明确`);
+  }
+  if (rankBonus >= 8) {
+    diagnosisReasons.push(`位列平台热榜 Top 5，当前具备强自然流量势能`);
+  }
   if (isBlueOcean) {
     diagnosisReasons.push("存在海外/垂直圈层到国内公域的信息差，适合抢跑破圈");
   }
-  if (saveHits >= 1 || hasDigits) {
-    diagnosisReasons.push("自带数字/方法论或工具信号，极易触发用户「先码住」收藏心理");
-  }
-  if (shareHits >= 1 || category.includes("财经") || category.includes("商业")) {
-    diagnosisReasons.push("具备强行业利害与社交谈资属性，适合做圈层转发货币");
-  }
-  if (likeHits >= 1 || hasQuestionOrBang) {
-    diagnosisReasons.push("情绪张力与代入感强，容易在前 3 秒引爆认同点赞");
-  }
   if (freshness >= 9) {
-    diagnosisReasons.push("处于高时效黄金扩散窗，公域算法冷启动加权明显");
+    diagnosisReasons.push("处于 12 小时内高时效黄金扩散窗，算法冷启动友好");
+  } else if (freshness < 0) {
+    diagnosisReasons.push("信息发布超过 24 小时，建议仅做深度复盘或差异化角度切入");
+  }
+  if (saveHits >= 1 || hasDigits) {
+    diagnosisReasons.push("自带数字/方法论或工具信号，具备较强收藏属性");
   }
   if (diagnosisReasons.length === 0) {
     diagnosisReasons.push(
-      `综合基因最契合「${VIRAL_GOAL_META[primaryGoal].label} + ${VIRAL_GOAL_META[secondaryGoal].label}」组合打法`
+      `综合信号最契合「${VIRAL_GOAL_META[primaryGoal].label} + ${VIRAL_GOAL_META[secondaryGoal].label}」打法`
     );
   }
 
@@ -592,7 +657,8 @@ export function evaluateTopicViralProfile(
 
 export function evaluateItemViralProfile(
   item: RawItem,
-  customPriority?: ViralGoalId[] | null
+  customPriority?: ViralGoalId[] | null,
+  matchedPlatforms?: string[]
 ): ViralProfile {
   return evaluateTopicViralProfile(
     {
@@ -600,7 +666,9 @@ export function evaluateItemViralProfile(
       summary: item.summary,
       category: item.category,
       platform: item.platform,
+      platforms: matchedPlatforms && matchedPlatforms.length > 0 ? matchedPlatforms : [item.platform],
       hotScore: item.hot_score,
+      rank: item.rank,
       publishedAt: item.published_at,
       fetchedAt: item.fetched_at,
       metrics: item.metrics,
@@ -622,9 +690,12 @@ export function rankItemsByViralGoal(
       ? normalizePriorityOrder([mode])
       : null;
 
+  const resonanceMap = computePoolCrossPlatformResonance(items);
+
   return items
     .map((item) => {
-      const profile = evaluateItemViralProfile(item, effectivePriority);
+      const matchedPlatforms = resonanceMap.get(item.item_hash) || [item.platform];
+      const profile = evaluateItemViralProfile(item, effectivePriority, matchedPlatforms);
       const rankScore =
         mode === "composite"
           ? profile.compositeScore
@@ -632,6 +703,91 @@ export function rankItemsByViralGoal(
       return { item, profile, rankScore };
     })
     .sort((a, b) => b.rankScore - a.rankScore);
+}
+
+export interface AiScreenedPick {
+  item_hash: string;
+  title: string;
+  verdict: "强推" | "可做" | "观望";
+  why_now: string;
+  differentiated_angle: string;
+  recommended_format: string;
+}
+
+export async function aiScreenTopCandidates(
+  candidates: RankedViralItem[],
+  goalMode: ViralSortMode
+): Promise<{ picks: AiScreenedPick[]; modelUsed: string; estimatedUsd: number; fallbackNotice?: string }> {
+  const topList = candidates.slice(0, 15);
+  if (topList.length === 0) {
+    throw new Error("当前候选池为空，请先刷新热点数据。");
+  }
+
+  const compactInput = topList.map((c, idx) => ({
+    idx: idx + 1,
+    item_hash: c.item.item_hash,
+    platform: c.item.platform,
+    category: c.item.category,
+    rank: c.item.rank,
+    hot_score: Math.round(c.item.hot_score),
+    title: c.item.title,
+    summary: (c.item.summary || "").slice(0, 120),
+    rule_score: c.rankScore,
+  }));
+
+  const goalLabel =
+    goalMode === "composite" ? "综合爆款潜能" : VIRAL_GOAL_META[goalMode].label;
+
+  const { data, meta } = await callUnifiedLlmJson<{
+    picks?: Array<{
+      item_hash?: string;
+      verdict?: string;
+      why_now?: string;
+      differentiated_angle?: string;
+      recommended_format?: string;
+    }>;
+  }>({
+    systemPrompt: [
+      "你是资深新媒体主编，负责从实时热点候选池中甄别真正值得投入创作的高价值选题，淘汰标题党、过时旧闻与空洞水文。",
+      "严禁使用「底层逻辑、赋能、抓手、算笔真账」等 AI 套话，用直白、有判断力的一线主编口吻输出。",
+      "必须严格返回合法 JSON：{ \"picks\": [ { \"item_hash\": \"原样返回\", \"verdict\": \"强推|可做|观望\", \"why_now\": \"一句大白话说明为何现在值得做（≤36字）\", \"differentiated_angle\": \"避开同质化的具体切入角（≤42字）\", \"recommended_format\": \"公众号长文 / 45s口播短视频 / 微信贴图\" } ] }，精选最有价值的 5 条。",
+    ].join("\n"),
+    userPrompt: `当前筛选重心：${goalLabel}\n候选列表（共 ${compactInput.length} 条）：\n${JSON.stringify(compactInput, null, 2)}`,
+    tier: "fast",
+    temperature: 0.35,
+  });
+
+  const byHash = new Map(topList.map((c) => [c.item.item_hash, c.item]));
+  const rawPicks = Array.isArray(data?.picks) ? data.picks : [];
+  const picks: AiScreenedPick[] = rawPicks
+    .map((p) => {
+      const hash = String(p?.item_hash || "").trim();
+      const matched = byHash.get(hash);
+      if (!matched) return null;
+      const vRaw = String(p?.verdict || "可做");
+      const verdict: "强推" | "可做" | "观望" = vRaw.includes("强推")
+        ? "强推"
+        : vRaw.includes("观望")
+          ? "观望"
+          : "可做";
+      return {
+        item_hash: hash,
+        title: matched.title,
+        verdict,
+        why_now: String(p?.why_now || "").trim(),
+        differentiated_angle: String(p?.differentiated_angle || "").trim(),
+        recommended_format: String(p?.recommended_format || "短视频 / 公众号").trim(),
+      };
+    })
+    .filter((x): x is AiScreenedPick => Boolean(x && x.why_now))
+    .slice(0, 5);
+
+  return {
+    picks,
+    modelUsed: `${meta.providerUsed}:${meta.modelUsed}`,
+    estimatedUsd: meta.estimatedUsd,
+    fallbackNotice: meta.fallbackNotice,
+  };
 }
 
 /**

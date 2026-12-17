@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
+  Bot,
   Clapperboard,
   Code2,
   Cpu,
@@ -21,7 +22,7 @@ import {
   fetchItems,
   fetchSources,
   fetchStats,
-  isLiveBrowserRefreshed,
+  getDataSourceOriginInfo,
   isStaticSnapshotMode,
   liveFederatedSearch,
   searchItems,
@@ -35,6 +36,7 @@ import { MeridianLogo } from "./components/DavyLabLogo";
 import { DouyinRadarView } from "./components/DouyinRadarView";
 import { HotItemCard } from "./components/HotItemCard";
 import { L2SubscriptionsView } from "./components/L2SubscriptionsView";
+import { LlmSettingsModal } from "./components/LlmSettingsModal";
 import { PublishCenterView, type PublishSeed } from "./components/PublishCenterView";
 import { SearchBar } from "./components/SearchBar";
 import { SourceSidebar } from "./components/SourceSidebar";
@@ -47,6 +49,10 @@ import {
   downloadMarkdown,
   formatRelativeTime,
 } from "./utils/exportBrief";
+import {
+  LLM_CONFIG_CHANGED_EVENT,
+  getLlmStatusSummary,
+} from "./utils/llmClient";
 import {
   VIRAL_GOAL_META,
   evaluateItemViralProfile,
@@ -83,8 +89,9 @@ export default function App() {
   const [pinnedItems, setPinnedItems] = useState<RawItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [apiModalOpen, setApiModalOpen] = useState<boolean>(false);
+  const [llmModalOpen, setLlmModalOpen] = useState<boolean>(false);
+  const [llmStatus, setLlmStatus] = useState(() => getLlmStatusSummary());
   const [staticMode, setStaticMode] = useState<boolean>(false);
-  const [liveRefreshed, setLiveRefreshed] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<"desk" | "feed" | "viral" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("desk");
@@ -96,6 +103,12 @@ export default function App() {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("whimsy_theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const syncLlm = () => setLlmStatus(getLlmStatusSummary());
+    window.addEventListener(LLM_CONFIG_CHANGED_EVENT, syncLlm);
+    return () => window.removeEventListener(LLM_CONFIG_CHANGED_EVENT, syncLlm);
+  }, []);
 
   const loadMetadata = useCallback(async () => {
     try {
@@ -113,7 +126,6 @@ export default function App() {
       setStats(statData);
       setGoldenCount(goldenRes.total);
       setStaticMode(isStaticSnapshotMode());
-      setLiveRefreshed(isLiveBrowserRefreshed());
     } catch (err) {
       setBackendOnline(false);
       setBanner({
@@ -304,43 +316,38 @@ export default function App() {
           </button>
           <button
             type="button"
-            className={`tab-btn ${activeTab === "feed" ? "active" : ""}`}
-            onClick={() => setActiveTab("feed")}
+            className={`tab-btn ${
+              activeTab === "feed" ||
+              activeTab === "viral" ||
+              activeTab === "radar" ||
+              activeTab === "ai" ||
+              activeTab === "douyin"
+                ? "active"
+                : ""
+            }`}
+            onClick={() => {
+              if (
+                activeTab !== "feed" &&
+                activeTab !== "viral" &&
+                activeTab !== "radar" &&
+                activeTab !== "ai" &&
+                activeTab !== "douyin"
+              ) {
+                setActiveTab("feed");
+              }
+            }}
           >
             <Radio size={14} />
-            实时热点流
+            1. 情报雷达
           </button>
           <button
             type="button"
-            className={`tab-btn ${activeTab === "viral" ? "active" : ""}`}
-            onClick={() => setActiveTab("viral")}
+            className={`tab-btn ${activeTab === "l2" ? "active" : ""}`}
+            onClick={() => setActiveTab("l2")}
+            title="独立查看已订阅的公众号与标杆源全部内容（不与全网热点混合）"
           >
-            <Zap size={14} />
-            爆款制造台
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "ai" ? "active" : ""}`}
-            onClick={() => setActiveTab("ai")}
-          >
-            <Cpu size={14} />
-            AI与具身智能
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "douyin" ? "active" : ""}`}
-            onClick={() => setActiveTab("douyin")}
-          >
-            <Clapperboard size={14} />
-            抖音爆款
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === "radar" ? "active" : ""}`}
-            onClick={() => setActiveTab("radar")}
-          >
-            <Flame size={14} />
-            五维趋势雷达
+            <Rss size={14} />
+            2. L2 订阅
           </button>
           <button
             type="button"
@@ -348,7 +355,7 @@ export default function App() {
             onClick={() => setActiveTab("studio")}
           >
             <Sparkles size={14} />
-            深思脚本工坊
+            3. AI 创作工坊
           </button>
           <button
             type="button"
@@ -356,7 +363,7 @@ export default function App() {
             onClick={() => setActiveTab("publish")}
           >
             <Palette size={14} />
-            发布中心
+            4. 发布中心
           </button>
         </nav>
 
@@ -372,22 +379,27 @@ export default function App() {
 
           <button
             type="button"
+            className={`btn ${llmStatus.configured ? "" : "btn-teal"}`}
+            onClick={() => setLlmModalOpen(true)}
+            title={`当前 AI 引擎：${llmStatus.badgeText}（${llmStatus.modelName}），点击配置 DeepSeek / Gemini 预算护栏`}
+            style={
+              llmStatus.budgetWarn
+                ? { borderColor: "#d97706", color: "#b45309" }
+                : undefined
+            }
+          >
+            <Bot size={13.5} />
+            {llmStatus.badgeText}
+          </button>
+
+          <button
+            type="button"
             className="btn"
             onClick={() => setApiModalOpen(true)}
             title="获取供其他 DAVYLAB 应用调用的开放 API 与代码"
           >
             <Code2 size={13.5} />
             开放 API
-          </button>
-
-          <button
-            type="button"
-            className={`btn ${activeTab === "l2" ? "btn-primary" : ""}`}
-            onClick={() => setActiveTab("l2")}
-            title="独立查看已订阅的公众号与标杆源全部内容（不与全网热点混合）"
-          >
-            <Rss size={13.5} />
-            L2 订阅
           </button>
 
           <button
@@ -466,18 +478,79 @@ export default function App() {
               </button>
             </div>
 
-            <span className="status-pill">
-              <span className={`status-dot ${backendOnline ? "" : "offline"}`} />
-              {!backendOnline
-                ? "后端离线"
-                : !stats?.last_fetched_at ? "等待数据同步"
-                : liveRefreshed
-                  ? `实时直采在线 · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
-                  : staticMode
-                    ? `云端快照 · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`
-                    : `实时在线 · 更新于 ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
-            </span>
+            {(() => {
+              const origin = getDataSourceOriginInfo();
+              const isFallbackSnapshot = origin.mode === "static_snapshot";
+              return (
+                <span
+                  className="status-pill"
+                  title={origin.detail}
+                  style={
+                    isFallbackSnapshot && backendOnline
+                      ? { borderColor: "rgba(217,119,6,0.45)", color: "#b45309" }
+                      : undefined
+                  }
+                >
+                  <span className={`status-dot ${backendOnline ? "" : "offline"}`} />
+                  {!backendOnline
+                    ? "数据源离线"
+                    : !stats?.last_fetched_at
+                      ? "等待数据同步"
+                      : `${origin.label} · ${formatRelativeTime(stats?.last_fetched_at ?? null)}`}
+                </span>
+              );
+            })()}
           </div>
+
+          {/* 情报雷达二级频道切换（收敛原 5 个平级顶栏入口，减少视觉干扰） */}
+          {(activeTab === "feed" ||
+            activeTab === "viral" ||
+            activeTab === "radar" ||
+            activeTab === "ai" ||
+            activeTab === "douyin") && (
+            <div className="radar-subnav" role="tablist" aria-label="情报雷达视图切换">
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "feed" ? "active" : ""}`}
+                onClick={() => setActiveTab("feed")}
+              >
+                <Radio size={13} />
+                实时热点流
+              </button>
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "viral" ? "active" : ""}`}
+                onClick={() => setActiveTab("viral")}
+              >
+                <Zap size={13} />
+                爆款制造台
+              </button>
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "radar" ? "active" : ""}`}
+                onClick={() => setActiveTab("radar")}
+              >
+                <Flame size={13} />
+                五维趋势 ({goldenCount})
+              </button>
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "ai" ? "active" : ""}`}
+                onClick={() => setActiveTab("ai")}
+              >
+                <Cpu size={13} />
+                AI 与具身智能
+              </button>
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "douyin" ? "active" : ""}`}
+                onClick={() => setActiveTab("douyin")}
+              >
+                <Clapperboard size={13} />
+                抖音爆款
+              </button>
+            </div>
+          )}
 
           {banner && (
             <div className={`banner ${banner.type === "error" ? "banner-error" : "banner-info"}`}>
@@ -583,6 +656,7 @@ export default function App() {
               seed={studioSeed}
               pinnedItems={pinnedItems}
               onClearSeed={() => setStudioSeed(null)}
+              onOpenLlmSettings={() => setLlmModalOpen(true)}
             />
           ) : activeTab === "radar" ? (
             <TrendRadarView
@@ -741,6 +815,11 @@ export default function App() {
         onApiBaseSaved={() => {
           void Promise.all([loadMetadata(), loadFeed()]);
         }}
+      />
+
+      <LlmSettingsModal
+        open={llmModalOpen}
+        onClose={() => setLlmModalOpen(false)}
       />
     </>
   );

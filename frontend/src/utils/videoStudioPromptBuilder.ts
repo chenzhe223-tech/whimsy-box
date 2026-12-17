@@ -407,6 +407,115 @@ export function buildDirectorShots(
     });
   };
 
+  // Prefer genuine LLM-generated storyboard segments over static templates!
+  const llmStoryboard = brief.result?.wechat_video?.storyboard || [];
+  const isLlmGeneratedBrief =
+    /llm/i.test(brief.engine_mode || "") && llmStoryboard.length >= 3;
+
+  if (isLlmGeneratedBrief) {
+    const cameraCycle: Array<{ zh: string; en: string; transition: string }> = [
+      {
+        zh: "近景轻推（Medium close-up），眼神真诚直视镜头",
+        en: "Medium close-up, gentle slow push-in, direct authentic eye contact, 50mm f/1.8",
+        transition: "干脆硬切切入事实展开",
+      },
+      {
+        zh: "中景稳态平拍（Balanced medium shot），手势自然叙述",
+        en: "Balanced medium shot, steady tripod framing, open natural hand gestures",
+        transition: "镜头微推进入核心冲突",
+      },
+      {
+        zh: "中近景微侧切（Tight medium angle），加强情绪对比",
+        en: "Tight medium shot with slight 15-degree angle shift, crisp facial focus",
+        transition: "动作顺接切入深度判断",
+      },
+      {
+        zh: "半身推镜（Measured medium push-in），神态冷静笃定",
+        en: "Measured medium push-in, poised clear hand gesture, balanced editorial studio light",
+        transition: "平切至现实参考",
+      },
+      {
+        zh: "近景平视（Warm eye-level close-up），真诚务实沟通",
+        en: "Warm eye-level close-up, soft natural fill light, sincere grounded expression",
+        transition: "平稳拉远进入互动收尾",
+      },
+      {
+        zh: "中景缓慢拉远（Slow pull-back），自然微笑互动留白",
+        en: "Smooth slow pull-back to relaxed medium shot, warm inviting smile straight to lens",
+        transition: "自然淡出留白 0.5 秒",
+      },
+    ];
+    const targetLimit =
+      config.durationSec === "auto"
+        ? llmStoryboard.length
+        : config.durationSec <= 30
+          ? Math.min(4, llmStoryboard.length)
+          : config.durationSec <= 40
+            ? Math.min(5, llmStoryboard.length)
+            : llmStoryboard.length;
+
+    const pickedSegs = llmStoryboard.slice(0, targetLimit);
+    pickedSegs.forEach((seg, idx) => {
+      const cam = cameraCycle[idx % cameraCycle.length];
+      const isLast = idx === pickedSegs.length - 1;
+      const isFirst = idx === 0;
+      const beatLabel = isFirst
+        ? "开场钩子"
+        : isLast
+          ? "互动收尾"
+          : `核心推进 · 第 ${idx + 1} 镜`;
+      const visualZh = seg.visual_cue?.trim() || `${lead}自然出镜讲述本镜要点。`;
+      const visualEn = sanitizeFlowText(
+        `Natural authentic studio presentation matching beat "${beatLabel}", expressive subtle micro-expressions and hand gestures, zero on-screen text or watermarks`
+      );
+      const onScreenText =
+        seg.subtitle_highlight?.trim() || seg.voiceover.replace(/[，。！？]/g, " ").trim().slice(0, 14);
+
+      if (config.castMode === "dual_dialogue" && idx % 2 === 1) {
+        pushSingleSpeakerShot({
+          speaker: coHost,
+          speakerSubjectEn: `${coHost} (the exact same locked co-host character) speaking in an over-the-shoulder studio shot facing ${lead}`,
+          tone: "自然互动追问",
+          line: seg.voiceover,
+          beat: `${beatLabel} · 搭档接话`,
+          cameraZh: `双人反打近景（镜头对准 ${coHost}，柔和虚化前景）`,
+          cameraEn: "Natural over-the-shoulder reverse close-up focusing on co-host speaking, 50mm shallow depth of field",
+          visualZh,
+          visualEn,
+          sfxAndBgm: archetypeMeta.bgmStyleZh,
+          onScreenText,
+          transition: isLast ? "自然淡出留白 0.5 秒" : "正反打顺切回主理人",
+        });
+      } else {
+        pushSingleSpeakerShot({
+          speaker: config.castMode === "cinematic_narration" ? "旁白" : lead,
+          speakerSubjectEn: `${lead} (the exact same locked lead character)`,
+          tone: isFirst ? "开场抓人" : isLast ? "亲切互动" : "自然口播",
+          line: seg.voiceover,
+          beat: beatLabel,
+          cameraZh: cam.zh,
+          cameraEn: cam.en,
+          visualZh,
+          visualEn,
+          sfxAndBgm: archetypeMeta.bgmStyleZh,
+          onScreenText,
+          transition: isLast ? "自然淡出留白 0.5 秒" : cam.transition,
+        });
+      }
+    });
+
+    let cursor = 0;
+    return rawShots.map((b, idx) => {
+      const start = cursor;
+      cursor += b.durationSec;
+      return {
+        ...b,
+        shotNo: idx + 1,
+        timeRange: `${fmtSec(start)}–${fmtSec(cursor)}`,
+      };
+    });
+  }
+
   for (const bp of chosenBlueprints) {
     if (config.castMode === "dual_dialogue") {
       // Shot-Reverse-Shot: Split Co-host question & Lead answer into TWO separate clips so neither speaker is ever cut off!
@@ -958,4 +1067,32 @@ export function buildVideoProductionPrompt(
     "- Render each shot cleanly at 1080p with zero baked-in text using the same reference character image, assemble in timeline (or push directly into FrameOne), layer Mandarin voiceover/dialogue + post-production subtitles, and close with `By DAVYLAB`."
   );
   return lines.join("\n");
+}
+
+function fmtSrtTime(totalSec: number): string {
+  const ms = Math.max(0, Math.round(totalSec * 1000));
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  const rem = ms % 1000;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(rem).padStart(3, "0")}`;
+}
+
+/** Export exact post-production .srt subtitles aligned to verified DirectorShot[] timeline (ready for Jianying / CapCut / Premiere) */
+export function buildDirectorShotsSrt(shots: DirectorShot[]): string {
+  const normalized = normalizeDirectorShotsTimeline(shots);
+  const blocks: string[] = [];
+  let cursor = 0;
+  normalized.forEach((sh, idx) => {
+    const startSec = cursor + 0.35;
+    const endSec = Math.max(startSec + 1.2, cursor + sh.durationSec - 0.35);
+    cursor += sh.durationSec;
+    const text = (sh.dialogue || [])
+      .map((d) => d.line.trim())
+      .filter(Boolean)
+      .join("\n");
+    if (!text) return;
+    blocks.push(`${idx + 1}\n${fmtSrtTime(startSec)} --> ${fmtSrtTime(endSec)}\n${text}`);
+  });
+  return `${blocks.join("\n\n")}\n`;
 }

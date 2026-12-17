@@ -665,6 +665,39 @@ interface WorkerEnv {
   APIFY_TOKEN?: string;
   APIFY_DOUYIN_VIDEO_ACTOR?: string;
   APIFY_DOUYIN_MUSIC_ACTOR?: string;
+  DEEPSEEK_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+}
+
+const ALLOWED_LLM_UPSTREAMS: Record<string, string[]> = {
+  "api.deepseek.com": ["/v1/chat/completions", "/chat/completions"],
+  "generativelanguage.googleapis.com": ["/v1beta/openai/chat/completions"],
+  "api.openai.com": ["/v1/chat/completions"],
+  "openrouter.ai": ["/api/v1/chat/completions"],
+};
+
+const MAX_LLM_BODY_BYTES = 160_000;
+
+function resolveAllowedLlmUpstream(raw: unknown): { url: URL; host: string } | null {
+  const candidate =
+    typeof raw === "string" && raw.trim()
+      ? raw.trim()
+      : "https://api.deepseek.com/v1/chat/completions";
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const allowedPaths = ALLOWED_LLM_UPSTREAMS[host];
+  if (!allowedPaths) return null;
+  const normPath = parsed.pathname.replace(/\/+$/, "");
+  if (!allowedPaths.includes(normPath)) return null;
+  return { url: parsed, host };
 }
 
 async function fetchApifyActorRows(
@@ -886,29 +919,48 @@ export default {
         }
       );
     }
-    if (url.pathname === "/api/deepseek/review" && request.method === "POST") {
+    if (
+      (url.pathname === "/api/llm/chat" || url.pathname === "/api/deepseek/review") &&
+      request.method === "POST"
+    ) {
       try {
-        const authHeader = request.headers.get("Authorization") || "";
-        if (!authHeader.startsWith("Bearer ") || authHeader.length < 14) {
+        const rawBodyText = await request.text();
+        if (rawBodyText.length > MAX_LLM_BODY_BYTES) {
           return new Response(
-            JSON.stringify({ error: "Missing Authorization Bearer API key" }),
-            { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+            JSON.stringify({ error: "Request payload too large (max 160KB)" }),
+            { status: 413, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
           );
         }
-        const body = (await request.json()) as Record<string, unknown>;
-        const upstreamRaw =
-          typeof body.upstream_url === "string" && body.upstream_url.trim()
-            ? body.upstream_url.trim()
-            : "https://api.deepseek.com/v1/chat/completions";
-        if (!/^https:\/\/[a-zA-Z0-9.-]+(\/.*)?$/.test(upstreamRaw)) {
+        const body = JSON.parse(rawBodyText) as Record<string, unknown>;
+        const resolved = resolveAllowedLlmUpstream(body.upstream_url);
+        if (!resolved) {
           return new Response(
-            JSON.stringify({ error: "Invalid upstream_url (must be https)" }),
-            { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+            JSON.stringify({
+              error:
+                "Blocked upstream_url: only allowlisted HTTPS LLM endpoints (DeepSeek / Gemini / OpenAI / OpenRouter) are permitted.",
+            }),
+            { status: 403, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
           );
+        }
+        let authHeader = request.headers.get("Authorization") || "";
+        if (!authHeader.startsWith("Bearer ") || authHeader.length < 14) {
+          if (resolved.host === "api.deepseek.com" && env.DEEPSEEK_API_KEY) {
+            authHeader = `Bearer ${env.DEEPSEEK_API_KEY}`;
+          } else if (
+            resolved.host === "generativelanguage.googleapis.com" &&
+            env.GEMINI_API_KEY
+          ) {
+            authHeader = `Bearer ${env.GEMINI_API_KEY}`;
+          } else {
+            return new Response(
+              JSON.stringify({ error: "Missing Authorization Bearer API key" }),
+              { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+            );
+          }
         }
         const forwardPayload: Record<string, unknown> = { ...body };
         delete forwardPayload.upstream_url;
-        const upstreamResp = await fetch(upstreamRaw, {
+        const upstreamResp = await fetch(resolved.url.toString(), {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -924,7 +976,7 @@ export default {
       } catch (err) {
         return new Response(
           JSON.stringify({
-            error: err instanceof Error ? err.message : "DeepSeek proxy failed",
+            error: err instanceof Error ? err.message : "LLM proxy failed",
           }),
           { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
         );

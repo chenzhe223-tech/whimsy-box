@@ -30,6 +30,36 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) {
+            return "vendor-react";
+          }
+          if (id.includes("node_modules/lucide-react")) {
+            return "vendor-icons";
+          }
+          if (
+            id.includes("roadbookMapRenderer") ||
+            id.includes("VideoExportModal") ||
+            id.includes("davylab-media-exporter")
+          ) {
+            return "publish-media";
+          }
+          if (
+            id.includes("StoryboardInspectorPanel") ||
+            id.includes("deepseekReviewer") ||
+            id.includes("storyboardInspector") ||
+            id.includes("aiBriefGenerator")
+          ) {
+            return "studio-ai";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
