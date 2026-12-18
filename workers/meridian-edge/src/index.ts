@@ -719,7 +719,7 @@ function parseNewsRssXml(xml: string, fallbackSource: string): NewsFactArticle[]
   return results;
 }
 
-async function fetchTextWithTimeout(url: string, timeoutMs = 4500): Promise<string> {
+async function fetchTextWithTimeout(url: string, timeoutMs = 5500): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -729,7 +729,7 @@ async function fetchTextWithTimeout(url: string, timeoutMs = 4500): Promise<stri
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Accept: "application/rss+xml, application/xml, text/xml, text/html;q=0.9,*/*;q=0.8",
         "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
       },
     });
@@ -740,6 +740,17 @@ async function fetchTextWithTimeout(url: string, timeoutMs = 4500): Promise<stri
   } finally {
     clearTimeout(timer);
   }
+}
+
+function buildCompactNewsQuery(raw: string): string {
+  const cleaned = raw
+    .replace(/[《》「」【】“”"'：:，,。！？!?]/g, " ")
+    .replace(/(发布|公布|出炉|官宣|回应|热议|刷屏|最新|重磅|突然|刚刚|到底|怎么看)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const parts = cleaned.split(" ").filter((p) => p.length >= 2);
+  if (parts.length >= 2) return parts.slice(0, 3).join(" ");
+  return cleaned.slice(0, 14) || raw.slice(0, 14);
 }
 
 function extractReadableExcerpt(html: string): string {
@@ -777,27 +788,37 @@ async function researchPublicFacts(
   extraUrls: string[] = []
 ): Promise<{ query: string; fetched_at: string; articles: NewsFactArticle[]; sources_checked: string[] }> {
   const cleanQ = query.trim().slice(0, 120);
+  const compactQ = buildCompactNewsQuery(cleanQ);
   const nowIso = new Date().toISOString();
   const sourcesChecked: string[] = [];
-  const [bingXml, googleXml] = await Promise.all([
-    fetchTextWithTimeout(
-      `https://www.bing.com/news/search?q=${encodeURIComponent(cleanQ)}&format=rss&mkt=zh-CN`,
-      5000
-    ),
-    fetchTextWithTimeout(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(cleanQ)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
-      5000
-    ),
-  ]);
 
-  const combined: NewsFactArticle[] = [];
-  if (bingXml) {
-    sourcesChecked.push("bing_news_rss");
-    combined.push(...parseNewsRssXml(bingXml, "Bing News"));
+  const queriesToRun = compactQ && compactQ !== cleanQ ? [cleanQ, compactQ] : [cleanQ];
+  const fetchTasks: Array<Promise<{ src: string; xml: string }>> = [];
+  for (const q of queriesToRun) {
+    fetchTasks.push(
+      fetchTextWithTimeout(
+        `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+        5500
+      ).then((xml) => ({ src: "google_news_rss", xml })),
+      fetchTextWithTimeout(
+        `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss`,
+        5500
+      ).then((xml) => ({ src: "bing_news_rss", xml }))
+    );
   }
-  if (googleXml) {
-    sourcesChecked.push("google_news_rss");
-    combined.push(...parseNewsRssXml(googleXml, "Google News"));
+
+  const settled = await Promise.all(fetchTasks);
+  const combined: NewsFactArticle[] = [];
+  for (const r of settled) {
+    if (!r.xml) continue;
+    const parsed = parseNewsRssXml(
+      r.xml,
+      r.src === "google_news_rss" ? "Google News" : "Bing News"
+    );
+    if (parsed.length > 0) {
+      sourcesChecked.push(r.src);
+      combined.push(...parsed);
+    }
   }
 
   // Deduplicate by normalized title prefix
