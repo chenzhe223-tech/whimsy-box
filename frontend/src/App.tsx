@@ -346,10 +346,10 @@ export default function App() {
             type="button"
             className={`tab-btn ${activeTab === "l2" ? "active" : ""}`}
             onClick={() => setActiveTab("l2")}
-            title="独立查看已订阅的公众号与标杆源全部内容（不与全网热点混合）"
+            title="对标账号矩阵订阅 + AI 指导选题、评价选题、复盘选题与个人规则库"
           >
             <Rss size={14} />
-            2. L2 订阅
+            2. 选题智囊团
           </button>
           <button
             type="button"
@@ -610,6 +610,7 @@ export default function App() {
             />
           ) : activeTab === "l2" ? (
             <L2SubscriptionsView
+              l1Items={items}
               pinnedHashes={pinnedSet}
               onTogglePin={togglePin}
               onSendItemToStudio={(it) => {
@@ -618,6 +619,10 @@ export default function App() {
                   itemHashes: [it.item_hash],
                   topicTitle: it.title,
                 });
+                setActiveTab("studio");
+              }}
+              onDispatchToStudio={(seed) => {
+                setStudioSeed(seed);
                 setActiveTab("studio");
               }}
               onSendToPublish={(pubTitle, pubSubtitle, pubItems) => {
@@ -629,6 +634,7 @@ export default function App() {
                 });
                 setActiveTab("publish");
               }}
+              onOpenLlmSettings={() => setLlmModalOpen(true)}
             />
           ) : activeTab === "publish" ? (
             <PublishCenterView

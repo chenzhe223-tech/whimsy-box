@@ -958,6 +958,230 @@ async function fetchApifyActorRows(
   return Array.isArray(data) ? data : [];
 }
 
+function isBlockedPrivateHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!h || h === "localhost" || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  if (h === "::1" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")) return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^0\./.test(h)) {
+    return true;
+  }
+  const m172 = h.match(/^172\.(\d+)\./);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+interface ParsedFeedEntry {
+  title: string;
+  url: string;
+  summary: string;
+  author: string;
+  published_at: string;
+  image_count: number;
+  is_sticker_post: boolean;
+}
+
+function parseRssOrAtomXml(xml: string, fallbackAuthor: string): ParsedFeedEntry[] {
+  const results: ParsedFeedEntry[] = [];
+  const rssBlocks = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+  const atomBlocks = rssBlocks.length > 0 ? [] : xml.match(/<entry[\s\S]*?<\/entry>/gi) || [];
+  const blocks = rssBlocks.length > 0 ? rssBlocks : atomBlocks;
+  const nowIso = new Date().toISOString();
+
+  for (const block of blocks.slice(0, 40)) {
+    const titleRaw = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "";
+    const title = decodeXmlEntities(titleRaw);
+    if (!title) continue;
+
+    let link = "";
+    const hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i);
+    if (hrefMatch?.[1]) {
+      link = decodeXmlEntities(hrefMatch[1]);
+    } else {
+      const linkRaw = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] || "";
+      link = decodeXmlEntities(linkRaw);
+    }
+
+    const contentRaw =
+      block.match(/<content:encoded[^>]*>([\s\S]*?)<\/content:encoded>/i)?.[1] ||
+      block.match(/<content[^>]*>([\s\S]*?)<\/content>/i)?.[1] ||
+      block.match(/<description[^>]*>([\s\S]*?)<\/description>/i)?.[1] ||
+      block.match(/<summary[^>]*>([\s\S]*?)<\/summary>/i)?.[1] ||
+      "";
+    const imageCount = (contentRaw.match(/<img\b/gi) || []).length;
+    const summary = decodeXmlEntities(contentRaw).slice(0, 380);
+    const isSticker =
+      /item_show_type["']?\s*[:=]\s*["']?8\b/i.test(contentRaw) ||
+      /贴图|图集|小绿书|组图/.test(title) ||
+      (imageCount >= 3 && summary.length < 220);
+
+    const authorRaw =
+      block.match(/<author[^>]*>[\s\S]*?<name[^>]*>([\s\S]*?)<\/name>[\s\S]*?<\/author>/i)?.[1] ||
+      block.match(/<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i)?.[1] ||
+      block.match(/<author[^>]*>([\s\S]*?)<\/author>/i)?.[1] ||
+      block.match(/<source[^>]*>([\s\S]*?)<\/source>/i)?.[1] ||
+      fallbackAuthor;
+    const pubRaw =
+      block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1] ||
+      block.match(/<published[^>]*>([\s\S]*?)<\/published>/i)?.[1] ||
+      block.match(/<updated[^>]*>([\s\S]*?)<\/updated>/i)?.[1] ||
+      "";
+    const pubTs = pubRaw ? Date.parse(decodeXmlEntities(pubRaw)) : NaN;
+    const published_at = Number.isFinite(pubTs) ? new Date(pubTs).toISOString() : nowIso;
+
+    results.push({
+      title,
+      url: link,
+      summary,
+      author: decodeXmlEntities(authorRaw) || fallbackAuthor,
+      published_at,
+      image_count: imageCount,
+      is_sticker_post: isSticker,
+    });
+  }
+  return results;
+}
+
+const DOMAIN_QUERY_HINTS: Record<string, string> = {
+  AI前沿: "AI",
+  科技应用: "科技",
+  财经商业: "商业",
+  消费研究: "评测",
+  知识科普: "科普",
+  社会观察: "杂志",
+};
+
+const AMBIGUOUS_ACCOUNT_HINTS: Record<string, string> = {
+  量子位: "量子位 AI",
+  人物: "人物 杂志",
+  果壳: "果壳 科普",
+  博物: "博物 科普",
+  混知: "混知 科普",
+  机器之心: "机器之心 AI",
+  新智元: "新智元 AI",
+  晚点latepost: "晚点LatePost",
+};
+
+async function fetchL2BenchmarkArticles(
+  accountName: string,
+  category = ""
+): Promise<{
+  account: string;
+  fetched_at: string;
+  articles: NewsFactArticle[];
+  sources_checked: string[];
+}> {
+  const cleanName = accountName.trim().slice(0, 60);
+  const nameLower = cleanName.toLowerCase();
+  const nowIso = new Date().toISOString();
+  const sourcesChecked: string[] = [];
+
+  const disambiguated =
+    AMBIGUOUS_ACCOUNT_HINTS[nameLower] ||
+    `${cleanName} ${DOMAIN_QUERY_HINTS[category] || ""}`.trim();
+
+  const tasks: Array<Promise<{ src: string; xml: string }>> = [
+    fetchTextWithTimeout(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(disambiguated)}&format=rss`,
+      5500
+    ).then((xml) => ({ src: "bing_news_disambiguated", xml })),
+    fetchTextWithTimeout(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(`${cleanName} 公众号`)}&format=rss`,
+      5500
+    ).then((xml) => ({ src: "bing_news_mp", xml })),
+    fetchTextWithTimeout(
+      `https://www.bing.com/news/search?q=${encodeURIComponent(cleanName)}&format=rss`,
+      5500
+    ).then((xml) => ({ src: "bing_news_exact", xml })),
+    fetchTextWithTimeout(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(disambiguated)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+      5500
+    ).then((xml) => ({ src: "google_news_disambiguated", xml })),
+  ];
+
+  const settled = await Promise.all(tasks);
+  const combined: NewsFactArticle[] = [];
+  for (const r of settled) {
+    if (!r.xml) continue;
+    const parsed = parseNewsRssXml(r.xml, cleanName);
+    if (parsed.length > 0) {
+      sourcesChecked.push(r.src);
+      combined.push(...parsed);
+    }
+  }
+
+  const shortAlias = nameLower.replace(/(公众号|官方|研究室|研究所|实验室|周刊)$/g, "").trim();
+  const seen = new Set<string>();
+  const unique: NewsFactArticle[] = [];
+
+  // Filter obvious non-media physics/PR noise for ambiguous names like 量子位
+  const filtered = combined.filter((art) => {
+    const text = `${art.title} ${art.snippet}`;
+    if (nameLower === "量子位" && /微云全息|NASDAQ|HOLO|量子点|空穴自旋|超导量子比特芯片通稿/i.test(text)) {
+      return false;
+    }
+    return true;
+  });
+
+  // Prioritize articles whose source or title explicitly references this benchmark account
+  const ranked = [...filtered].sort((a, b) => {
+    const score = (art: NewsFactArticle) => {
+      const srcLower = art.source.toLowerCase();
+      const titleLower = art.title.toLowerCase();
+      if (srcLower.includes(nameLower)) return 5;
+      if (titleLower.includes(nameLower)) return 4;
+      if (shortAlias.length >= 2 && (srcLower.includes(shortAlias) || titleLower.includes(shortAlias))) return 2;
+      if (category && `${art.title} ${art.snippet}`.includes(category.slice(0, 2))) return 1;
+      return 0;
+    };
+    return score(b) - score(a);
+  });
+
+  for (const art of ranked) {
+    const key = art.title.replace(/[\s\-_|·，。！？「」【】]/g, "").slice(0, 22).toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(art);
+    if (unique.length >= 12) break;
+  }
+
+  // Enrich top 2 direct readable URLs with numeric/key excerpts
+  const readable = unique
+    .map((a, idx) => ({ a, idx }))
+    .filter(
+      ({ a }) =>
+        a.url &&
+        /^https?:\/\//i.test(a.url) &&
+        !/news\.google\.com\/rss\/articles|mp\.weixin\.qq\.com/i.test(a.url)
+    )
+    .slice(0, 2);
+
+  await Promise.all(
+    readable.map(async ({ a, idx }) => {
+      let target = a.url;
+      try {
+        const parsed = new URL(a.url);
+        const bingTarget = parsed.searchParams.get("url");
+        if (bingTarget && /^https?:\/\//i.test(bingTarget)) target = bingTarget;
+      } catch {
+        // ignore
+      }
+      const html = await fetchTextWithTimeout(target, 4000);
+      const excerpt = extractReadableExcerpt(html);
+      if (excerpt) unique[idx].excerpt = excerpt;
+    })
+  );
+
+  return {
+    account: cleanName,
+    fetched_at: nowIso,
+    articles: unique,
+    sources_checked: Array.from(new Set(sourcesChecked)),
+  };
+}
+
 function normalizeApifyRows(rows: any[], kind: "hot_video" | "hot_music", nowIso: string): RawItem[] {
   return rows
     .slice(0, 35)
@@ -1157,6 +1381,75 @@ export default {
         { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
     }
+    if (url.pathname === "/api/l2/benchmark-fetch" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { name?: string; category?: string };
+        const name = String(body?.name || "").trim();
+        if (!name) {
+          return new Response(JSON.stringify({ error: "Missing account name" }), {
+            status: 400,
+            headers: CORS_HEADERS,
+          });
+        }
+        const data = await fetchL2BenchmarkArticles(name, String(body?.category || ""));
+        return new Response(JSON.stringify(data), {
+          headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: err instanceof Error ? err.message : "Benchmark fetch failed",
+            articles: [],
+          }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+    }
+    if (url.pathname === "/api/l2/rss-proxy" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { url?: string; author?: string };
+        const rawUrl = String(body?.url || "").trim();
+        let parsed: URL;
+        try {
+          parsed = new URL(rawUrl);
+        } catch {
+          return new Response(JSON.stringify({ error: "Invalid RSS URL" }), {
+            status: 400,
+            headers: CORS_HEADERS,
+          });
+        }
+        if (parsed.protocol !== "https:" || isBlockedPrivateHost(parsed.hostname)) {
+          return new Response(
+            JSON.stringify({ error: "Only public HTTPS RSS/Atom URLs are allowed" }),
+            { status: 403, headers: CORS_HEADERS }
+          );
+        }
+        const xml = await fetchTextWithTimeout(parsed.toString(), 7500);
+        if (!xml || xml.length > 1_200_000) {
+          return new Response(
+            JSON.stringify({ error: "RSS source empty or too large", items: [] }),
+            { status: 502, headers: CORS_HEADERS }
+          );
+        }
+        const items = parseRssOrAtomXml(xml, String(body?.author || parsed.hostname));
+        return new Response(
+          JSON.stringify({
+            url: parsed.toString(),
+            fetched_at: new Date().toISOString(),
+            items,
+          }),
+          { headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=180" } }
+        );
+      } catch (err) {
+        return new Response(
+          JSON.stringify({
+            error: err instanceof Error ? err.message : "RSS proxy failed",
+            items: [],
+          }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+    }
     if (url.pathname === "/api/research/facts" && request.method === "POST") {
       try {
         const body = (await request.json()) as { query?: string; urls?: string[] };
@@ -1320,6 +1613,8 @@ export default {
             "/api/llm/chat",
             "/api/llm/gemini-interactions",
             "/api/research/facts",
+            "/api/l2/benchmark-fetch",
+            "/api/l2/rss-proxy",
           ],
         }),
         { headers: CORS_HEADERS }

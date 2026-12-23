@@ -947,8 +947,13 @@ export async function addCustomFeed(payload: {
     });
   } catch {
     const existing = await fetchCustomFeeds();
+    const normName = payload.name.trim().toLowerCase();
+    const dup = existing.find(
+      (f) => f.name.trim().toLowerCase() === normName && f.platform === payload.platform
+    );
+    if (dup) return dup;
     const created: CustomFeed = {
-      id: Date.now(),
+      id: Date.now() + Math.floor(Math.random() * 1000),
       ...payload,
       tier: "L2",
       enabled: true,
@@ -957,6 +962,92 @@ export async function addCustomFeed(payload: {
     localStorage.setItem(LOCAL_FEEDS_KEY, JSON.stringify([created, ...existing]));
     return created;
   }
+}
+
+export async function batchImportCustomFeeds(
+  payloads: Array<{
+    name: string;
+    platform: string;
+    category: string;
+    feed_url: string;
+  }>
+): Promise<{ added: CustomFeed[]; skipped: number; all: CustomFeed[] }> {
+  const existing = await fetchCustomFeeds();
+  const seen = new Set(existing.map((f) => `${f.platform}|${f.name.trim().toLowerCase()}`));
+  const added: CustomFeed[] = [];
+  let skipped = 0;
+  let idSeed = Date.now();
+
+  for (const p of payloads) {
+    const key = `${p.platform}|${p.name.trim().toLowerCase()}`;
+    if (seen.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(key);
+    try {
+      const created = await requestJson<CustomFeed>("/api/feeds", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      added.push(created);
+    } catch {
+      idSeed += 1;
+      added.push({
+        id: idSeed,
+        ...p,
+        tier: "L2",
+        enabled: true,
+        created_at: new Date().toISOString(),
+      });
+    }
+  }
+
+  const all = [...added, ...existing];
+  try {
+    localStorage.setItem(LOCAL_FEEDS_KEY, JSON.stringify(all));
+  } catch {
+    // ignore storage quota errors
+  }
+  return { added, skipped, all };
+}
+
+export function addManualSampleToFeed(
+  feed: CustomFeed,
+  sample: { title: string; url?: string; summary: string; isSticker?: boolean }
+): RawItem {
+  const nowIso = new Date().toISOString();
+  const map = loadLocalFeedItemsMap();
+  const prev = map[String(feed.id)] || [];
+  const item: RawItem = {
+    id: Date.now(),
+    item_hash: hashFeedItem(`manual|${feed.id}|${sample.url || sample.title}|${Date.now()}`),
+    source_id: `custom_feed_${feed.id}`,
+    platform: feed.platform,
+    category: feed.category || "公众号标杆",
+    title: sample.title.trim(),
+    summary: sample.summary.trim().slice(0, 600),
+    url: (sample.url || "").trim() || feed.feed_url,
+    author: feed.name,
+    rank: 1,
+    hot_score: 96,
+    metrics: {
+      feed_id: feed.id,
+      feed_name: feed.name,
+      feed_url: feed.feed_url,
+      live_l2: true,
+      wechat_track: "manual_paste",
+      content_type: sample.isSticker ? "sticker_post" : "article",
+    },
+    region: "CN",
+    sub_sector: feed.category || "公众号标杆",
+    published_at: nowIso,
+    fetched_at: nowIso,
+  };
+  map[String(feed.id)] = [item, ...prev].slice(0, 80);
+  saveLocalFeedItemsMap(map);
+  return item;
 }
 
 function loadLocalFeedItemsMap(): Record<string, RawItem[]> {
@@ -1165,8 +1256,140 @@ async function fetchRss2JsonForFeed(
   }
 }
 
+async function fetchViaEdgeRssProxy(
+  rssUrl: string,
+  feed: CustomFeed,
+  nowIso: string,
+  trackLabel = "edge_rss_proxy"
+): Promise<RawItem[]> {
+  const apiBase = getApiBase();
+  if (!apiBase) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9500);
+  try {
+    const resp = await fetch(`${apiBase}/api/l2/rss-proxy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: rssUrl, author: feed.name }),
+      signal: ctrl.signal,
+    });
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      items?: Array<{
+        title?: string;
+        url?: string;
+        summary?: string;
+        author?: string;
+        published_at?: string;
+        image_count?: number;
+        is_sticker_post?: boolean;
+      }>;
+    };
+    if (!Array.isArray(data.items) || data.items.length === 0) return [];
+    return data.items.slice(0, 40).map((entry, idx) => ({
+      id: Date.now() + idx,
+      item_hash: hashFeedItem(`${feed.id}|${entry.url || entry.title}`),
+      source_id: `custom_feed_${feed.id}`,
+      platform: feed.platform,
+      category: feed.category || "公众号标杆",
+      title: String(entry.title || "").trim(),
+      summary: String(entry.summary || "").trim() || `${feed.name} · 订阅内容`,
+      url: String(entry.url || feed.feed_url).trim(),
+      author: String(entry.author || feed.name).trim() || feed.name,
+      rank: idx + 1,
+      hot_score: Math.max(60, 94 - idx * 1.1),
+      metrics: {
+        feed_id: feed.id,
+        feed_name: feed.name,
+        feed_url: feed.feed_url,
+        live_l2: true,
+        wechat_track: trackLabel,
+        content_type: entry.is_sticker_post ? "sticker_post" : "article",
+        image_count: Number(entry.image_count || 0),
+      },
+      region: feed.category === "海外一手" ? "US" : "CN",
+      sub_sector: feed.category || "公众号标杆",
+      published_at: entry.published_at || nowIso,
+      fetched_at: nowIso,
+    }));
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchViaEdgeBenchmark(
+  accountName: string,
+  feed: CustomFeed,
+  nowIso: string
+): Promise<RawItem[]> {
+  const apiBase = getApiBase();
+  if (!apiBase) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 11000);
+  try {
+    const resp = await fetch(`${apiBase}/api/l2/benchmark-fetch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: accountName, category: feed.category }),
+      signal: ctrl.signal,
+    });
+    if (!resp.ok) return [];
+    const data = (await resp.json()) as {
+      articles?: Array<{
+        title?: string;
+        source?: string;
+        published_at?: string;
+        url?: string;
+        snippet?: string;
+        excerpt?: string;
+      }>;
+    };
+    if (!Array.isArray(data.articles) || data.articles.length === 0) return [];
+    return data.articles.slice(0, 15).map((art, idx) => {
+      const pubTs = art.published_at ? Date.parse(art.published_at) : NaN;
+      const pubIso = Number.isFinite(pubTs) ? new Date(pubTs).toISOString() : nowIso;
+      const summaryText = (art.excerpt || art.snippet || `${accountName} · 近期文章`).slice(0, 420);
+      const title = String(art.title || "").trim();
+      return {
+        id: Date.now() + idx,
+        item_hash: hashFeedItem(`${feed.id}|${art.url || title}`),
+        source_id: `custom_feed_${feed.id}`,
+        platform: feed.platform,
+        category: feed.category || "公众号标杆",
+        title,
+        summary: summaryText,
+        url: String(art.url || feed.feed_url).trim(),
+        author: accountName,
+        rank: idx + 1,
+        hot_score: Math.max(62, 93 - idx * 1.4),
+        metrics: {
+          feed_id: feed.id,
+          feed_name: feed.name,
+          feed_url: feed.feed_url,
+          live_l2: true,
+          wechat_track: "edge_benchmark",
+          source_channel: art.source || "",
+          has_excerpt: Boolean(art.excerpt),
+          content_type: /贴图|图集|小绿书|组图/.test(title) ? "sticker_post" : "article",
+        },
+        region: "CN",
+        sub_sector: feed.category || "公众号标杆",
+        published_at: pubIso,
+        fetched_at: nowIso,
+      };
+    });
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function collectSingleCustomFeed(
-  feed: CustomFeed
+  feed: CustomFeed,
+  directRssFallbackUrl?: string
 ): Promise<{ result: FetchResult; items: RawItem[] }> {
   const started = Date.now();
   const nowIso = new Date().toISOString();
@@ -1209,32 +1432,35 @@ export async function collectSingleCustomFeed(
         }
       }
 
-      // 轨道 B：若用户已配置 WeWe-RSS 服务地址，优先拉取全量 Atom 源并精准过滤该公众号（含全部文章 + 贴图）
+      // 轨道 B：若用户已配置 WeWe-RSS 服务地址，优先经 Edge RSS 代理（或直连）拉取全量 Atom 源
       let weweHits: RawItem[] = [];
       if (weweBase) {
         try {
           const allAtomUrl = `${weweBase}/feeds/all.atom`;
-          const directResp = await fetch(allAtomUrl);
-          if (directResp.ok) {
-            const xmlText = await directResp.text();
-            const parsed = parseXmlFeedItems(xmlText, feed, nowIso);
-            const kw = resolvedName.toLowerCase();
-            weweHits = parsed
-              .filter(
-                (i) =>
-                  i.author.toLowerCase().includes(kw) ||
-                  i.title.toLowerCase().includes(kw) ||
-                  i.summary.toLowerCase().includes(kw)
-              )
-              .map((i) => ({
-                ...i,
-                metrics: {
-                  ...i.metrics,
-                  wechat_track: "wewe_rss",
-                  content_type: detectWechatContentMeta(i.title, i.summary).contentType,
-                },
-              }));
+          const kw = resolvedName.toLowerCase();
+          let parsed = await fetchViaEdgeRssProxy(allAtomUrl, feed, nowIso, "wewe_rss");
+          if (parsed.length === 0) {
+            const directResp = await fetch(allAtomUrl);
+            if (directResp.ok) {
+              const xmlText = await directResp.text();
+              parsed = parseXmlFeedItems(xmlText, feed, nowIso);
+            }
           }
+          weweHits = parsed
+            .filter(
+              (i) =>
+                i.author.toLowerCase().includes(kw) ||
+                i.title.toLowerCase().includes(kw) ||
+                i.summary.toLowerCase().includes(kw)
+            )
+            .map((i) => ({
+              ...i,
+              metrics: {
+                ...i.metrics,
+                wechat_track: "wewe_rss",
+                content_type: detectWechatContentMeta(i.title, i.summary).contentType,
+              },
+            }));
         } catch {
           // fallback to Track A
         }
@@ -1243,18 +1469,38 @@ export async function collectSingleCustomFeed(
       if (weweHits.length > 0) {
         fetched = weweHits;
       } else {
-        // 轨道 A（零配置）：多源公开索引并发聚合该公众号近期多篇文章
-        const queries = [
-          `https://news.google.com/rss/search?q=${encodeURIComponent(`site:mp.weixin.qq.com "${resolvedName}"`)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
-          `https://news.google.com/rss/search?q=${encodeURIComponent(`"${resolvedName}" 微信公众号`)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
-          `https://www.bing.com/news/search?q=${encodeURIComponent(`${resolvedName} 微信公众号`)}&format=rss`,
-        ];
-        const settled = await Promise.allSettled(
-          queries.map((q) => fetchRss2JsonForFeed(q, feed, nowIso, "public_aggregate"))
-        );
-        const aggregated: RawItem[] = [];
-        for (const res of settled) {
-          if (res.status === "fulfilled") aggregated.push(...res.value);
+        // 轨道 A1：若该标杆账号拥有官方标准 RSS，优先经 Edge 代理直拉
+        let rssDirectHits: RawItem[] = [];
+        if (directRssFallbackUrl) {
+          rssDirectHits = await fetchViaEdgeRssProxy(
+            directRssFallbackUrl,
+            feed,
+            nowIso,
+            "official_rss"
+          );
+        }
+
+        // 轨道 A2：优先调用自建 Cloudflare Edge `/api/l2/benchmark-fetch`（无第三方限流、含正文摘要抽取）
+        const edgeHits =
+          rssDirectHits.length > 0
+            ? rssDirectHits
+            : await fetchViaEdgeBenchmark(resolvedName, feed, nowIso);
+
+        // 轨道 A3：若 Edge 未命中，再兜底 rss2json 公开索引
+        let aggregated: RawItem[] = edgeHits;
+        if (aggregated.length === 0) {
+          const queries = [
+            `https://news.google.com/rss/search?q=${encodeURIComponent(`"${resolvedName}" 微信公众号`)}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`,
+            `https://www.bing.com/news/search?q=${encodeURIComponent(`${resolvedName} 微信公众号`)}&format=rss`,
+          ];
+          const settled = await Promise.allSettled(
+            queries.map((q) => fetchRss2JsonForFeed(q, feed, nowIso, "public_aggregate"))
+          );
+          const fallbackList: RawItem[] = [];
+          for (const res of settled) {
+            if (res.status === "fulfilled") fallbackList.push(...res.value);
+          }
+          aggregated = fallbackList;
         }
 
         if (isSingleWechat) {
@@ -1291,22 +1537,27 @@ export async function collectSingleCustomFeed(
         }
       }
     } else {
-      try {
-        fetched = await fetchRss2JsonForFeed(feed.feed_url, feed, nowIso, "direct_rss");
-      } catch (rssErr) {
-        // 尝试直接拉取支持 CORS 的 RSS/Atom XML（如自建 WeWe-RSS / RSSHub）
-        const directResp = await fetch(feed.feed_url);
-        if (!directResp.ok) throw rssErr;
-        const xmlText = await directResp.text();
-        fetched = parseXmlFeedItems(xmlText, feed, nowIso).map((item) => ({
-          ...item,
-          metrics: {
-            ...item.metrics,
-            wechat_track: "wewe_rss",
-            content_type: detectWechatContentMeta(item.title, item.summary).contentType,
-          },
-        }));
-        if (fetched.length === 0) throw rssErr;
+      // 标准 RSS / Atom 链接：优先走自建 Edge RSS 代理（无 CORS / 无第三方限流）
+      const edgeRss = await fetchViaEdgeRssProxy(feed.feed_url, feed, nowIso, "edge_rss_proxy");
+      if (edgeRss.length > 0) {
+        fetched = edgeRss;
+      } else {
+        try {
+          fetched = await fetchRss2JsonForFeed(feed.feed_url, feed, nowIso, "direct_rss");
+        } catch (rssErr) {
+          const directResp = await fetch(feed.feed_url);
+          if (!directResp.ok) throw rssErr;
+          const xmlText = await directResp.text();
+          fetched = parseXmlFeedItems(xmlText, feed, nowIso).map((item) => ({
+            ...item,
+            metrics: {
+              ...item.metrics,
+              wechat_track: "wewe_rss",
+              content_type: detectWechatContentMeta(item.title, item.summary).contentType,
+            },
+          }));
+          if (fetched.length === 0) throw rssErr;
+        }
       }
     }
   } catch (err) {
@@ -1393,14 +1644,33 @@ export async function deleteCustomFeed(feedId: number): Promise<{ deleted: boole
   }
 }
 
-export async function collectCustomFeeds(): Promise<FetchResult[]> {
+export async function collectCustomFeeds(
+  targetFeedIds?: number[],
+  rssFallbackByName?: Record<string, string>
+): Promise<FetchResult[]> {
   try {
-    return await requestJson("/api/feeds/collect", { method: "POST" });
+    if (!targetFeedIds) {
+      return await requestJson("/api/feeds/collect", { method: "POST" });
+    }
   } catch {
-    const feeds = await fetchCustomFeeds();
-    const settled = await Promise.all(feeds.map((f) => collectSingleCustomFeed(f)));
-    return settled.map((s) => s.result);
+    // fallback to browser + Edge orchestration
   }
+  const allFeeds = await fetchCustomFeeds();
+  const idSet = targetFeedIds ? new Set(targetFeedIds) : null;
+  const targets = idSet ? allFeeds.filter((f) => idSet.has(f.id)) : allFeeds;
+  const results: FetchResult[] = [];
+  // 限流并发（每批 4 个），兼顾 24+ 标杆号刷新速度与稳定性
+  const batchSize = 4;
+  for (let i = 0; i < targets.length; i += batchSize) {
+    const chunk = targets.slice(i, i + batchSize);
+    const settled = await Promise.all(
+      chunk.map((f) =>
+        collectSingleCustomFeed(f, rssFallbackByName?.[f.name.trim().toLowerCase()])
+      )
+    );
+    results.push(...settled.map((s) => s.result));
+  }
+  return results;
 }
 
 export async function liveFederatedSearch(
