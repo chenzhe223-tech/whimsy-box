@@ -162,7 +162,7 @@ export function evaluateTopic(input: EvalInput, d: Data): Evaluation {
         score: clamp(round(0.5 * pInc + 0.5 * pRpm)),
         sample: incPool.n,
         source: "历史数据",
-        basis: `7 天广告收入中位 ¥${fmt(medInc)}（${incPool.label}，${incPool.n} 篇）；RPM 中位 ¥${fmt(medRpm)}（${rpmPool.n} 篇），处于同类型 ${pInc}/${pRpm} 分位`,
+        basis: `7 天广告收入中位 ¥${fmt(medInc)}（${incPool.label}，${incPool.n} 篇）；千人收入中位 ¥${fmt(medRpm)}（元/千次阅读，${rpmPool.n} 篇），同类型 收入 ${pInc} 分位 / 千人收入 ${pRpm} 分位`,
       };
     } else {
       monetize = {
@@ -170,7 +170,7 @@ export function evaluateTopic(input: EvalInput, d: Data): Evaluation {
         score: clamp(pInc),
         sample: incPool.n,
         source: "历史数据",
-        basis: `7 天广告收入中位 ¥${fmt(medInc)}（${incPool.label}，${incPool.n} 篇），同类型 ${pInc} 分位；RPM 样本 ${rpmPool.n}/3`,
+        basis: `7 天广告收入中位 ¥${fmt(medInc)}（${incPool.label}，${incPool.n} 篇），同类型 ${pInc} 分位；千人收入样本 ${rpmPool.n}/3`,
       };
     }
   } else {
@@ -260,7 +260,7 @@ export function evaluateTopic(input: EvalInput, d: Data): Evaluation {
       score: clamp(p),
       sample: fansPool.n,
       source: "历史数据",
-      basis: `千读涨粉中位 ${fmt(med)} 人（${fansPool.label}，${fansPool.n} 篇），同类型 ${p} 分位`,
+      basis: `千读涨粉中位 ${fmt(med)} 人/千读（${fansPool.label}，${fansPool.n} 篇），同类型 ${p} 分位`,
     };
   } else {
     fit = {
@@ -364,7 +364,7 @@ export function evaluateTopic(input: EvalInput, d: Data): Evaluation {
       mid: money(q50),
       high: money(q75),
       n: rpmPool.n,
-      basis: `30 天阅读中位 ${fmt(readsMed)}（${readsPool.label}，${readsPool.n} 篇）× RPM 四分位 ¥${fmt(q25)} / ${fmt(q50)} / ${fmt(q75)}（${rpmPool.n} 篇）${heat != null ? ` × 热度系数 ${fmt(factor)}` : ""}`,
+      basis: `30 天阅读中位 ${fmt(readsMed)} 人（${readsPool.label}，${readsPool.n} 篇）× 千人收入四分位 ¥${fmt(q25)} / ¥${fmt(q50)} / ¥${fmt(q75)}（元/千次阅读，${rpmPool.n} 篇）${heat != null ? ` × 热度系数 ${fmt(factor)}` : ""}`,
     };
   }
 
@@ -495,9 +495,12 @@ export function reviewPlan(
   const refFans = sameType
     .map((x) => x.fansPerK)
     .filter((x): x is number => x != null);
-  const incomePct = w.income != null ? pct(w.income, refInc) : null;
-  const readsPct = w.reads != null ? pct(w.reads, refReads) : null;
-  const fansPct = w.fansPerK != null ? pct(w.fansPerK, refFans) : null;
+  const days = Math.max(0, Math.floor((Date.parse(day()) - Date.parse(w.date)) / 86400000));
+  // 发布未满 7 天时，7 天广告收入与分位都不完整，不计算命中/偏差，避免把半程数据当成结果
+  const matured = days >= 7;
+  const incomePct = matured && w.income != null ? pct(w.income, refInc) : null;
+  const readsPct = matured && w.reads != null ? pct(w.reads, refReads) : null;
+  const fansPct = matured && w.fansPerK != null ? pct(w.fansPerK, refFans) : null;
   const parts: [number | null, number][] = [
     [incomePct, 0.5],
     [readsPct, 0.3],
@@ -510,17 +513,21 @@ export function reviewPlan(
   const gap =
     composite != null && typeof p.score === "number" ? composite - p.score : null;
   const hit =
-    p.estLow != null && p.estHigh != null && w.income != null
+    matured && p.estLow != null && p.estHigh != null && w.income != null
       ? w.income >= p.estLow && w.income <= p.estHigh
       : null;
-  const days = Math.max(0, Math.floor((Date.parse(day()) - Date.parse(w.date)) / 86400000));
   const bits: string[] = [];
   if (typeof p.score === "number")
     bits.push(`预测 ${p.score} 分${p.verdict ? "（" + p.verdict + "）" : ""}`);
   if (p.estLow != null && p.estHigh != null)
     bits.push(`预估 ¥${fmt(p.estLow)}–${fmt(p.estHigh)}`);
-  if (w.income != null) bits.push(`实际 7 天广告收入 ¥${fmt(w.income)}`);
-  if (w.reads != null) bits.push(`累计阅读 ${fmt(w.reads)}`);
+  if (w.income != null)
+    bits.push(
+      matured
+        ? `实际 7 天广告收入 ¥${fmt(w.income)}`
+        : `当前收入 ¥${fmt(w.income)}（发布 ${days} 天，未满 7 天）`,
+    );
+  if (w.reads != null) bits.push(`累计阅读 ${fmt(w.reads)} 人`);
   if (composite != null) bits.push(`实际表现处于同类型 ${composite} 分位`);
   if (gap != null) bits.push(gap >= 0 ? `超出预期 ${gap} 分` : `低于预期 ${-gap} 分`);
   if (hit != null) bits.push(hit ? "预估区间命中" : w.income! > p.estHigh! ? "实际高于预估上限" : "实际低于预估下限");

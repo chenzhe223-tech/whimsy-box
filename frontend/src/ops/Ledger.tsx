@@ -2,13 +2,14 @@ import { useState } from "react";
 import {
   day,
   headers,
-  fields,
   channels,
   windows,
   parseCSV,
   parseRows,
   merge,
   fmt,
+  unit,
+  yuan,
   rate,
   latest,
   key,
@@ -133,7 +134,7 @@ export function Importer({ d, save }: { d: Data; save: Save }) {
         </details>
         <p>
           类型限 {channels.join(" / ")}。周期限 {windows.join(" / ")}
-          。领域建议使用 {topics.join("、")}。编号可从内容资产复制。
+          。领域建议使用 {topics.join("、")}。编号可从「计划与复盘」复制。
         </p>
         {error && <p role="alert">{error}</p>}
         {!!draft.length && (
@@ -247,11 +248,23 @@ function Table({ rows, save }: { rows: Row[]; save?: Save }) {
               "作品",
               "类型 / 领域",
               "日期 / 周期",
-              "RPM",
-              "eCPM",
-              "元/小时",
-              "曝光率%",
-              ...fields,
+              "RPM（元/千次阅读）",
+              "eCPM（元/千次曝光）",
+              "每小时收入（元）",
+              "曝光率（%）",
+              "阅读量（人）",
+              "广告收入（元）",
+              "广告曝光（次）",
+              "新增关注（人）",
+              "耗时（分钟）",
+              "分享",
+              "收藏",
+              "点赞",
+              "留言",
+              "成本（元）",
+              "广告拉取（次）",
+              "字数",
+              "图片数",
               "系列",
               "编号",
             ].map((h) => (
@@ -385,29 +398,33 @@ export function Report({ d, save }: { d: Data; save: Save }) {
           </label>
         </div>
         <p>
-          最新按累计、30天、7天、24小时顺序取首个可用周期。比率只计算分子和正分母齐全的记录。建议同渠道、同周期比较。
+          最新按累计、30天、7天、24小时顺序取首个可用周期。比率只计算分子和正分母齐全的记录。建议同渠道、同周期比较。作品收入只汇总已返回 7 天广告收入的作品（当前 {income.length} 篇），与账号日收入（含全部作品与长尾）不是同一口径，不要直接对比。
         </p>
         <div className="okpi">
-          {["作品收入 ¥", "阅读 RPM", "广告 eCPM", "千读涨粉"].map((h, i) => (
+          {(
+            [
+              [
+                "作品 7 天收入合计",
+                income.length
+                  ? yuan(income.reduce((a, b) => a + Number(b), 0))
+                  : null,
+              ],
+              ["阅读 RPM", rate(rows) == null ? null : yuan(rate(rows))],
+              ["广告 eCPM", rate(rows, 1, 2) == null ? null : yuan(rate(rows, 1, 2))],
+              [
+                "千读涨粉",
+                rate(rows, 3) == null ? null : unit(rate(rows, 3), "人/千读"),
+              ],
+            ] as [string, string | null][]
+          ).map(([h, v]) => (
             <div key={h}>
               {h}
-              <b>
-                {fmt(
-                  [
-                    income.length
-                      ? income.reduce((a, b) => a + Number(b), 0)
-                      : null,
-                    rate(rows),
-                    rate(rows, 1, 2),
-                    rate(rows, 3),
-                  ][i],
-                )}
-              </b>
+              <b>{v ?? "—"}</b>
             </div>
           ))}
         </div>
         {!rows.length ? (
-          <p>当前范围没有作品。请在「数据录入」添加微信数据。</p>
+          <p>当前范围没有作品。请在「数据 → 手动补录」添加微信数据。</p>
         ) : (
           <div className="oscroll">
             <table>

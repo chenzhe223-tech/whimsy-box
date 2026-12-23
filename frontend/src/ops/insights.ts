@@ -85,6 +85,8 @@ export type Kpis = {
   monthTarget: number;
   rpm: number | null;
   rpmDays: number;
+  rpmIncome: number | null;
+  rpmReads: number | null;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -106,13 +108,18 @@ export function kpis(d: Data): Kpis {
   const w = sum(week);
   const p = sum(prev);
   const m = sum(month);
-  const matched = merged.days.filter((x) => x.income != null && x.traffic?.全部);
-  const rpm = matched.length
-    ? round2(
-        (1000 * matched.reduce((s, x) => s + (x.income ?? 0), 0)) /
-          matched.reduce((s, x) => s + (x.traffic?.全部 ?? 0), 0),
-      )
+  // 千人收入（RPM）：与「近 7 天」标签同口径，只取近 7 天内收入与阅读人数都有记录的日期
+  const matched = week.filter(
+    (x) => x.income != null && (x.traffic?.全部 ?? 0) > 0,
+  );
+  const rpmIncome = matched.length ? sum(matched) : null;
+  const rpmReads = matched.length
+    ? matched.reduce((s, x) => s + (x.traffic?.全部 ?? 0), 0)
     : null;
+  const rpm =
+    rpmIncome != null && rpmReads
+      ? round2((1000 * rpmIncome) / rpmReads)
+      : null;
   return {
     yesterday: yesterday?.income ?? null,
     month: m,
@@ -125,6 +132,8 @@ export function kpis(d: Data): Kpis {
     monthTarget: d.target,
     rpm,
     rpmDays: matched.length,
+    rpmIncome,
+    rpmReads,
   };
 }
 
@@ -133,7 +142,8 @@ export type Insight = { tag: string; text: string };
 const median = (a: number[]) => {
   if (!a.length) return null;
   const s = [...a].sort((x, y) => x - y);
-  return s[Math.floor(s.length / 2)];
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
 /** 规则版「本周结论」：只用有样本支撑的事实，样本不足自动跳过，不编造。 */
@@ -163,16 +173,22 @@ export function insights(d: Data): Insight[] {
     a.push(p);
     byTopic.set(p.topic, a);
   }
+  // 只把有 7 天广告收入记录的作品计入中位，避免把「未返回收入」当成 0 元
   const ranked = [...byTopic.entries()]
-    .map(([topic, list]) => ({
-      topic,
-      n: list.length,
-      income: median(list.map((x) => x.income ?? 0)),
-      rpm: median(
-        list.map((x) => x.rpm).filter((x): x is number => x != null),
-      ),
-    }))
-    .filter((x) => x.n >= 3)
+    .map(([topic, list]) => {
+      const incs = list
+        .map((x) => x.income)
+        .filter((x): x is number => x != null);
+      return {
+        topic,
+        n: incs.length,
+        income: incs.length ? median(incs) : null,
+        rpm: median(
+          list.map((x) => x.rpm).filter((x): x is number => x != null),
+        ),
+      };
+    })
+    .filter((x) => x.n >= 3 && x.income != null)
     .sort((a, b) => (b.income ?? 0) - (a.income ?? 0));
   if (ranked.length >= 2) {
     const [a, b] = ranked;
@@ -182,7 +198,7 @@ export function insights(d: Data): Insight[] {
         : "";
     out.push({
       tag: "领域",
-      text: `发布满 7 天的作品中，「${a.topic}」单篇广告收入中位最高（¥${fmt(a.income)}，${a.n} 篇）${times}。`,
+      text: `发布满 7 天且有 7 天广告收入记录的作品中，「${a.topic}」单篇广告收入中位最高（¥${fmt(a.income)}，${a.n} 篇）${times}。`,
     });
   }
 

@@ -1,9 +1,6 @@
-import { fmt, type Data } from "./model";
+import { fmt, fmtPct, fmtTime, yuan, type Data } from "./model";
 import { insights, kpis } from "./insights";
 import { syncAt, syncInfo } from "./sync";
-
-const fmtTime = (s?: string) =>
-  s && Number.isFinite(Date.parse(s)) ? new Date(s).toLocaleString("zh-CN") : "";
 
 /** 总览：4 个核心 KPI + 规则版本周结论 + 数据状态 + 快捷入口。 */
 export function Overview({
@@ -19,18 +16,15 @@ export function Overview({
   const list = insights(d);
   const info = syncInfo();
   const at = syncAt();
-  const kpi = [
-    ["昨日收入 ¥", k.yesterday],
-    ["本月已录 ¥", k.month],
+  const kpi: [string, string | null][] = [
+    ["昨日广告收入", yuan(k.yesterday)],
+    ["本月广告收入", yuan(k.month)],
     [
-      k.rpm != null ? "近7天千人收入 ¥" : "近7天广告收入 ¥",
-      k.rpm ?? k.week,
+      k.rpm != null ? "近7天千人收入" : "近7天广告收入",
+      yuan(k.rpm ?? k.week),
     ],
-    [
-      "月目标进度",
-      k.targetPct == null ? null : fmt(k.targetPct) + "%",
-    ],
-  ] as const;
+    ["月目标进度", k.targetPct == null ? null : fmtPct(k.targetPct)],
+  ];
   return (
     <>
       <section className="osummary">
@@ -38,16 +32,16 @@ export function Overview({
           {kpi.map(([h, v]) => (
             <div key={h}>
               {h}
-              <b>{hidden ? "•••" : typeof v === "number" ? fmt(v) : v ?? "—"}</b>
+              <b>{hidden ? "•••" : v ?? "—"}</b>
             </div>
           ))}
         </div>
         <p>
-          月目标 ¥{fmt(k.monthTarget)} · 已录 {k.monthDays} 天 · 收入数据至{" "}
+          月目标 ¥{fmt(k.monthTarget)} · 已录 {k.monthDays} 天 · 广告收入数据至{" "}
           {k.incomeTail}
           {k.rpm != null
-            ? ` · 千人收入按 ${k.rpmDays} 个有阅读量日计算`
-            : " · 暂无逐日阅读量，千人收入待补抓"}
+            ? ` · 近 7 天千人收入按 ${k.rpmDays} 个配对日计算（${yuan(k.rpmIncome)} ÷ ${fmt(k.rpmReads)} 人次 × 1000）`
+            : " · 近 7 天缺少收入与阅读配对日，千人收入暂不可算"}
         </p>
       </section>
 
@@ -80,14 +74,14 @@ export function Overview({
         </div>
         <p>
           {info.rows
-            ? `同步中心：作品 ${info.rows} 条 · 账号日收入 ${info.dailyDays ?? 0} 天 · 快照 ${fmtTime(info.generatedAt) || "—"}`
+            ? `同步中心：作品记录 ${info.rows} 条 · 账号日收入 ${info.dailyDays ?? 0} 天 · 阅读数据 ${info.trafficDays ?? 0} 天 · 快照 ${fmtTime(info.generatedAt) || "—"}`
             : "尚未配置同步中心，本机数据可能不是最新。"}
           {at ? ` · 上次同步 ${fmtTime(at)}` : ""}
         </p>
         <p>
           {d.plans.filter((p) => p.review && p.review <= new Date().toISOString().slice(0, 10) && p.stage !== "已归档").length
-            ? "有选题到了复盘日期，见上方结论或「选题 → 内容资产」。"
-            : "暂无到期的复盘选题。选题评估后可在「选题 → 评估与计划」排期。"}
+            ? "有选题到了复盘日期，见上方结论或「选题 → 计划与复盘」。"
+            : "暂无到期的复盘选题。选题评估后可在「选题 → 计划与复盘」排期。"}
         </p>
       </section>
     </>

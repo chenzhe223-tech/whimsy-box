@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { channels, classify, fmt, topics, type Data, type Plan } from "./model";
+import { channels, classify, fmt, unit, yuan, topics, type Data, type Plan } from "./model";
 import type { Save } from "./Ledger";
 import type { RawItem } from "../types/api";
 import {
@@ -144,7 +144,7 @@ export function TopicEval({
           )}
         </div>
         <p>
-          六维评分优先用同领域+同形式的历史作品计算（收藏率、7 天收入、RPM、分享率、长尾比、千读涨粉、耗时），样本不足回退标题规则；结论分强推 / 可做 / 慎做 / 不建议。
+          六维评分优先用同领域+同形式的历史作品计算（收藏率、7 天广告收入、千人收入 RPM、分享率、长尾比、千读涨粉、耗时），样本不足回退标题规则；结论分强推 / 可做 / 慎做 / 不建议。
         </p>
       </section>
       {ev && (
@@ -157,7 +157,7 @@ export function TopicEval({
           </div>
           <p>
             {ev.topic} · {ev.type}
-            {ev.heat != null ? ` · 热度 ${ev.heat}` : ""}　|　{ev.verdict.advice}
+            {ev.heat != null ? ` · 事件热度 ${ev.heat}/100` : ""}　|　{ev.verdict.advice}
           </p>
           <div className="obars">
             {ev.dims.map((x) => (
@@ -192,9 +192,8 @@ export function TopicEval({
               <summary>最相似的历史作品（{ev.similar.length}）</summary>
               {ev.similar.map((w) => (
                 <p key={w.date + w.title}>
-                  {w.date} · {w.title} · 累计阅读 {fmt(w.reads)} · 7 天收入{" "}
-                  {w.income != null ? "¥" + fmt(w.income) : "—"} · RPM{" "}
-                  {w.rpm != null ? "¥" + fmt(w.rpm) : "—"}
+                  {w.date} · {w.title} · 累计阅读 {unit(w.reads, "人")} · 7 天广告收入{" "}
+                  {yuan(w.income)} · 千人收入 {yuan(w.rpm)}（元/千次阅读）
                 </p>
               ))}
             </details>

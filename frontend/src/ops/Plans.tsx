@@ -73,7 +73,7 @@ export function Plans({ d, save }: { d: Data; save: Save }) {
             ["已关联作品", reviews.size],
             ["满 7 天复盘", stats.reviewed],
             ["预估命中率", stats.hitRate != null ? stats.hitRate + "%" : "—"],
-            ["平均偏差（实际-预测）", stats.avgGap != null ? (stats.avgGap >= 0 ? "+" : "") + stats.avgGap : "—"],
+            ["平均偏差（实际-预测）", stats.avgGap != null ? (stats.avgGap >= 0 ? "+" : "") + stats.avgGap + " 分" : "—"],
           ].map(([h, v]) => (
             <div key={String(h)}>
               {h}
@@ -117,7 +117,7 @@ export function Plans({ d, save }: { d: Data; save: Save }) {
       {!list.length ? (
         <section>
           <p>
-            暂无选题。去「可行性评估」输入一个选题并存入，或在「今日候选」里点「存入内容资产」。
+            暂无选题。去「可行性评估」输入一个选题并存入，或在「今日候选」里点「存入计划与复盘」。
           </p>
         </section>
       ) : (
@@ -153,8 +153,8 @@ export function Plans({ d, save }: { d: Data; save: Save }) {
                   <p>{r.text}</p>
                   <p>
                     <small>
-                      实际分位：收入 {r.incomePct ?? "—"} / 阅读 {r.readsPct ?? "—"} / 涨粉 {r.fansPct ?? "—"}
-                      （同类型作品内，0-100）。账号收入不分摊到单篇。
+                      实际分位（0-100）：收入 {r.incomePct ?? "—"} / 阅读 {r.readsPct ?? "—"} / 涨粉 {r.fansPct ?? "—"}
+                      （同类型作品内；发布未满 7 天不计分位）。账号收入不分摊到单篇。
                     </small>
                   </p>
                 </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { get, update } from "idb-keyval";
-import { day, type Data } from "./model";
+import { day, unit, yuan, type Data } from "./model";
 import {
   brief,
   learn,
@@ -673,17 +673,29 @@ function Review({
 }) {
   const rows = results(t, d);
   const seven = rows.find((r) => r.period === "7天");
+  // 7 天周期行只有广告收入，没有阅读数；阅读人数取同作品 30 天（或累计）口径
+  const readsOf = (ticket: Ticket) => {
+    const rr = results(ticket, d);
+    return (
+      rr.find((r) => r.period === "30天")?.v[0] ??
+      rr.find((r) => r.period === "累计")?.v[0] ??
+      null
+    );
+  };
+  const myReads = readsOf(t);
   const peers = (d.tickets ?? [])
     .filter((x) => x.taskId !== t.taskId && x.story.lens === t.story.lens)
-    .map((x) => results(x, d).find((r) => r.period === "7天"))
-    .filter((x) => !!x);
-  const metric = (i: number, tag: string) => {
-    const val = seven?.v[i],
-      n = seven?.v[0];
-    if (!n || val == null) return null;
+    .map((x) => ({
+      row: results(x, d).find((r) => r.period === "7天"),
+      reads: readsOf(x),
+    }))
+    .filter((x) => !!x.row && !!x.reads);
+  const metric = (i: number, tag: string, u: string) => {
+    const val = seven?.v[i];
+    if (!myReads || val == null) return null;
     const samples = peers
       .flatMap((x) =>
-        x?.v[0] && x.v[i] != null ? [(1000 * x.v[i]!) / x.v[0]] : [],
+        x.row?.v[i] != null && x.reads ? [(1000 * x.row.v[i]!) / x.reads] : [],
       )
       .sort((a, b) => a - b);
     const mid = Math.floor(samples.length / 2),
@@ -693,11 +705,13 @@ function Review({
           : null;
     return (
       <p key={tag}>
-        {tag} {((1000 * val) / n).toFixed(2)} ·{" "}
+        {tag} {((1000 * val) / myReads).toFixed(2)} {u} ·{" "}
         {baseline == null
           ? "同类对照不足 3 篇"
           : "同类中位数 " +
             baseline.toFixed(2) +
+            " " +
+            u +
             "（" +
             samples.length +
             " 篇）"}
@@ -745,23 +759,24 @@ function Review({
                 {label} ·{" "}
                 {row
                   ? "阅读 " +
-                    (row.v[0] ?? "—") +
-                    " / 关注 " +
-                    (row.v[3] ?? "—") +
-                    " / 收入 ¥" +
-                    (row.v[1] ?? "—")
+                    unit(row.v[0], "人") +
+                    " / 新增关注 " +
+                    unit(row.v[3], "人") +
+                    " / 广告收入 " +
+                    yuan(row.v[1])
                   : now < t.published! + h * 3600000
                     ? "未到期"
                     : "待补单篇数据"}
               </p>
             );
           })}
-          {seven && !!seven.v[0] && (
+          {seven && myReads && seven.v[1] != null && (
             <div>
-              <b>7 天 · 每千阅读表现</b>
-              {metric(3, "新增关注")}
-              {metric(5, "分享")}
-              {metric(1, "广告收入 ¥")}
+              <b>7 天 · 每千阅读表现（7 天广告收入 ÷ 阅读人数 × 1000）</b>
+              {metric(1, "广告收入", "元/千读")}
+              {metric(3, "新增关注", "人/千读")}
+              {metric(5, "分享", "次/千读")}
+              <small>阅读人数取 30 天口径（7 天周期行未返回阅读数）</small>
             </div>
           )}
           <small>按编号、链接或同日同标题关联。账号收入不分摊到单篇。</small>

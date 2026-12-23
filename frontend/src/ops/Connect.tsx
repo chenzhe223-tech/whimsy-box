@@ -3,7 +3,7 @@ import { read } from "./vault";
 import { type Summary, type Ranking } from "../../bridge/read.js";
 import { useEffect, useState, useRef } from "react";
 import { createStore, get, set, del } from "idb-keyval";
-import { fmt, type Data } from "./model";
+import { fmt, unit, type Data } from "./model";
 import { aggregate, parseFile, slots, stats, type Batch } from "./reports";
 import type { Save } from "./Ledger";
 const previewMode =
@@ -493,11 +493,12 @@ export function Connect({
                 {s.income != null ? " · ¥" + fmt(s.income) : ""}
                 {s.reads != null
                   ? " · 阅读人数合计 " +
-                    fmt(s.reads) +
+                    unit(s.reads, "人次") +
                     " · 发表 " +
                     s.posts +
                     " 篇 · 榜单条目 " +
-                    b.works.length
+                    b.works.length +
+                    " 条"
                   : ""}
               </p>
               {b.ads.length > 0 && (
@@ -520,8 +521,7 @@ export function Connect({
               {b.ads.length > 0 && (
                 <p>
                   明细收入 ¥{fmt(b.ads.reduce((sum, x) => sum + x.income, 0))} ·
-                  仅供广告分析，不计入账号总收入。请用「财务管理 →
-                  收入数据」表入账。
+                  仅供广告分析，不计入账号总收入。请在「账号日收入」中录入每日收入。
                 </p>
               )}
               {b.kind === "收入汇总" && (

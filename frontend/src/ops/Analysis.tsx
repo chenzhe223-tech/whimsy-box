@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { channels, fmt, topics, type Data } from "./model";
+import { channels, day, fmt, topics, type Data } from "./model";
 import { workProfiles } from "./insights";
 import { Report, type Save } from "./Ledger";
 import { Research, Simulator } from "./Research";
@@ -13,16 +13,16 @@ const cols = [
   "标题",
   "类型",
   "领域",
-  "累计阅读",
+  "累计阅读（人）",
   "点赞",
   "分享",
   "留言",
-  "7天广告收入",
-  "30天阅读",
+  "7天广告收入（元）",
+  "30天阅读（人）",
   "30天收藏",
-  "30天新增关注",
-  "阅读RPM",
-  "千读涨粉",
+  "30天新增关注（人）",
+  "RPM（元/千次阅读）",
+  "千读涨粉（人/千读）",
 ];
 
 /** 作品档案：每篇作品一行，把累计/7天/30天三种口径并排展示，只读派生。 */
@@ -72,7 +72,7 @@ export function WorkTable({ d }: { d: Data }) {
           .join(","),
       ),
     ];
-    download("DAVYLAB_作品档案_" + new Date().toISOString().slice(0, 10) + ".csv", "\ufeff" + lines.join("\n"));
+    download("DAVYLAB_作品档案_" + day() + ".csv", "\ufeff" + lines.join("\n"));
   }
   return (
     <section>
@@ -105,7 +105,7 @@ export function WorkTable({ d }: { d: Data }) {
         </button>
       </div>
       <p>
-        共 {list.length} 篇。累计=抓取日快照；7天广告收入=后台发布后 7 日内口径；30天=详情页口径；RPM=7天收入÷30天阅读×1000，千读涨粉=30天新增关注÷30天阅读×1000，仅两者齐全时计算。
+        共 {list.length} 篇（每篇一行）。累计=抓取日快照；7 天广告收入=后台发布后 7 日内口径（元）；30 天=详情页口径（阅读人数/收藏/新增关注）；RPM=7 天广告收入÷30 天阅读人数×1000（元/千次阅读，两个统计窗口不同，仅作横向参考）；千读涨粉=30 天新增关注÷30 天阅读人数×1000（人/千读）；分子分母齐全时才计算。
       </p>
       {!list.length ? (
         <p>暂无作品数据，请先同步或导入。</p>

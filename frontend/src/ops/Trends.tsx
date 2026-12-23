@@ -8,7 +8,7 @@ import {
   VisualMapComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
-import { day, fmt, type Data } from "./model";
+import { day, fmt, fmtPct, unit, yuan, type Data } from "./model";
 import {
   aggregate,
   stats,
@@ -86,13 +86,13 @@ function Series({
       barMaxWidth: 26,
       symbolSize: 6,
     });
-    const reads = line("阅读人数", (d) => d.traffic?.全部, 0, "bar");
+    const reads = line("阅读人数（人）", (d) => d.traffic?.全部, 0, "bar");
     const series = [
-      [reads, line("收入 ¥", (d) => d.income, 1)],
-      [line("每千名日读者收入 ¥", efficiency)],
-      slots.map((s, i) => line(s, (d) => d.parts?.[i], 0, "bar", "income")),
-      sources.map((s) => line(s, (d) => d.traffic?.[s])),
-      [reads, line("发表篇数", (d) => d.posts, 1)],
+      [reads, line("广告收入（元）", (d) => d.income, 1)],
+      [line("千人收入（元/千次阅读）", efficiency)],
+      slots.map((s, i) => line(s + "（元）", (d) => d.parts?.[i], 0, "bar", "income")),
+      sources.map((s) => line(s + "（人）", (d) => d.traffic?.[s])),
+      [reads, line("发表篇数（篇）", (d) => d.posts, 1)],
     ][tab];
     const offset = (new Date(labels[0]).getUTCDay() + 6) % 7;
     const weekly = Array.from(
@@ -204,16 +204,16 @@ export default function Trends({
   });
   const s = stats(filtered),
     r = dates.get(detail) ?? filtered.at(-1),
-    ratio = s.reads && s.rec != null ? fmt((100 * s.rec) / s.reads) + "%" : "—";
-  const metrics = [
-    s.income,
-    s.reads,
-    s.rpm,
-    ratio,
-    s.share,
-    s.saves,
-    s.posts,
-    s.parts[1],
+    ratio = s.reads && s.rec != null ? fmtPct((100 * s.rec) / s.reads) : "—";
+  const metrics: [string, string | null][] = [
+    ["广告收入合计", s.income == null ? null : yuan(s.income)],
+    ["阅读人数合计", s.reads == null ? null : unit(s.reads, "人次")],
+    ["千人收入", s.rpm == null ? null : yuan(s.rpm)],
+    ["推荐占比", ratio],
+    ["分享人数", s.share == null ? null : unit(s.share, "人")],
+    ["收藏人数", s.saves == null ? null : unit(s.saves, "人")],
+    ["发表篇数", s.posts == null ? null : unit(s.posts, "篇")],
+    ["贴图推荐流收入", s.parts[1] == null ? null : yuan(s.parts[1])],
   ];
   const sorted = filtered
     .filter((v) => efficiency(v) != null)
@@ -242,7 +242,7 @@ export default function Trends({
     .slice(0, 6);
   if (!days.length && !ads.length)
     return (
-      <section>暂未导入微信报表，请前往「数据中心」批量选择原始文件。</section>
+      <section>暂未导入微信报表，请前往「数据 → 手动补录」导入原始报表。</section>
     );
   return (
     <>
@@ -280,28 +280,19 @@ export default function Trends({
         )}
         <p>
           {start} 至 {end} · 默认截至最新记录 · 收入覆盖{" "}
-          {filtered.filter((v) => v.income != null).length} 天 · 阅读与收入配对{" "}
+          {filtered.filter((v) => v.income != null).length} 天 · 收入与阅读均有记录的日期{" "}
           {s.matched} 天
         </p>
         <div className="okpi r-kpi">
-          {[
-            "总收入 ¥",
-            "阅读人数合计",
-            "千人收入 ¥",
-            "推荐占比",
-            "分享人数",
-            "收藏人数",
-            "发表篇数",
-            "贴图推荐流 ¥",
-          ].map((t, i) => (
+          {metrics.map(([t, v]) => (
             <div key={t}>
               {t}
-              <b>{i === 3 ? ratio : fmt(metrics[i] as number | null)}</b>
+              <b>{v ?? "—"}</b>
             </div>
           ))}
         </div>
         <p>
-          人数按日加总，渠道可能重叠。千人收入仅计算阅读为正且有收入记录的日期，空白不补零。
+          人数按日加总，渠道可能重叠；千人收入=区间内广告收入÷同期阅读人数×1000（元/千次阅读），仅计算阅读为正且有收入记录的日期，空白不补零。
         </p>
         <div className="orow">
           {charts.map((t, i) => (
@@ -319,15 +310,15 @@ export default function Trends({
           <div className="r-review">
             <b>{r.date} · 点击图上数据切换日期</b>
             <p>
-              阅读 {fmt(r.traffic?.全部)}　推荐 {fmt(r.traffic?.推荐)}　分享{" "}
-              {fmt(r.share)}　收藏 {fmt(r.save)}　发表 {fmt(r.posts)}　收入 ¥
-              {fmt(r.income)}　千人 ¥{fmt(efficiency(r))}
+              阅读 {unit(r.traffic?.全部, "人")}　推荐 {unit(r.traffic?.推荐, "人")}　分享{" "}
+              {unit(r.share, "人")}　收藏 {unit(r.save, "人")}　发表 {unit(r.posts, "篇")}　收入{" "}
+              {yuan(r.income)}　千人收入 {yuan(efficiency(r))}
             </p>
             {r.parts && (
               <small>
                 {slots
                   .map(
-                    (s, i) => s.replace("广告", "") + " ¥" + fmt(r.parts?.[i]),
+                    (s, i) => s.replace("广告", "") + " " + yuan(r.parts?.[i]),
                   )
                   .join("　")}
               </small>
@@ -361,7 +352,7 @@ export default function Trends({
           </p>
         ) : null}
         {s.income != null && (
-          <p>{slots.map((t, i) => t + " ¥" + fmt(s.parts[i])).join("　")}</p>
+          <p>{slots.map((t, i) => t + " " + yuan(s.parts[i])).join("　")}</p>
         )}
         {!compact && (
           <>
@@ -373,9 +364,9 @@ export default function Trends({
               ))}
             </select>
             <p>
-              拉取 {fmt(sum)} · 曝光 {fmt(views)} · 曝光率{" "}
-              {sum ? fmt((100 * Number(views)) / sum) + "%" : "—"} · 点击{" "}
-              {fmt(total(detailAds.map((a) => a.clicks)))}
+              广告拉取 {unit(sum, "次")} · 曝光 {unit(views, "次")} · 曝光率{" "}
+              {sum ? fmtPct((100 * Number(views)) / sum) : "—"} · 点击{" "}
+              {unit(total(detailAds.map((a) => a.clicks)), "次")}
             </p>
             <div className="oscroll">
               <table>
@@ -384,10 +375,10 @@ export default function Trends({
                     {[
                       "日期",
                       "广告位",
-                      "曝光",
+                      "曝光（次）",
                       "点击率",
-                      "eCPM",
-                      "收入（不累加）",
+                      "eCPM（元/千次曝光）",
+                      "收入（元，不累加）",
                     ].map((t) => (
                       <th key={t}>{t}</th>
                     ))}
@@ -399,7 +390,7 @@ export default function Trends({
                       <td>{a.date}</td>
                       <td>{a.slot}</td>
                       <td>{a.views}</td>
-                      <td>{fmt(a.ctr * 100)}%</td>
+                      <td>{fmtPct(a.ctr * 100)}</td>
                       <td>{fmt(a.ecpm)}</td>
                       <td>{fmt(a.income)}</td>
                     </tr>

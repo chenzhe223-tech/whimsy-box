@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   latest,
   fmt,
+  unit,
+  yuan,
   rate,
   classify,
   channels,
@@ -252,10 +254,10 @@ export function Research({
               <tr>
                 {[
                   "维度",
-                  "样本",
-                  "篇均阅读",
-                  "中位数",
-                  "匹配收入 ¥",
+                  "样本（篇）",
+                  "篇均阅读（人）",
+                  "阅读中位数（人）",
+                  "匹配收入（元）",
                   "分享 / 收藏",
                 ].map((x) => (
                   <th key={x}>{x}</th>
@@ -335,7 +337,7 @@ export function Research({
                 : "—"}{" "}
               · 单篇收入{" "}
               {current.row?.v[1] != null
-                ? "¥" + fmt(current.row.v[1])
+                ? yuan(current.row.v[1])
                 : "待评估"}
             </p>
             <form
@@ -430,8 +432,8 @@ export function Research({
           </select>
         </div>
         <p>
-          同渠道同周期有效 {valid.length} 篇 · 阅读中位 {fmt(mr)} · RPM 中位{" "}
-          {fmt(mp)} · 至少 2 条明确归因的有效样本，低于 5
+          同渠道同周期有效 {valid.length} 篇 · 阅读中位数 {unit(mr, "人")} · 千人收入中位数{" "}
+          {mp == null ? "—" : yuan(mp) + "（元/千次阅读）"} · 至少 2 条明确归因的有效样本，低于 5
           条仅作初步观察。榜单未匹配收入的作品均待评估。
         </p>
         <div className="r-matrix">
@@ -453,7 +455,7 @@ export function Research({
                 </b>
                 {bucket.map((r, j) => (
                   <p key={j}>
-                    {r.title} · RPM {fmt(rate([r]))}
+                    {r.title} · 千人收入 {yuan(rate([r]))}
                   </p>
                 ))}
               </div>
@@ -489,31 +491,27 @@ export function Simulator({ d }: { d: Data }) {
         个记录日作为初值，缺失时使用可调整的情景值。净收入仅扣除填写的制作成本。
       </p>
       <div className="okpi r-kpi">
-        {["预计毛收入 ¥", "扣成本后 ¥", "目标缺口 ¥", "每小时净收入 ¥"].map(
-          (t, i) => (
-            <div key={t}>
-              {t}
-              <b>
-                {fmt(
-                  [
-                    gross,
-                    net,
-                    Math.max(0, goal - net),
-                    hours ? net / hours : null,
-                  ][i],
-                )}
-              </b>
-            </div>
-          ),
-        )}
+        {(
+          [
+            ["预计毛收入", yuan(gross)],
+            ["扣成本后", yuan(net)],
+            ["目标缺口", yuan(Math.max(0, goal - net))],
+            ["每小时净收入", hours ? yuan(net / hours) : "—"],
+          ] as [string, string | null][]
+        ).map(([t, v]) => (
+          <div key={t}>
+            {t}
+            <b>{v ?? "—"}</b>
+          </div>
+        ))}
       </div>
       {[
-        "月净收入目标 ¥",
-        "每日阅读人数",
-        "千人收入 ¥",
-        "每日发表篇数",
-        "单篇制作分钟",
-        "每月制作成本 ¥",
+        "月净收入目标（元）",
+        "每日阅读人数（人）",
+        "千人收入（元/千次阅读）",
+        "每日发表篇数（篇）",
+        "单篇制作分钟（分钟）",
+        "每月制作成本（元）",
       ].map((t, i) => (
         <label className="r-slider" key={t}>
           {t}

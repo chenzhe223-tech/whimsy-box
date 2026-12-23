@@ -262,6 +262,21 @@ export function rate(rows: Row[], i = 1, j = 0, k = 1000) {
 }
 export const fmt = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+/** 金额：符号放在数值前，标签不再带 ¥ */
+export const yuan = (n: number | null | undefined) =>
+  n == null ? "—" : "¥" + fmt(n);
+/** 带单位数值：数值与单位之间留一个空格 */
+export const unit = (n: number | null | undefined, u: string) =>
+  n == null ? "—" : fmt(n) + " " + u;
+export const fmtPct = (n: number | null | undefined) =>
+  n == null ? "—" : fmt(n) + "%";
+/** 北京时间 YYYY-MM-DD HH:mm，与 day() 的时区口径一致 */
+export function fmtTime(s?: string) {
+  if (!s) return "";
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return "";
+  return new Date(t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+}
 export function rank(
   title: string,
   base: number[],

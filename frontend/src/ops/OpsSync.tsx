@@ -11,9 +11,7 @@ import {
   type SyncInfo,
 } from "./sync";
 import type { Save } from "./Ledger";
-
-const fmtTime = (s?: string) =>
-  s && Number.isFinite(Date.parse(s)) ? new Date(s).toLocaleString("zh-CN") : "";
+import { fmtTime } from "./model";
 
 /** 设置与备份 → 同步中心面板：配置地址、开关自动同步、立即同步，并展示同步结果与快照摘要。 */
 export function OpsSync({
@@ -116,11 +114,11 @@ export function OpsSync({
       </p>
       {info.rows ? (
         <p>
-          快照生成 {fmtTime(info.generatedAt) || "—"} · 作品 {info.rows} 条
+          快照生成 {fmtTime(info.generatedAt) || "—"} · 作品记录 {info.rows} 条
           {info.dailyDays
             ? ` · 账号日收入 ${info.dailyDays} 天（合计 ¥${info.dailySum ?? 0}）`
             : " · 暂无账号日收入"}
-          {info.trafficDays ? ` · 每日阅读 ${info.trafficDays} 天` : ""}
+          {info.trafficDays ? ` · 阅读数据 ${info.trafficDays} 天` : ""}
           {info.incomeTotal != null ? ` · 流量主累计广告收入 ¥${info.incomeTotal}` : ""}
         </p>
       ) : null}

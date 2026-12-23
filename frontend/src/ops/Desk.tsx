@@ -39,6 +39,8 @@ import {
   stages,
   classify,
   fmt,
+  unit,
+  yuan,
   type Data,
 } from "./model";
 import { read, commit, download, backup, restore } from "./vault";
@@ -614,7 +616,7 @@ function Picks({
                 {x.similar.length ? (
                   x.similar.map((w) => (
                     <p key={w.title + w.date}>
-                      {w.title} · 阅读 {fmt(w.counts.全部)}
+                      {w.title} · 阅读 {unit(w.counts.全部, "人")}
                     </p>
                   ))
                 ) : (
@@ -646,11 +648,11 @@ function Picks({
               </div>
               <p>
                 {x.n < 5
-                  ? "收益样本 " + x.n + "/5，暂用需求与传播潜力"
+                  ? "收入样本 " + x.n + "/5，暂用需求与传播潜力"
                   : "已按 " +
                     x.n +
                     " 篇校准" +
-                    (hidden ? "" : " · RPM " + fmt(x.rpm))}
+                    (hidden ? "" : " · 千人收入 " + yuan(x.rpm))}
                 。{x.growthSamples < 5 ? "涨粉暂用收藏、分享估计。" : ""}
               </p>
             </details>
