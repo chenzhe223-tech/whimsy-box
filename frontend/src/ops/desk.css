@@ -346,3 +346,29 @@
     display: none;
   }
 }
+.ops .oinsight {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ops .oinsight li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.ops .oinsight em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(41, 85, 215, 0.08);
+  border-radius: 6px;
+  padding: 2px 8px;
+  flex: none;
+}

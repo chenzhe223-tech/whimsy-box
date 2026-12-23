@@ -1,7 +1,7 @@
 import { Newsroom } from "./Newsroom";
 import { Connect } from "./Connect";
-import { aggregate, shift, stats } from "./reports";
-import { Relay, Research, Simulator } from "./Research";
+import { aggregate } from "./reports";
+import { Relay } from "./Research";
 import { decide, profiles, mix } from "./decision";
 import { fetchClusters } from "../api/client";
 import type { TopicCluster } from "../types/api";
@@ -12,23 +12,18 @@ import {
   ChartColumn,
   Database,
   Settings2,
-  Microscope,
-  Calculator,
-  CalendarDays,
   PanelLeft,
   Radio,
 } from "lucide-react";
 const Trends = lazy(() => import("./Trends"));
-const icons = [
-  LayoutDashboard,
-  BookOpen,
-  ChartColumn,
-  Database,
-  Settings2,
-  Microscope,
-  Calculator,
-  CalendarDays,
+const centers = ["总览", "分析", "选题", "数据"];
+const tabs: string[][] = [
+  [],
+  ["内容表现", "收入", "结构洞察"],
+  ["机会池", "评估与计划", "内容资产"],
+  ["同步与覆盖", "手动补录", "设置与备份"],
 ];
+const icons = [LayoutDashboard, ChartColumn, BookOpen, Database];
 import { angles } from "./public";
 import { useState, useEffect, useMemo } from "react";
 import type { RawItem, SourceMeta } from "../types/api";
@@ -37,7 +32,6 @@ import { evaluateItemViralProfile } from "../utils/viralEngine";
 import {
   day,
   rank,
-  latest,
   weights,
   channels,
   criteria,
@@ -45,26 +39,17 @@ import {
   stages,
   classify,
   fmt,
-  rate,
   type Data,
   type Plan,
 } from "./model";
 import { read, commit, download, backup, restore } from "./vault";
-import { Importer, Report, type Save } from "./Ledger";
-import { OpsSync } from "./OpsSync";
+import { Importer, type Save } from "./Ledger";
+import { Overview } from "./Overview";
+import { Analysis } from "./Analysis";
+import { DataSync } from "./DataCenter";
 import { syncUrl, syncAuto, syncOnce } from "./sync";
 import "./desk.css";
 import "./radar.css";
-const nav = [
-  "今日工作台",
-  "内容资产",
-  "经营分析",
-  "数据中心",
-  "设置与备份",
-  "爆款研究室",
-  "收入模拟器",
-  "创作计划",
-];
 const modes = ["热点快讯", "深度解读", "实用指南", "系列开发"];
 const safe = (s: string) => (/^https?:\/\//i.test(s) ? s : undefined);
 const urlKey = (i: RawItem) => i.item_hash || i.url || i.title;
@@ -82,9 +67,9 @@ export default function Desk(props: Props) {
   const [mini, collapse] = useState(false);
   const [data, set] = useState<Data>(),
     [note, N] = useState(""),
-    [page, P] = useState(0),
-    [hidden, H] = useState(true),
-    [syncKey, bumpSync] = useState(0);
+    [center, C] = useState(0),
+    [tab, T] = useState(0),
+    [hidden, H] = useState(true);
   useEffect(() => {
     read()
       .then(set)
@@ -99,7 +84,7 @@ export default function Desk(props: Props) {
         const r = await syncOnce();
         if (alive && r.changed) set(await read());
       } catch {
-        /* 网络异常不打断本地使用，状态见设置页 */
+        /* 网络异常不打断本地使用，状态见数据页 */
       }
     };
     void tick();
@@ -113,7 +98,7 @@ export default function Desk(props: Props) {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [syncKey]);
+  }, []);
   const save: Save = async (fn, msg = "已保存至本机") => {
     try {
       await commit(fn);
@@ -126,30 +111,18 @@ export default function Desk(props: Props) {
   if (!data) return <p>{note || "正在读取本机工作台…"}</p>;
   const d = data;
   const merged = aggregate(d);
-  const daily = [
-    ...merged.days
-      .filter((x) => x.income != null)
-      .map((r) => ({ date: r.date, income: r.income! })),
-    ...d.daily.filter((r) => r.account !== "公众号"),
-  ];
-  const tail = merged.days.at(-1)?.date ?? day();
-  const weekly = stats(merged.days.filter((r) => r.date >= shift(tail, -6)));
-  const month = daily.filter((r) => r.date.startsWith(day().slice(0, 7))),
-    yesterday = daily.filter((r) => r.date === day(Date.now() - 86400000));
-  const sum = (a: { income: number }[]) =>
-    a.length ? a.reduce((x, r) => x + r.income, 0) : null;
-  const today = sum(month);
-  // 近7天账号广告收入：无逐日阅读量时（只有日收入快照）用它替代千人收入指标，避免收入维度显示为空。
-  const incomeDays = merged.days.filter((x) => x.income != null);
-  const incTail = incomeDays.at(-1)?.date ?? tail;
-  const weekIncome = incomeDays.length
-    ? sum(
-        incomeDays
-          .filter((x) => x.date >= shift(incTail, -6) && x.date <= incTail)
-          .map((x) => ({ income: x.income! })),
-      )
-    : null;
-  const stale = !props.last || Date.now() - Date.parse(props.last) > 7200000;
+  const go = (c: number, t = 0) => {
+    C(c);
+    T(t);
+    N("");
+  };
+  const tabList = tabs[center] || [];
+  const hiddenBlock = (
+    <section>
+      <h3>经营数据已隐藏</h3>
+      <p>点击上方「显示经营数据」继续。隐藏仅用于遮挡屏幕，不是访问密码。</p>
+    </section>
+  );
   return (
     <div className={mini ? "ops r3 mini" : "ops r3"}>
       <aside>
@@ -161,25 +134,30 @@ export default function Desk(props: Props) {
           <PanelLeft size={17} />
           <span>RADAR　4.0</span>
         </button>
-        {[0, 7, 1, 2, 5, 6, 3, 4].map((i) => {
-          const Icon = icons[i],
-            t = nav[i];
+        {centers.map((t, i) => {
+          const Icon = icons[i];
           return (
             <button
               key={t}
               title={t}
               aria-label={t}
-              aria-pressed={i === page}
-              onClick={() => {
-                N("");
-                P(i);
-              }}
+              aria-pressed={i === center}
+              onClick={() => go(i)}
             >
               <Icon size={17} />
               <span>{t}</span>
             </button>
           );
         })}
+        <button
+          title="设置与备份"
+          aria-label="设置与备份"
+          aria-pressed={center === 3 && tab === 2}
+          onClick={() => go(3, 2)}
+        >
+          <Settings2 size={17} />
+          <span>设置与备份</span>
+        </button>
         <button title="全部热点" onClick={props.feed}>
           <Radio size={17} />
           <span>全部热点 ↗</span>
@@ -192,81 +170,33 @@ export default function Desk(props: Props) {
       </aside>
       <div className="obody">
         <div className="orow">
-          <h2>{nav[page]}</h2>
+          <h2>{centers[center]}</h2>
           <button onClick={() => H(!hidden)}>
             {hidden ? "显示经营数据" : "隐藏经营数据"}
           </button>
           <button onClick={props.refresh}>刷新情报</button>
         </div>
+        {tabList.length > 1 && (
+          <div className="orow">
+            {tabList.map((t, i) => (
+              <button
+                key={t}
+                aria-pressed={i === tab}
+                onClick={() => T(i)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
         {note && (
           <div role="status" className="onote" onClick={() => N("")}>
             {note}　×
           </div>
         )}
-        <Connect
-          open={page === 3 && !hidden}
-          onOpen={() => {
-            P(3);
-            H(false);
-          }}
-          d={d}
-          save={save}
-        />
-        {page === 0 && (
+        {center === 0 && (
           <>
-            <Newsroom
-              d={d}
-              save={save}
-              hidden={hidden}
-              studio={props.studio}
-              items={props.items}
-              connect={() => {
-                P(3);
-                H(false);
-              }}
-            />
-            <section className="osummary">
-              <div className="okpi">
-                {[
-                  "昨日收入 ¥",
-                  "本月已录 ¥",
-                  weekly.matched
-                    ? "近7天千人收入 ¥"
-                    : weekIncome != null
-                      ? "近7天广告收入 ¥"
-                      : "作品阅读 RPM",
-                  "月目标进度",
-                ].map((h, i) => (
-                  <div key={h}>
-                    {h}
-                    <b>
-                      {hidden
-                        ? "•••"
-                        : [
-                            fmt(sum(yesterday)),
-                            fmt(today),
-                            fmt(
-                              weekly.rpm ??
-                                (weekIncome != null
-                                  ? weekIncome
-                                  : rate(latest(d.rows))),
-                            ),
-                            today == null
-                              ? "—"
-                              : fmt((100 * today) / d.target) + "%",
-                          ][i]}
-                    </b>
-                  </div>
-                ))}
-              </div>
-              <p>
-                月目标按账号日收入计算 · 已录{" "}
-                {new Set(month.map((r) => r.date)).size} 天 ·
-                {stale ? "情报时间待核实，请刷新" : "情报最近两小时内更新"} ·
-                {props.sources.filter((s) => s.last_status === "ok").length}/
-                {props.sources.length} 信源正常
-              </p>
-            </section>
+            <Overview d={d} hidden={hidden} onNav={go} />
             {!hidden && merged.days.length > 0 && (
               <Suspense fallback={<p>载入趋势…</p>}>
                 <Trends d={d} compact />
@@ -275,43 +205,53 @@ export default function Desk(props: Props) {
             {!hidden && !merged.days.length && (
               <section>
                 <div className="orow">
-                  <h2>接入微信经营数据</h2>
-                  <button onClick={() => P(3)}>选择原始报表 →</button>
+                  <h2>还没有经营数据</h2>
+                  <button onClick={() => go(3, 0)}>去数据页同步 →</button>
                 </div>
-                <p>
-                  读取微信导出的收入、曝光和内容趋势。私人数据保存在本机，不会上传至公共情报接口。
-                </p>
+                <p>连接同步中心后会自动拉取作品与账号日收入。</p>
               </section>
             )}
           </>
         )}
-        {page > 0 && hidden ? (
-          <section>
-            <h3>经营数据已隐藏</h3>
-            <p>
-              点击上方「显示经营数据」继续。隐藏仅用于遮挡屏幕，不是访问密码。
-            </p>
-          </section>
-        ) : (
-          <>
-            {page === 1 && <Assets d={d} save={save} />}
-            {page === 2 && (
-              <>
-                <Suspense fallback={<p>载入趋势…</p>}>
-                  <Trends d={d} />
-                </Suspense>
-                <Report d={d} save={save} />
-              </>
-            )}
-            {page === 5 && <Research d={d} save={save} studio={props.studio} />}
-            {page === 6 && <Simulator d={d} />}
-            {page === 7 && (
-              <Picks {...props} hidden={hidden} d={d} save={save} notify={N} />
-            )}
-            {page === 3 && <Importer d={d} save={save} />}
-            {page === 4 && <Settings d={d} save={save} notify={N} onSync={() => bumpSync((k) => k + 1)} />}
-          </>
-        )}
+        {center === 1 &&
+          (hidden ? (
+            hiddenBlock
+          ) : (
+            <Analysis d={d} save={save} studio={props.studio} tab={tab} />
+          ))}
+        {center === 2 &&
+          (hidden ? (
+            hiddenBlock
+          ) : tab === 0 ? (
+            <Newsroom
+              d={d}
+              save={save}
+              hidden={hidden}
+              studio={props.studio}
+              items={props.items}
+              connect={() => {
+                go(3, 1);
+                H(false);
+              }}
+            />
+          ) : tab === 1 ? (
+            <Picks {...props} hidden={hidden} d={d} save={save} notify={N} />
+          ) : (
+            <Assets d={d} save={save} />
+          ))}
+        {center === 3 &&
+          (hidden ? (
+            hiddenBlock
+          ) : tab === 0 ? (
+            <DataSync d={d} save={save} notify={N} />
+          ) : tab === 1 ? (
+            <>
+              <Connect open onOpen={() => H(false)} d={d} save={save} />
+              <Importer d={d} save={save} />
+            </>
+          ) : (
+            <Settings d={d} save={save} notify={N} />
+          ))}
       </div>
     </div>
   );
@@ -891,19 +831,16 @@ function Settings({
   d,
   save,
   notify,
-  onSync,
 }: {
   d: Data;
   save: Save;
   notify: (s: string) => void;
-  onSync: () => void;
 }) {
   const [w, W] = useState(d.w),
     [password, K] = useState(""),
     [target, T] = useState(d.target);
   return (
     <>
-      <OpsSync save={save} notify={notify} onSync={onSync} />
       <section>
         <h2>自定义六维权重</h2>
         <p>

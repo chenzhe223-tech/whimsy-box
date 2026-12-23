@@ -1,4 +1,5 @@
 import { classify, key, merge, type Data, type Plan, type Row } from "./model";
+import type { Batch } from "./reports";
 import { commit } from "./vault";
 
 /**
@@ -12,6 +13,15 @@ export const AT_KEY = "opsSyncAt";
 export const MSG_KEY = "opsSyncMsg";
 export const INFO_KEY = "opsSyncInfo";
 
+export type TrafficDay = {
+  date: string;
+  traffic: Record<string, number>;
+  share?: number | null;
+  link?: number | null;
+  save?: number | null;
+  posts?: number | null;
+};
+
 export type Snapshot = {
   schema: string;
   generated_at?: string;
@@ -21,6 +31,7 @@ export type Snapshot = {
   rows?: Row[];
   plans?: Plan[];
   daily?: { date: string; account: string; income: number }[];
+  traffic?: TrafficDay[];
   meta?: {
     counts?: Record<string, number>;
     income_summary?: Record<string, unknown>;
@@ -35,6 +46,7 @@ export type SyncInfo = {
   rows?: number;
   dailyDays?: number;
   dailySum?: number;
+  trafficDays?: number;
   incomeTotal?: number | null;
 };
 
@@ -44,9 +56,12 @@ export type SyncResult = {
   updated: number;
   dailyAdded: number;
   dailyUpdated: number;
+  trafficChanged: boolean;
   rows: number;
   info: SyncInfo;
 };
+
+const TRAFFIC_BATCH = "同步中心 · 内容趋势";
 
 export const syncUrl = () => localStorage.getItem(URL_KEY) || "";
 export const syncAuto = () => localStorage.getItem(AUTO_KEY) !== "0";
@@ -133,18 +148,62 @@ export function applySnapshot(d: Data, s: Snapshot) {
     }
   }
 
+  // 每日阅读/分享/收藏/发表：写入一条「内容趋势」批次，与账号日收入按日期合并，
+  // 这样 RPM、千人收入、渠道来源等分析才有分母；同名批次整体替换，不重复累积。
+  const trafficDays = (s.traffic || [])
+    .filter(
+      (x) =>
+        x &&
+        /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) &&
+        x.traffic &&
+        typeof x.traffic === "object",
+    )
+    .map((x) => ({
+      date: x.date,
+      traffic: x.traffic,
+      ...(typeof x.share === "number" ? { share: x.share } : {}),
+      ...(typeof x.link === "number" ? { link: x.link } : {}),
+      ...(typeof x.save === "number" ? { save: x.save } : {}),
+      ...(typeof x.posts === "number" ? { posts: x.posts } : {}),
+    }));
+  let batches = d.batches;
+  let trafficChanged = false;
+  if (trafficDays.length) {
+    const prev = (d.batches ?? []).find((b) => b.name === TRAFFIC_BATCH);
+    if (!prev || JSON.stringify(prev.dates) !== JSON.stringify(trafficDays))
+      trafficChanged = true;
+    const next: Batch = {
+      name: TRAFFIC_BATCH,
+      hash: "ops-sync",
+      kind: "内容趋势",
+      dates: trafficDays,
+      works: [],
+      ads: [],
+      slot: "未标明",
+      span: trafficDays[0].date + " ~ " + trafficDays[trafficDays.length - 1].date,
+      warning: "同步中心自动更新，同名批次整体替换",
+      at: new Date().toISOString(),
+    };
+    batches = [...(d.batches ?? [])];
+    const i = batches.findIndex((b) => b.name === TRAFFIC_BATCH);
+    if (i < 0) batches.push(next);
+    else batches[i] = next;
+  }
+
   const changed =
     merged.length !== d.rows.length ||
     added + updated > 0 ||
     plans.length !== d.plans.length ||
-    dailyAdded + dailyUpdated > 0;
+    dailyAdded + dailyUpdated > 0 ||
+    trafficChanged;
   return {
-    data: { ...d, rows: merged, plans, daily },
+    data: { ...d, rows: merged, plans, daily, ...(batches ? { batches } : {}) },
     changed,
     added,
     updated,
     dailyAdded,
     dailyUpdated,
+    trafficChanged,
   };
 }
 
@@ -164,7 +223,7 @@ export function syncOnce(): Promise<SyncResult> {
       localStorage.setItem(MSG_KEY, "同步失败：" + m);
       throw e;
     }
-    let r = { changed: false, added: 0, updated: 0, dailyAdded: 0, dailyUpdated: 0 };
+    let r = { changed: false, added: 0, updated: 0, dailyAdded: 0, dailyUpdated: 0, trafficChanged: false };
     await commit((cur) => {
       const x = applySnapshot(cur, s);
       r = {
@@ -173,6 +232,7 @@ export function syncOnce(): Promise<SyncResult> {
         updated: x.updated,
         dailyAdded: x.dailyAdded,
         dailyUpdated: x.dailyUpdated,
+        trafficChanged: x.trafficChanged,
       };
       return x.data;
     });
@@ -184,6 +244,7 @@ export function syncOnce(): Promise<SyncResult> {
       dailyDays: daily.length,
       dailySum:
         Math.round(daily.reduce((a, x) => a + (Number(x.income) || 0), 0) * 100) / 100,
+      trafficDays: (s.traffic || []).length,
       incomeTotal:
         typeof s.meta?.income_summary?.total_income === "number"
           ? (s.meta.income_summary.total_income as number)
@@ -194,6 +255,8 @@ export function syncOnce(): Promise<SyncResult> {
     if (r.updated) parts.push("更新 " + r.updated + " 条");
     if (r.dailyAdded + r.dailyUpdated)
       parts.push("日收入 " + (r.dailyAdded + r.dailyUpdated) + " 天");
+    if (r.trafficChanged)
+      parts.push("每日阅读 " + (s.traffic?.length ?? 0) + " 天");
     const msg = parts.length
       ? "已从同步中心同步：" + parts.join("、")
       : "同步完成，已是最新";
@@ -206,6 +269,7 @@ export function syncOnce(): Promise<SyncResult> {
       updated: r.updated,
       dailyAdded: r.dailyAdded,
       dailyUpdated: r.dailyUpdated,
+      trafficChanged: r.trafficChanged,
       rows: s.rows?.length ?? 0,
       info,
     };

@@ -1,0 +1,222 @@
+import { day, fmt, type Data, type Row } from "./model";
+import { aggregate, shift } from "./reports";
+
+/** 作品档案：把同一篇作品的「累计 / 7天 / 30天」三行拼成一行，只读派生，不改存储。 */
+export type WorkProfile = {
+  date: string;
+  title: string;
+  type: string;
+  topic: string;
+  series: string;
+  url: string;
+  reads: number | null;
+  like: number | null;
+  share: number | null;
+  comment: number | null;
+  income: number | null;
+  reads30: number | null;
+  save30: number | null;
+  share30: number | null;
+  comment30: number | null;
+  fans30: number | null;
+  rpm: number | null;
+  fansPerK: number | null;
+  saveRate: number | null;
+};
+
+const num = (v: number | null | undefined) =>
+  typeof v === "number" && Number.isFinite(v) ? v : null;
+
+export function workProfiles(d: Data): WorkProfile[] {
+  const groups = new Map<string, Row[]>();
+  for (const r of d.rows) {
+    const k = r.date + "|" + r.type + "|" + (r.id || r.title);
+    const arr = groups.get(k);
+    if (arr) arr.push(r);
+    else groups.set(k, [r]);
+  }
+  const out: WorkProfile[] = [];
+  for (const rows of groups.values()) {
+    const base = rows.find((r) => r.period === "累计") ?? rows[0];
+    const p7 = rows.find((r) => r.period === "7天");
+    const p30 = rows.find((r) => r.period === "30天");
+    const income = num(p7?.v[1]) ?? num(base.v[1]);
+    const reads30 = num(p30?.v[0]);
+    const save30 = num(p30?.v[6]);
+    const fans30 = num(p30?.v[3]);
+    out.push({
+      date: base.date,
+      title: base.title,
+      type: base.type,
+      topic: base.topic,
+      series: base.series,
+      url: base.url,
+      reads: num(base.v[0]),
+      like: num(base.v[7]),
+      share: num(base.v[5]),
+      comment: num(base.v[8]),
+      income,
+      reads30,
+      save30,
+      share30: num(p30?.v[5]),
+      comment30: num(p30?.v[8]),
+      fans30,
+      rpm: income != null && reads30 ? (income * 1000) / reads30 : null,
+      fansPerK: fans30 != null && reads30 ? (fans30 * 1000) / reads30 : null,
+      saveRate: save30 != null && reads30 ? (100 * save30) / reads30 : null,
+    });
+  }
+  return out.sort(
+    (a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title),
+  );
+}
+
+export type Kpis = {
+  yesterday: number | null;
+  month: number | null;
+  monthDays: number;
+  week: number | null;
+  prevWeek: number | null;
+  weekDelta: number | null;
+  targetPct: number | null;
+  incomeTail: string;
+  monthTarget: number;
+  rpm: number | null;
+  rpmDays: number;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** 总览 KPI：账号日收入口径（广告收入，元）。无数据的项返回 null，不估算。 */
+export function kpis(d: Data): Kpis {
+  const merged = aggregate(d);
+  const days = merged.days.filter((x) => x.income != null);
+  const tail = days.at(-1)?.date ?? day();
+  const sum = (a: { income?: number }[]) => {
+    const v = a.map((x) => x.income).filter((x): x is number => x != null);
+    return v.length ? round2(v.reduce((s, x) => s + x, 0)) : null;
+  };
+  const monthKey = day().slice(0, 7);
+  const month = days.filter((x) => x.date.startsWith(monthKey));
+  const yesterday = days.find((x) => x.date === day(Date.now() - 86400000));
+  const week = days.filter((x) => x.date >= shift(tail, -6) && x.date <= tail);
+  const prev = days.filter((x) => x.date >= shift(tail, -13) && x.date <= shift(tail, -7));
+  const w = sum(week);
+  const p = sum(prev);
+  const m = sum(month);
+  const matched = merged.days.filter((x) => x.income != null && x.traffic?.全部);
+  const rpm = matched.length
+    ? round2(
+        (1000 * matched.reduce((s, x) => s + (x.income ?? 0), 0)) /
+          matched.reduce((s, x) => s + (x.traffic?.全部 ?? 0), 0),
+      )
+    : null;
+  return {
+    yesterday: yesterday?.income ?? null,
+    month: m,
+    monthDays: month.length,
+    week: w,
+    prevWeek: p,
+    weekDelta: w != null && p != null && p > 0 ? round2((100 * (w - p)) / p) : null,
+    targetPct: m != null && d.target > 0 ? round2((100 * m) / d.target) : null,
+    incomeTail: tail,
+    monthTarget: d.target,
+    rpm,
+    rpmDays: matched.length,
+  };
+}
+
+export type Insight = { tag: string; text: string };
+
+const median = (a: number[]) => {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  return s[Math.floor(s.length / 2)];
+};
+
+/** 规则版「本周结论」：只用有样本支撑的事实，样本不足自动跳过，不编造。 */
+export function insights(d: Data): Insight[] {
+  const out: Insight[] = [];
+  const k = kpis(d);
+  const prof = workProfiles(d);
+
+  if (k.month != null) {
+    let t = `本月广告收入 ¥${fmt(k.month)}`;
+    if (k.targetPct != null) t += `，月目标完成 ${fmt(k.targetPct)}%`;
+    if (k.week != null) {
+      t += `；近 7 天 ¥${fmt(k.week)}`;
+      if (k.weekDelta != null)
+        t += `，较前 7 天 ${k.weekDelta >= 0 ? "+" : ""}${fmt(k.weekDelta)}%`;
+    }
+    out.push({ tag: "收入", text: t + "。" });
+  }
+
+  const matured = prof.filter((p) => p.date <= shift(day(), -7));
+  const pool = matured.length ? matured : prof;
+
+  const byTopic = new Map<string, WorkProfile[]>();
+  for (const p of pool) {
+    if (!p.topic) continue;
+    const a = byTopic.get(p.topic) ?? [];
+    a.push(p);
+    byTopic.set(p.topic, a);
+  }
+  const ranked = [...byTopic.entries()]
+    .map(([topic, list]) => ({
+      topic,
+      n: list.length,
+      income: median(list.map((x) => x.income ?? 0)),
+      rpm: median(
+        list.map((x) => x.rpm).filter((x): x is number => x != null),
+      ),
+    }))
+    .filter((x) => x.n >= 3)
+    .sort((a, b) => (b.income ?? 0) - (a.income ?? 0));
+  if (ranked.length >= 2) {
+    const [a, b] = ranked;
+    const times =
+      (a.income ?? 0) > 0 && (b.income ?? 0) > 0
+        ? `，是「${b.topic}」的 ${fmt((a.income ?? 0) / (b.income ?? 0))} 倍`
+        : "";
+    out.push({
+      tag: "领域",
+      text: `发布满 7 天的作品中，「${a.topic}」单篇广告收入中位最高（¥${fmt(a.income)}，${a.n} 篇）${times}。`,
+    });
+  }
+
+  const inc = pool
+    .filter((p) => (p.income ?? 0) > 0)
+    .sort((a, b) => (b.income ?? 0) - (a.income ?? 0));
+  if (inc.length) {
+    const totalInc = inc.reduce((s, x) => s + (x.income ?? 0), 0);
+    const top3 = inc.slice(0, 3).reduce((s, x) => s + (x.income ?? 0), 0);
+    out.push({
+      tag: "作品",
+      text: `单篇广告收入最高《${inc[0].title}》¥${fmt(inc[0].income)}；Top 3 作品占这 ${inc.length} 篇有收入作品的 ${fmt((100 * top3) / totalInc)}%。`,
+    });
+  }
+
+  const fans = pool
+    .filter((p) => p.fansPerK != null)
+    .sort((a, b) => (b.fansPerK ?? 0) - (a.fansPerK ?? 0));
+  if (fans.length >= 3) {
+    out.push({
+      tag: "涨粉",
+      text: `千读涨粉最高《${fans[0].title}》（${fmt(fans[0].fansPerK)} 人/千读，30 天口径）。`,
+    });
+  }
+
+  const due = d.plans.filter(
+    (p) => p.review && p.review <= day() && p.stage !== "已归档",
+  );
+  if (due.length)
+    out.push({
+      tag: "待办",
+      text: `${due.length} 个选题到了复盘日期：${due
+        .slice(0, 2)
+        .map((p) => `《${p.title}》`)
+        .join("、")}。`,
+    });
+
+  return out.slice(0, 5);
+}

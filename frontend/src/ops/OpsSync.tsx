@@ -56,11 +56,15 @@ export function OpsSync({
       T(syncAt());
       M(syncMsg());
       I(syncInfo());
+      const parts: string[] = [];
+      if (r.added) parts.push(`新增 ${r.added} 条`);
+      if (r.updated) parts.push(`更新 ${r.updated} 条`);
+      if (r.dailyAdded + r.dailyUpdated)
+        parts.push(`日收入 ${r.dailyAdded + r.dailyUpdated} 天`);
+      if (r.trafficChanged) parts.push("每日阅读/曝光已更新");
       await save(
         (a) => a,
-        r.added + r.updated + r.dailyAdded + r.dailyUpdated > 0
-          ? `同步完成：新增 ${r.added} 条、更新 ${r.updated} 条、日收入 ${r.dailyAdded + r.dailyUpdated} 天`
-          : "同步完成：数据已是最新",
+        parts.length ? "同步完成：" + parts.join("、") : "同步完成：数据已是最新",
       );
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
@@ -116,6 +120,7 @@ export function OpsSync({
           {info.dailyDays
             ? ` · 账号日收入 ${info.dailyDays} 天（合计 ¥${info.dailySum ?? 0}）`
             : " · 暂无账号日收入"}
+          {info.trafficDays ? ` · 每日阅读 ${info.trafficDays} 天` : ""}
           {info.incomeTotal != null ? ` · 流量主累计广告收入 ¥${info.incomeTotal}` : ""}
         </p>
       ) : null}
