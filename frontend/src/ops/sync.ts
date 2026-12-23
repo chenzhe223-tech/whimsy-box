@@ -4,6 +4,7 @@ import {
   merge,
   type Data,
   type FansDay,
+  type FansLive,
   type Plan,
   type Row,
 } from "./model";
@@ -41,6 +42,7 @@ export type Snapshot = {
   plans?: Plan[];
   daily?: { date: string; account: string; income: number }[];
   fans?: FansDay[];
+  fans_live?: FansLive;
   traffic?: TrafficDay[];
   meta?: {
     counts?: Record<string, number>;
@@ -199,6 +201,28 @@ export function applySnapshot(d: Data, s: Snapshot) {
   if (fans.length && JSON.stringify(fans) !== JSON.stringify(d.fans ?? []))
     fansChanged = true;
   const nextFans = fans.length ? fans : d.fans;
+  // 首页实时总用户数（含当日）：以同步中心为准，缺省保留原值
+  const liveRaw = s.fans_live;
+  const fansLive: FansLive | undefined =
+    liveRaw &&
+    typeof liveRaw.total === "number" &&
+    Number.isFinite(liveRaw.total)
+      ? {
+          ...(liveRaw.date ? { date: liveRaw.date } : {}),
+          ...(liveRaw.captured_at ? { captured_at: liveRaw.captured_at } : {}),
+          total: liveRaw.total,
+          ...(typeof liveRaw.total_delta === "number"
+            ? { total_delta: liveRaw.total_delta }
+            : {}),
+          ...(liveRaw.yesterday ? { yesterday: liveRaw.yesterday } : {}),
+          ...(liveRaw.source ? { source: liveRaw.source } : {}),
+        }
+      : undefined;
+  if (
+    fansLive &&
+    JSON.stringify(fansLive) !== JSON.stringify(d.fansLive ?? null)
+  )
+    fansChanged = true;
 
   let batches = d.batches;
   let trafficChanged = false;
@@ -231,6 +255,7 @@ export function applySnapshot(d: Data, s: Snapshot) {
     plans,
     daily,
     ...(nextFans ? { fans: nextFans } : {}),
+    ...(fansLive ? { fansLive } : {}),
     ...(batches ? { batches } : {}),
   };
   const linked = linkPlans(base);

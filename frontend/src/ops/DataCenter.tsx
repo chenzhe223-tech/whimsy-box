@@ -35,6 +35,14 @@ export function DataSummary({ d }: { d: Data }) {
     .filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && typeof x.total === "number")
     .sort((a, b) => a.date.localeCompare(b.date));
   const fansLast = fansDays.at(-1);
+  const live = d.fansLive;
+  const fansNow =
+    live &&
+    typeof live.total === "number" &&
+    live.date &&
+    (!fansLast || live.date >= fansLast.date)
+      ? live
+      : null;
   const info = syncInfo();
   const at = syncAt();
   const cards: [string, string | null][] = [
@@ -48,7 +56,14 @@ export function DataSummary({ d }: { d: Data }) {
       trafficDays.length ? unit(trafficSum, "人次") : null,
     ],
     ["粉丝数据覆盖", unit(fansDays.length, "天")],
-    ["当前粉丝人数", fansLast ? unit(fansLast.total, "人") : null],
+    [
+      "当前粉丝人数",
+      fansNow
+        ? unit(fansNow.total, "人")
+        : fansLast
+          ? unit(fansLast.total, "人")
+          : null,
+    ],
   ];
   const diff =
     dailySum != null && info.incomeTotal != null
@@ -72,7 +87,8 @@ export function DataSummary({ d }: { d: Data }) {
         {trafficDays.length} 天（{trafficDays[0]?.date ?? "—"} ~{" "}
         {trafficDays[trafficDays.length - 1]?.date ?? "—"}）· 粉丝{" "}
         {fansDays.length} 天（{fansDays[0]?.date ?? "—"} ~{" "}
-        {fansLast?.date ?? "—"}，累计 {fansLast ? unit(fansLast.total, "人") : "—"}）
+        {fansLast?.date ?? "—"}，T+1 累计 {fansLast ? unit(fansLast.total, "人") : "—"}
+        {fansNow ? `；首页实时 ${unit(fansNow.total, "人")}（${fansNow.date}，含当日）` : ""}）
         {info.generatedAt ? ` · 快照生成 ${fmtTime(info.generatedAt)}` : ""}
         {at ? ` · 上次同步 ${fmtTime(at)}` : " · 尚未同步"}
       </p>
@@ -82,7 +98,7 @@ export function DataSummary({ d }: { d: Data }) {
         。
       </p>
       <p>
-        已接入：作品（累计/7天/30天）、账号每日广告收入、流量主收入汇总、每日阅读/分享/收藏/发表（含渠道分项）、每日粉丝增长（新增关注/取消关注/净增/累计关注，全部来源）。待补：广告位分项、对标账号。
+        已接入：作品（累计/7天/30天）、账号每日广告收入、流量主收入汇总、每日阅读/分享/收藏/发表（含渠道分项）、每日粉丝增长（新增关注/取消关注/净增/累计关注，全部来源 T+1）+ 首页实时总用户数（含当日）。待补：广告位分项、对标账号。
       </p>
     </section>
   );

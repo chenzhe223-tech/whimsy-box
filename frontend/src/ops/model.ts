@@ -106,6 +106,20 @@ export type FansDay = {
   net?: number;
   total?: number;
 };
+/** 首页实时总用户数（含当日新增）；fans 是用户分析 T+1 数据（截至昨日） */
+export type FansLive = {
+  date?: string;
+  captured_at?: string;
+  total: number;
+  total_delta?: number | null;
+  yesterday?: {
+    reads?: number | null;
+    share?: number | null;
+    new_fans?: number | null;
+    stat_time?: string | null;
+  };
+  source?: string;
+};
 export type Data = import("./reports").Local & {
   wxTotals?: import("../../bridge/read.js").Summary[];
   tickets?: import("./events").Ticket[];
@@ -114,6 +128,7 @@ export type Data = import("./reports").Local & {
   plans: Plan[];
   daily: { date: string; account: string; income: number }[];
   fans?: FansDay[];
+  fansLive?: FansLive;
   w: number[];
   budget: number;
   target: number;

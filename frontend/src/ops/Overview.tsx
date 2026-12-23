@@ -20,7 +20,7 @@ export function Overview({
   // 只在该项数据不是「昨天」时标注实际日期；口径不同源，各自取各自的最新一天
   const dated = (date: string | null) => (date && date !== y ? `数据至 ${date.slice(5)}` : "");
   const fansSub = k.fansNew != null
-    ? `昨日净增 ${k.fansNew >= 0 ? "+" : ""}${fmt(k.fansNew)} 人`
+    ? `${k.fansLive ? "今日实时 · " : ""}昨日净增 ${k.fansNew >= 0 ? "+" : ""}${fmt(k.fansNew)} 人`
     : dated(k.fansDate);
   const kpi: [string, string | null, string?][] = [
     ["公众号粉丝人数", k.fans == null ? null : fmt(k.fans), fansSub],

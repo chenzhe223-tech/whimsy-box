@@ -79,6 +79,8 @@ export type Kpis = {
   fans: number | null;
   fansDate: string | null;
   fansNew: number | null;
+  /** 当前粉丝数取自首页实时（含当日），否则为 false（用户分析 T+1） */
+  fansLive: boolean;
   reads: number | null;
   share: number | null;
   save: number | null;
@@ -120,6 +122,15 @@ export function kpis(d: Data): Kpis {
     .filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && typeof x.total === "number")
     .sort((a, b) => a.date.localeCompare(b.date));
   const fansDay = fansDays.filter((x) => x.date <= y).at(-1) ?? null;
+  // 当前粉丝数优先用首页实时总用户数（含当日新增）；仅当其日期不早于用户分析最新日
+  const live = d.fansLive;
+  const liveDate =
+    live?.date || (live?.captured_at ? day(Date.parse(live.captured_at)) : null);
+  const useLive = !!(
+    live &&
+    typeof live.total === "number" &&
+    (!fansDay || !liveDate || liveDate >= fansDay.date)
+  );
   const fansNew = fansDay
     ? fansDay.net ??
       (fansDay.new != null
@@ -146,9 +157,10 @@ export function kpis(d: Data): Kpis {
   return {
     yesterday: incomeDay?.income ?? null,
     incomeDate: incomeDay?.date ?? null,
-    fans: fansDay?.total ?? null,
-    fansDate: fansDay?.date ?? null,
+    fans: useLive ? live!.total : fansDay?.total ?? null,
+    fansDate: useLive ? liveDate ?? day() : fansDay?.date ?? null,
     fansNew,
+    fansLive: useLive,
     reads: trafficDay?.traffic?.全部 ?? null,
     share: trafficDay?.share ?? null,
     save: trafficDay?.save ?? null,
