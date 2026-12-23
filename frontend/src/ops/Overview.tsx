@@ -48,6 +48,7 @@ export function Overview({
       <section>
         <div className="orow">
           <h2>本周结论</h2>
+          <button onClick={() => onNav(1, 3)}>下轮选题建议 →</button>
           <button onClick={() => onNav(1, 0)}>看分析 →</button>
         </div>
         {hidden ? (

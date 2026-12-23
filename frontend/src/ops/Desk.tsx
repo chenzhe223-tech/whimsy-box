@@ -19,7 +19,7 @@ const Trends = lazy(() => import("./Trends"));
 const centers = ["总览", "分析", "选题", "数据"];
 const tabs: string[][] = [
   [],
-  ["内容表现", "收入", "结构洞察"],
+  ["内容表现", "收入", "结构洞察", "下轮选题"],
   ["机会池", "今日候选", "可行性评估", "计划与复盘"],
   ["同步与覆盖", "手动补录", "设置与备份"],
 ];
@@ -221,7 +221,7 @@ export default function Desk(props: Props) {
           (hidden ? (
             hiddenBlock
           ) : (
-            <Analysis d={d} save={save} studio={props.studio} tab={tab} />
+            <Analysis d={d} save={save} studio={props.studio} tab={tab} onNav={go} />
           ))}
         {center === 2 &&
           (hidden ? (

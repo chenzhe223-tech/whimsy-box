@@ -238,37 +238,40 @@ export function Importer({ d, save }: { d: Data; save: Save }) {
     </>
   );
 }
+const tableCols: { h: string; num?: boolean }[] = [
+  { h: "作品" },
+  { h: "类型 / 领域" },
+  { h: "日期 / 周期" },
+  { h: "RPM（元/千次阅读）", num: true },
+  { h: "eCPM（元/千次曝光）", num: true },
+  { h: "每小时收入（元）", num: true },
+  { h: "曝光率（%）", num: true },
+  { h: "阅读量（人）", num: true },
+  { h: "广告收入（元）", num: true },
+  { h: "广告曝光（次）", num: true },
+  { h: "新增关注（人）", num: true },
+  { h: "耗时（分钟）", num: true },
+  { h: "分享", num: true },
+  { h: "收藏", num: true },
+  { h: "点赞", num: true },
+  { h: "留言", num: true },
+  { h: "成本（元）", num: true },
+  { h: "广告拉取（次）", num: true },
+  { h: "字数", num: true },
+  { h: "图片数", num: true },
+  { h: "系列" },
+  { h: "编号" },
+];
 function Table({ rows, save }: { rows: Row[]; save?: Save }) {
   return (
     <div className="oscroll">
-      <table>
+      <table className="oleader">
         <thead>
           <tr>
-            {[
-              "作品",
-              "类型 / 领域",
-              "日期 / 周期",
-              "RPM（元/千次阅读）",
-              "eCPM（元/千次曝光）",
-              "每小时收入（元）",
-              "曝光率（%）",
-              "阅读量（人）",
-              "广告收入（元）",
-              "广告曝光（次）",
-              "新增关注（人）",
-              "耗时（分钟）",
-              "分享",
-              "收藏",
-              "点赞",
-              "留言",
-              "成本（元）",
-              "广告拉取（次）",
-              "字数",
-              "图片数",
-              "系列",
-              "编号",
-            ].map((h) => (
-              <th key={h}>{h}</th>
+            {tableCols.map((c) => (
+              <th key={c.h} className={c.num ? "num" : undefined}>
+                {c.h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -276,22 +279,26 @@ function Table({ rows, save }: { rows: Row[]; save?: Save }) {
           {rows.map((r) => (
             <tr key={key(r) + r.period}>
               <td>
-                {r.title}
-                {save && (
-                  <button
-                    onClick={() =>
-                      confirm("删除这条作品快照？") &&
-                      save((d) => ({
-                        ...d,
-                        rows: d.rows.filter(
-                          (x) => key(x) !== key(r) || x.period !== r.period,
-                        ),
-                      }))
-                    }
-                  >
-                    删除
-                  </button>
-                )}
+                <div className="otitle">
+                  <span>{r.title}</span>
+                  {save && (
+                    <button
+                      className="odel"
+                      title="删除这条作品快照"
+                      onClick={() =>
+                        confirm("删除这条作品快照？") &&
+                        save((d) => ({
+                          ...d,
+                          rows: d.rows.filter(
+                            (x) => key(x) !== key(r) || x.period !== r.period,
+                          ),
+                        }))
+                      }
+                    >
+                      删除
+                    </button>
+                  )}
+                </div>
               </td>
               <td>
                 {r.type} · {r.topic}
@@ -306,7 +313,9 @@ function Table({ rows, save }: { rows: Row[]; save?: Save }) {
                 rate([r], 2, 10, 100),
                 ...r.v,
               ].map((x, i) => (
-                <td key={i}>{fmt(x)}</td>
+                <td key={i} className="num">
+                  {fmt(x)}
+                </td>
               ))}
               <td>{r.series}</td>
               <td>{r.id}</td>

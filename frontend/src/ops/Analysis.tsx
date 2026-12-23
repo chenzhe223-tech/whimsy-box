@@ -3,27 +3,36 @@ import { channels, day, fmt, topics, type Data } from "./model";
 import { workProfiles } from "./insights";
 import { Report, type Save } from "./Ledger";
 import { Research, Simulator } from "./Research";
+import { TopicAdvice } from "./AdviceView";
 import { download } from "./vault";
 import type { StudioSeed } from "../components/StudioView";
 
 const Trends = lazy(() => import("./Trends"));
 
-const cols = [
-  "发布日期",
-  "标题",
-  "类型",
-  "领域",
-  "累计阅读（人）",
-  "点赞",
-  "分享",
-  "留言",
-  "7天广告收入（元）",
-  "30天阅读（人）",
-  "30天收藏",
-  "30天新增关注（人）",
-  "RPM（元/千次阅读）",
-  "千读涨粉（人/千读）",
+/** 作品档案列定义：标题列自适应（超长省略），其余列固定宽度，数字右对齐。 */
+const cols: {
+  label: string;
+  unit?: string;
+  num?: boolean;
+  w?: number;
+}[] = [
+  { label: "发布日期", w: 92 },
+  { label: "标题" },
+  { label: "类型", w: 84 },
+  { label: "领域", w: 72 },
+  { label: "累计阅读", unit: "人", num: true, w: 70 },
+  { label: "点赞", num: true, w: 44 },
+  { label: "分享", num: true, w: 44 },
+  { label: "留言", num: true, w: 44 },
+  { label: "7天广告收入", unit: "元", num: true, w: 96 },
+  { label: "30天阅读", unit: "人", num: true, w: 70 },
+  { label: "30天收藏", num: true, w: 66 },
+  { label: "30天新增关注", unit: "人", num: true, w: 94 },
+  { label: "RPM", unit: "元/千次阅读", num: true, w: 78 },
+  { label: "千读涨粉", unit: "人/千读", num: true, w: 72 },
 ];
+const colTitle = (c: (typeof cols)[number]) =>
+  c.unit ? `${c.label}（${c.unit}）` : c.label;
 
 /** 作品档案：每篇作品一行，把累计/7天/30天三种口径并排展示，只读派生。 */
 export function WorkTable({ d }: { d: Data }) {
@@ -50,7 +59,7 @@ export function WorkTable({ d }: { d: Data }) {
   function exportCSV() {
     const esc = (s: string) => '"' + s.replaceAll('"', '""') + '"';
     const lines = [
-      cols.map(esc).join(","),
+      cols.map((c) => esc(colTitle(c))).join(","),
       ...list.map((p) =>
         [
           p.date,
@@ -111,39 +120,50 @@ export function WorkTable({ d }: { d: Data }) {
         <p>暂无作品数据，请先同步或导入。</p>
       ) : (
         <div className="oscroll">
-          <table>
+          <table className="owork">
+            <colgroup>
+              {cols.map((c, i) => (
+                <col key={c.label} style={i === 1 ? undefined : { width: c.w }} />
+              ))}
+            </colgroup>
             <thead>
               <tr>
                 {cols.map((c) => (
-                  <th key={c}>{c}</th>
+                  <th key={c.label} className={c.num ? "num" : undefined}>
+                    {c.label}
+                    {c.unit && <small>{c.unit}</small>}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.date + p.type + p.title}>
-                  <td>{p.date}</td>
+                  <td className="odate">{p.date}</td>
                   <td>
-                    {p.url ? (
-                      <a href={p.url} target="_blank" rel="noreferrer">
-                        {p.title} ↗
-                      </a>
-                    ) : (
-                      p.title
-                    )}
+                    <div className="owt" title={p.title}>
+                      {p.url ? (
+                        <a href={p.url} target="_blank" rel="noreferrer">
+                          {p.title}
+                          <span aria-hidden="true"> ↗</span>
+                        </a>
+                      ) : (
+                        p.title
+                      )}
+                    </div>
                   </td>
                   <td>{p.type}</td>
-                  <td>{p.topic || "—"}</td>
-                  <td>{cell(p.reads)}</td>
-                  <td>{cell(p.like)}</td>
-                  <td>{cell(p.share)}</td>
-                  <td>{cell(p.comment)}</td>
-                  <td>{cell(p.income)}</td>
-                  <td>{cell(p.reads30)}</td>
-                  <td>{cell(p.save30)}</td>
-                  <td>{cell(p.fans30)}</td>
-                  <td>{cell(p.rpm)}</td>
-                  <td>{cell(p.fansPerK)}</td>
+                  <td className="omuted">{p.topic || "—"}</td>
+                  <td className="num">{cell(p.reads)}</td>
+                  <td className="num">{cell(p.like)}</td>
+                  <td className="num">{cell(p.share)}</td>
+                  <td className="num">{cell(p.comment)}</td>
+                  <td className="num">{cell(p.income)}</td>
+                  <td className="num">{cell(p.reads30)}</td>
+                  <td className="num">{cell(p.save30)}</td>
+                  <td className="num">{cell(p.fans30)}</td>
+                  <td className="num">{cell(p.rpm)}</td>
+                  <td className="num">{cell(p.fansPerK)}</td>
                 </tr>
               ))}
             </tbody>
@@ -154,17 +174,19 @@ export function WorkTable({ d }: { d: Data }) {
   );
 }
 
-/** 分析中心：内容表现 / 收入 / 结构洞察 三个 tab。 */
+/** 分析中心：内容表现 / 收入 / 结构洞察 / 下轮选题 四个 tab。 */
 export function Analysis({
   d,
   save,
   studio,
   tab,
+  onNav,
 }: {
   d: Data;
   save: Save;
   studio: (s: StudioSeed) => void;
   tab: number;
+  onNav?: (center: number, tab?: number) => void;
 }) {
   if (tab === 1)
     return (
@@ -176,6 +198,7 @@ export function Analysis({
       </>
     );
   if (tab === 2) return <Research d={d} save={save} studio={studio} />;
+  if (tab === 3) return <TopicAdvice d={d} onNav={onNav} />;
   return (
     <>
       <WorkTable d={d} />
