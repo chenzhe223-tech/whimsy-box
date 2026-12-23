@@ -1,0 +1,10 @@
+name = "meridian-ops-sync"
+main = "src/index.ts"
+compatibility_date = "2025-11-01"
+
+# 部署：在 workers/ops-sync 下执行 npx wrangler deploy
+# 密钥：npx wrangler secret put OPS_WRITE_KEY / OPS_READ_KEY（不写入仓库）
+
+[[kv_namespaces]]
+binding = "OPS"
+id = "05b3be7de15b41f69a725e6186524956"

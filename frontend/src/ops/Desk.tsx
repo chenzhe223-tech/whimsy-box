@@ -51,6 +51,8 @@ import {
 } from "./model";
 import { read, commit, download, backup, restore } from "./vault";
 import { Importer, Report, type Save } from "./Ledger";
+import { OpsSync } from "./OpsSync";
+import { syncUrl, syncAuto, syncOnce } from "./sync";
 import "./desk.css";
 import "./radar.css";
 const nav = [
@@ -81,12 +83,37 @@ export default function Desk(props: Props) {
   const [data, set] = useState<Data>(),
     [note, N] = useState(""),
     [page, P] = useState(0),
-    [hidden, H] = useState(true);
+    [hidden, H] = useState(true),
+    [syncKey, bumpSync] = useState(0);
   useEffect(() => {
     read()
       .then(set)
       .catch(() => N("无法打开本地数据库，请检查浏览器存储权限"));
   }, []);
+  // 同步中心：打开时拉一次，之后每 60 秒 / 窗口聚焦时拉一次；只合并有变化的快照。
+  useEffect(() => {
+    if (!syncUrl() || !syncAuto()) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await syncOnce();
+        if (alive && r.changed) set(await read());
+      } catch {
+        /* 网络异常不打断本地使用，状态见设置页 */
+      }
+    };
+    void tick();
+    const id = setInterval(() => void tick(), 60000);
+    const onFocus = () => void tick();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [syncKey]);
   const save: Save = async (fn, msg = "已保存至本机") => {
     try {
       await commit(fn);
@@ -263,7 +290,7 @@ export default function Desk(props: Props) {
               <Picks {...props} hidden={hidden} d={d} save={save} notify={N} />
             )}
             {page === 3 && <Importer d={d} save={save} />}
-            {page === 4 && <Settings d={d} save={save} notify={N} />}
+            {page === 4 && <Settings d={d} save={save} notify={N} onSync={() => bumpSync((k) => k + 1)} />}
           </>
         )}
       </div>
@@ -845,16 +872,19 @@ function Settings({
   d,
   save,
   notify,
+  onSync,
 }: {
   d: Data;
   save: Save;
   notify: (s: string) => void;
+  onSync: () => void;
 }) {
   const [w, W] = useState(d.w),
     [password, K] = useState(""),
     [target, T] = useState(d.target);
   return (
     <>
+      <OpsSync save={save} notify={notify} onSync={onSync} />
       <section>
         <h2>自定义六维权重</h2>
         <p>
