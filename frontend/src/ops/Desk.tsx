@@ -139,6 +139,16 @@ export default function Desk(props: Props) {
   const sum = (a: { income: number }[]) =>
     a.length ? a.reduce((x, r) => x + r.income, 0) : null;
   const today = sum(month);
+  // 近7天账号广告收入：无逐日阅读量时（只有日收入快照）用它替代千人收入指标，避免收入维度显示为空。
+  const incomeDays = merged.days.filter((x) => x.income != null);
+  const incTail = incomeDays.at(-1)?.date ?? tail;
+  const weekIncome = incomeDays.length
+    ? sum(
+        incomeDays
+          .filter((x) => x.date >= shift(incTail, -6) && x.date <= incTail)
+          .map((x) => ({ income: x.income! })),
+      )
+    : null;
   const stale = !props.last || Date.now() - Date.parse(props.last) > 7200000;
   return (
     <div className={mini ? "ops r3 mini" : "ops r3"}>
@@ -220,7 +230,11 @@ export default function Desk(props: Props) {
                 {[
                   "昨日收入 ¥",
                   "本月已录 ¥",
-                  weekly.matched ? "近7天千人收入 ¥" : "作品阅读 RPM",
+                  weekly.matched
+                    ? "近7天千人收入 ¥"
+                    : weekIncome != null
+                      ? "近7天广告收入 ¥"
+                      : "作品阅读 RPM",
                   "月目标进度",
                 ].map((h, i) => (
                   <div key={h}>
@@ -231,7 +245,12 @@ export default function Desk(props: Props) {
                         : [
                             fmt(sum(yesterday)),
                             fmt(today),
-                            fmt(weekly.rpm ?? rate(latest(d.rows))),
+                            fmt(
+                              weekly.rpm ??
+                                (weekIncome != null
+                                  ? weekIncome
+                                  : rate(latest(d.rows))),
+                            ),
                             today == null
                               ? "—"
                               : fmt((100 * today) / d.target) + "%",

@@ -314,7 +314,13 @@ export function Report({ d, save }: { d: Data; save: Save }) {
   );
   const rows =
     period === "最新" ? latest(all) : all.filter((x) => x.period === period);
-  const income = rows.filter((x) => x.v[1] != null);
+  // 广告收入按后台口径只记在「7天」周期行（发布后 7 日内），累计行 v[1] 为空；
+  // 这里对累计行补取同作品 7天行的收入，避免「作品收入」合计与排行显示为空。
+  const incOf = (r: Row) =>
+    r.v[1] ?? all.find((x) => key(x) === key(r) && x.period === "7天")?.v[1];
+  const income = rows
+    .map(incOf)
+    .filter((v): v is number => v != null);
   const rankings = [
     "作品明细",
     "广告收入",
@@ -339,7 +345,7 @@ export function Report({ d, save }: { d: Data; save: Save }) {
     const rpm = rate([r]);
     return [
       0,
-      r.v[1],
+      incOf(r),
       rpm,
       r.v[3],
       rate([r], 1, 4, 60),
@@ -389,7 +395,7 @@ export function Report({ d, save }: { d: Data; save: Save }) {
                 {fmt(
                   [
                     income.length
-                      ? income.reduce((a, b) => a + Number(b.v[1]), 0)
+                      ? income.reduce((a, b) => a + Number(b), 0)
                       : null,
                     rate(rows),
                     rate(rows, 1, 2),

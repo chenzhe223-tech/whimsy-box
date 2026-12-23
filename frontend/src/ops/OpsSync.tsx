@@ -1,20 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   syncUrl,
   syncAuto,
+  syncMsg,
+  syncAt,
+  syncInfo,
   setSyncUrl,
   setSyncAuto,
   syncOnce,
-  AT_KEY,
-  MSG_KEY,
+  type SyncInfo,
 } from "./sync";
 import type { Save } from "./Ledger";
 
-/** 设置与备份 → 同步中心面板：配置地址、开关自动同步、立即同步。 */
+const fmtTime = (s?: string) =>
+  s && Number.isFinite(Date.parse(s)) ? new Date(s).toLocaleString("zh-CN") : "";
+
+/** 设置与备份 → 同步中心面板：配置地址、开关自动同步、立即同步，并展示同步结果与快照摘要。 */
 export function OpsSync({
   save,
   notify,
-  onSync,
 }: {
   save: Save;
   notify: (s: string) => void;
@@ -23,23 +27,40 @@ export function OpsSync({
   const [url, U] = useState(syncUrl());
   const [auto, A] = useState(syncAuto());
   const [busy, B] = useState(false);
-  const [at, T] = useState(localStorage.getItem(AT_KEY) || "");
-  const [msg, M] = useState(localStorage.getItem(MSG_KEY) || "");
+  const [at, T] = useState(syncAt());
+  const [msg, M] = useState(syncMsg());
+  const [info, I] = useState<SyncInfo>(syncInfo());
 
-  async function now() {
+  // 自动同步（打开页面 / 每 60 秒 / 聚焦）在后台跑，这里定时回读状态，让结果可见。
+  useEffect(() => {
+    const id = setInterval(() => {
+      T(syncAt());
+      M(syncMsg());
+      I(syncInfo());
+    }, 2000);
+    return () => clearInterval(id);
+  }, []);
+
+  async function run(saveFirst: boolean) {
     if (!url.trim()) {
       notify("请先填写同步中心地址");
       return;
     }
     B(true);
     try {
-      setSyncUrl(url);
+      if (saveFirst) {
+        setSyncUrl(url);
+        setSyncAuto(auto);
+      }
       const r = await syncOnce();
-      T(localStorage.getItem(AT_KEY) || "");
-      M(localStorage.getItem(MSG_KEY) || "");
+      T(syncAt());
+      M(syncMsg());
+      I(syncInfo());
       await save(
         (a) => a,
-        r.changed ? `已从同步中心更新 ${r.rows} 条作品快照` : "同步完成，已是最新",
+        r.added + r.updated + r.dailyAdded + r.dailyUpdated > 0
+          ? `同步完成：新增 ${r.added} 条、更新 ${r.updated} 条、日收入 ${r.dailyAdded + r.dailyUpdated} 天`
+          : "同步完成：数据已是最新",
       );
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
@@ -50,12 +71,13 @@ export function OpsSync({
     }
   }
 
+  const failed = msg.startsWith("同步失败");
   return (
     <section>
       <h2>经营数据同步中心</h2>
       <p>
-        填写同步中心地址后，页面打开时与每 60 秒自动拉取最新快照并合并进本机台账（按
-        日期+类型+编号+周期 整行替换，选题与日收入只补缺、不覆盖本地编辑）。地址含读取密钥，只保存在本机浏览器。
+        填写同步中心地址后，页面打开时与每 60 秒自动拉取最新快照并合并进本机台账：作品按
+        日期+类型+编号+周期 整行替换，账号日收入按日期更新，选题只补缺不覆盖本地编辑。地址含读取密钥，只保存在本机浏览器。
       </p>
       <div className="orow">
         <input
@@ -77,24 +99,26 @@ export function OpsSync({
           />{" "}
           自动同步
         </label>
-        <button
-          onClick={() => {
-            setSyncUrl(url);
-            setSyncAuto(auto);
-            notify("同步设置已保存");
-            onSync?.();
-          }}
-        >
-          保存地址
+        <button className="primary" disabled={busy} onClick={() => void run(true)}>
+          {busy ? "同步中…" : "保存并同步"}
         </button>
-        <button className="primary" disabled={busy} onClick={() => void now()}>
-          {busy ? "同步中…" : "立即同步"}
+        <button disabled={busy} onClick={() => void run(false)}>
+          立即同步
         </button>
       </div>
-      <p>
-        {at ? "上次同步 " + new Date(at).toLocaleString("zh-CN") : "尚未同步"}
+      <p style={failed ? { color: "#c0392b" } : undefined}>
+        {at ? "上次同步 " + fmtTime(at) : "尚未同步"}
         {msg ? " · " + msg : ""}
       </p>
+      {info.rows ? (
+        <p>
+          快照生成 {fmtTime(info.generatedAt) || "—"} · 作品 {info.rows} 条
+          {info.dailyDays
+            ? ` · 账号日收入 ${info.dailyDays} 天（合计 ¥${info.dailySum ?? 0}）`
+            : " · 暂无账号日收入"}
+          {info.incomeTotal != null ? ` · 流量主累计广告收入 ¥${info.incomeTotal}` : ""}
+        </p>
+      ) : null}
     </section>
   );
 }

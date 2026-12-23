@@ -1,4 +1,4 @@
-import { merge, type Data, type Plan, type Row } from "./model";
+import { classify, key, merge, type Data, type Plan, type Row } from "./model";
 import { commit } from "./vault";
 
 /**
@@ -10,6 +10,7 @@ export const URL_KEY = "opsSyncUrl";
 export const AUTO_KEY = "opsSyncAuto";
 export const AT_KEY = "opsSyncAt";
 export const MSG_KEY = "opsSyncMsg";
+export const INFO_KEY = "opsSyncInfo";
 
 export type Snapshot = {
   schema: string;
@@ -20,10 +21,44 @@ export type Snapshot = {
   rows?: Row[];
   plans?: Plan[];
   daily?: { date: string; account: string; income: number }[];
+  meta?: {
+    counts?: Record<string, number>;
+    income_summary?: Record<string, unknown>;
+    notes?: string[];
+    [k: string]: unknown;
+  };
+};
+
+export type SyncInfo = {
+  generatedAt?: string;
+  receivedAt?: string;
+  rows?: number;
+  dailyDays?: number;
+  dailySum?: number;
+  incomeTotal?: number | null;
+};
+
+export type SyncResult = {
+  changed: boolean;
+  added: number;
+  updated: number;
+  dailyAdded: number;
+  dailyUpdated: number;
+  rows: number;
+  info: SyncInfo;
 };
 
 export const syncUrl = () => localStorage.getItem(URL_KEY) || "";
 export const syncAuto = () => localStorage.getItem(AUTO_KEY) !== "0";
+export const syncMsg = () => localStorage.getItem(MSG_KEY) || "";
+export const syncAt = () => localStorage.getItem(AT_KEY) || "";
+export const syncInfo = (): SyncInfo => {
+  try {
+    return JSON.parse(localStorage.getItem(INFO_KEY) || "{}") as SyncInfo;
+  } catch {
+    return {};
+  }
+};
 export const setSyncUrl = (u: string) => localStorage.setItem(URL_KEY, u.trim());
 export const setSyncAuto = (on: boolean) =>
   localStorage.setItem(AUTO_KEY, on ? "1" : "0");
@@ -36,6 +71,9 @@ const okRow = (r: Row) =>
   !!r.period &&
   Array.isArray(r.v);
 
+/** 快照里的领域为空时，按工作台同一套标题规则补齐，避免「领域」维度空白。 */
+const withTopic = (r: Row): Row => (r.topic ? r : { ...r, topic: classify(r.title) });
+
 export async function fetchSnapshot(url: string): Promise<Snapshot> {
   const res = await fetch(url, { cache: "no-store" });
   if (res.status === 401) throw Error("同步密钥无效");
@@ -46,47 +84,133 @@ export async function fetchSnapshot(url: string): Promise<Snapshot> {
   return s;
 }
 
-/** 把快照合并进本机数据：rows 按 (date,type,id|title,period) 整行替换；plans/daily 只补缺不覆盖本地编辑。 */
+/**
+ * 把快照合并进本机数据：
+ * - rows 按 (date,type,id|title,period) 整行替换；同时统计新增 / 更新条数，便于界面给出明确反馈；
+ * - plans 只补缺，不覆盖本地编辑；
+ * - daily（账号日收入）以同步中心为准按 date+account 更新，后台收入会随时间增长，不能只补缺。
+ */
 export function applySnapshot(d: Data, s: Snapshot) {
-  const rows = (s.rows || []).filter(okRow);
+  const rows = (s.rows || []).filter(okRow).map(withTopic);
+  const before = new Map(
+    d.rows.map((r) => [key(r) + "|" + r.period, JSON.stringify(r)]),
+  );
+  let added = 0;
+  let updated = 0;
+  for (const r of rows) {
+    const k = key(r) + "|" + r.period;
+    if (!before.has(k)) added++;
+    else if (before.get(k) !== JSON.stringify(r)) updated++;
+  }
   const merged = merge(d.rows, rows);
+
   const plans = [...d.plans];
   for (const p of s.plans || []) {
     if (p?.key && p?.type && !plans.some((x) => x.key === p.key && x.type === p.type))
       plans.push(p);
   }
+
   const daily = [...d.daily];
+  let dailyAdded = 0;
+  let dailyUpdated = 0;
   for (const x of s.daily || []) {
     if (
-      x?.date &&
-      x?.account &&
-      typeof x.income === "number" &&
-      !daily.some((y) => y.date === x.date && y.account === x.account)
+      !(
+        x?.date &&
+        x?.account &&
+        typeof x.income === "number" &&
+        Number.isFinite(x.income)
+      )
     )
-      daily.push(x);
+      continue;
+    const i = daily.findIndex((y) => y.date === x.date && y.account === x.account);
+    if (i < 0) {
+      daily.push({ date: x.date, account: x.account, income: x.income });
+      dailyAdded++;
+    } else if (daily[i].income !== x.income) {
+      daily[i] = { date: x.date, account: x.account, income: x.income };
+      dailyUpdated++;
+    }
   }
+
   const changed =
-    JSON.stringify(merged) !== JSON.stringify(d.rows) ||
+    merged.length !== d.rows.length ||
+    added + updated > 0 ||
     plans.length !== d.plans.length ||
-    daily.length !== d.daily.length;
-  return { data: { ...d, rows: merged, plans, daily }, changed };
+    dailyAdded + dailyUpdated > 0;
+  return {
+    data: { ...d, rows: merged, plans, daily },
+    changed,
+    added,
+    updated,
+    dailyAdded,
+    dailyUpdated,
+  };
 }
 
-/** 拉一次快照并落库；返回是否有变化。 */
-export async function syncOnce() {
-  const url = syncUrl();
-  if (!url) throw Error("未配置同步中心地址");
-  const s = await fetchSnapshot(url);
-  let changed = false;
-  await commit((cur) => {
-    const r = applySnapshot(cur, s);
-    changed = r.changed;
-    return r.data;
+let inflight: Promise<SyncResult> | null = null;
+
+/** 拉一次快照并落库；并发调用复用同一个请求，避免自动同步与手动同步互相抢先。 */
+export function syncOnce(): Promise<SyncResult> {
+  if (inflight) return inflight;
+  inflight = (async () => {
+    const url = syncUrl();
+    if (!url) throw Error("未配置同步中心地址");
+    let s: Snapshot;
+    try {
+      s = await fetchSnapshot(url);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      localStorage.setItem(MSG_KEY, "同步失败：" + m);
+      throw e;
+    }
+    let r = { changed: false, added: 0, updated: 0, dailyAdded: 0, dailyUpdated: 0 };
+    await commit((cur) => {
+      const x = applySnapshot(cur, s);
+      r = {
+        changed: x.changed,
+        added: x.added,
+        updated: x.updated,
+        dailyAdded: x.dailyAdded,
+        dailyUpdated: x.dailyUpdated,
+      };
+      return x.data;
+    });
+    const daily = s.daily || [];
+    const info: SyncInfo = {
+      generatedAt: s.generated_at || "",
+      receivedAt: s.received_at || "",
+      rows: s.rows?.length ?? 0,
+      dailyDays: daily.length,
+      dailySum:
+        Math.round(daily.reduce((a, x) => a + (Number(x.income) || 0), 0) * 100) / 100,
+      incomeTotal:
+        typeof s.meta?.income_summary?.total_income === "number"
+          ? (s.meta.income_summary.total_income as number)
+          : null,
+    };
+    const parts: string[] = [];
+    if (r.added) parts.push("新增 " + r.added + " 条");
+    if (r.updated) parts.push("更新 " + r.updated + " 条");
+    if (r.dailyAdded + r.dailyUpdated)
+      parts.push("日收入 " + (r.dailyAdded + r.dailyUpdated) + " 天");
+    const msg = parts.length
+      ? "已从同步中心同步：" + parts.join("、")
+      : "同步完成，已是最新";
+    localStorage.setItem(AT_KEY, new Date().toISOString());
+    localStorage.setItem(MSG_KEY, msg);
+    localStorage.setItem(INFO_KEY, JSON.stringify(info));
+    return {
+      changed: r.changed,
+      added: r.added,
+      updated: r.updated,
+      dailyAdded: r.dailyAdded,
+      dailyUpdated: r.dailyUpdated,
+      rows: s.rows?.length ?? 0,
+      info,
+    };
+  })();
+  return inflight.finally(() => {
+    inflight = null;
   });
-  localStorage.setItem(AT_KEY, new Date().toISOString());
-  localStorage.setItem(
-    MSG_KEY,
-    changed ? `已同步 ${s.rows?.length ?? 0} 条作品快照` : "已是最新",
-  );
-  return { changed, rows: s.rows?.length ?? 0 };
 }
