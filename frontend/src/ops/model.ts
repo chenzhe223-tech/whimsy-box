@@ -85,6 +85,18 @@ export type Plan = {
   link: string;
   review: string;
   angle: string;
+  /** 选题编号 T-YYYYMMDD-NN，创建时生成，贯穿评估 → 发布 → 复盘 */
+  tid?: string;
+  /** 创建时的评估快照：总分、结论、六维分、预估收入区间（元） */
+  score?: number;
+  verdict?: string;
+  dims?: (number | null)[];
+  estLow?: number | null;
+  estHigh?: number | null;
+  heat?: number | null;
+  /** 发布回填：作品 id（rows.id）与发布日期 */
+  msgid?: string;
+  publishedAt?: string;
 };
 export type Data = import("./reports").Local & {
   wxTotals?: import("../../bridge/read.js").Summary[];

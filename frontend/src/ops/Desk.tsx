@@ -20,7 +20,7 @@ const centers = ["总览", "分析", "选题", "数据"];
 const tabs: string[][] = [
   [],
   ["内容表现", "收入", "结构洞察"],
-  ["机会池", "评估与计划", "内容资产"],
+  ["机会池", "今日候选", "可行性评估", "计划与复盘"],
   ["同步与覆盖", "手动补录", "设置与备份"],
 ];
 const icons = [LayoutDashboard, ChartColumn, BookOpen, Database];
@@ -40,13 +40,15 @@ import {
   classify,
   fmt,
   type Data,
-  type Plan,
 } from "./model";
 import { read, commit, download, backup, restore } from "./vault";
 import { Importer, type Save } from "./Ledger";
 import { Overview } from "./Overview";
 import { Analysis } from "./Analysis";
 import { DataSync } from "./DataCenter";
+import { TopicEval } from "./TopicEval";
+import { Plans } from "./Plans";
+import { evaluateTopic, nextTid } from "./topic";
 import { syncUrl, syncAuto, syncOnce } from "./sync";
 import "./desk.css";
 import "./radar.css";
@@ -236,8 +238,10 @@ export default function Desk(props: Props) {
             />
           ) : tab === 1 ? (
             <Picks {...props} hidden={hidden} d={d} save={save} notify={N} />
+          ) : tab === 2 ? (
+            <TopicEval d={d} save={save} notify={N} items={props.items} />
           ) : (
-            <Assets d={d} save={save} />
+            <Plans d={d} save={save} />
           ))}
         {center === 3 &&
           (hidden ? (
@@ -363,6 +367,9 @@ function Picks({
   const x =
     (more ? ranked : ranked.slice(0, 5)).find((r) => r.id === selected) ||
     ranked[0];
+  const ev = x
+    ? evaluateTopic({ title: x.item.title, topic: x.topic, type }, d)
+    : null;
   const limit = more ? ranked : ranked.slice(0, 5);
   const target = go.length
     ? go.map((i) => goals[i]).join("＋")
@@ -615,6 +622,17 @@ function Picks({
                 )}
               </details>
             )}
+            {ev && (
+              <p>
+                可行性 <b>{ev.score}</b> 分 · {ev.verdict.level}
+                {ev.est
+                  ? ` · 预估 7 天收入 ¥${fmt(ev.est.low)}–${fmt(ev.est.high)}`
+                  : " · 收入样本不足，不预估"}{" "}
+                <small>
+                  （同领域·同形式 {ev.dims[0].sample} 篇样本；详见「可行性评估」）
+                </small>
+              </p>
+            )}
             <details>
               <summary>查看六维参考</summary>
               <div className="obars">
@@ -703,13 +721,15 @@ function Picks({
                 disabled={d.plans.some(
                   (p) => p.key === x.id && p.type === type,
                 )}
-                onClick={() =>
-                  save(
+                onClick={() => {
+                  const tid = nextTid(d.plans);
+                  void save(
                     (a) => ({
                       ...a,
                       plans: [
                         {
                           key: x.id,
+                          tid,
                           type,
                           title: pick.title,
                           url: pick.source || "",
@@ -719,15 +739,20 @@ function Picks({
                           link: "",
                           review: "",
                           series: "",
+                          score: ev?.score,
+                          verdict: ev?.verdict.level,
+                          dims: ev?.dims.map((k) => k.score),
+                          estLow: ev?.est ? ev.est.low : null,
+                          estHigh: ev?.est ? ev.est.high : null,
                         },
                         ...a.plans,
                       ],
                     }),
-                    "已加入内容资产",
-                  )
-                }
+                    "已加入计划与复盘 " + tid,
+                  );
+                }}
               >
-                存入内容资产
+                存入计划与复盘
               </button>
               <button
                 onClick={() =>
@@ -750,80 +775,6 @@ function Picks({
           </section>
         </div>
       )}
-    </>
-  );
-}
-function Assets({ d, save }: { d: Data; save: Save }) {
-  const [filter, F] = useState("");
-  return (
-    <>
-      <section>
-        <h2>系列与进度 · {d.plans.length}</h2>
-        <input
-          value={filter}
-          onChange={(e) => F(e.target.value)}
-          placeholder="按标题、系列或进度查找"
-        />
-        <p>
-          从今日工作台存入选题。用编号关联作品数据，设置复盘日期后，到期会在这里提示。
-        </p>
-      </section>
-      {d.plans
-        .filter((p) => [p.title, p.series, p.stage].join(" ").includes(filter))
-        .sort((a, b) => (a.review || "z").localeCompare(b.review || "z"))
-        .map((p) => (
-          <section key={p.key + p.type + p.stage}>
-            <h3>
-              {p.review && p.review <= day() && p.stage !== stages[7]
-                ? "待复盘 · "
-                : ""}
-              {p.title}
-            </h3>
-            <p>
-              {p.type} · {p.topic} · 编号 {p.key}
-            </p>
-            <p>{p.angle}</p>
-            <form
-              className="orow"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = Object.fromEntries(
-                  new FormData(e.currentTarget),
-                ) as Partial<Plan>;
-                void save((a) => ({
-                  ...a,
-                  plans: a.plans.map((q) =>
-                    q.key === p.key && p.type === q.type ? { ...q, ...f } : q,
-                  ),
-                }));
-              }}
-            >
-              <select name="stage" defaultValue={p.stage}>
-                {stages.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              <input
-                name="series"
-                defaultValue={p.series}
-                placeholder="系列名"
-              />
-              <input
-                name="link"
-                type="url"
-                defaultValue={p.link}
-                placeholder="发布链接"
-              />
-              <input name="review" type="date" defaultValue={p.review} />
-              <button>保存进度</button>
-              {safe(p.link) && (
-                <a href={p.link} target="_blank" rel="noreferrer">
-                  已发布 ↗
-                </a>
-              )}
-            </form>
-          </section>
-        ))}
     </>
   );
 }

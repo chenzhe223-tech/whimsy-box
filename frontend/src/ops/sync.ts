@@ -1,6 +1,7 @@
 import { classify, key, merge, type Data, type Plan, type Row } from "./model";
 import type { Batch } from "./reports";
 import { commit } from "./vault";
+import { linkPlans } from "./topic";
 
 /**
  * 经营数据同步中心客户端。
@@ -190,14 +191,18 @@ export function applySnapshot(d: Data, s: Snapshot) {
     else batches[i] = next;
   }
 
+  // 同步回来的作品自动回填选题档案（链接/编号/发布日期），发布满 7 天进入复盘中
+  const base = { ...d, rows: merged, plans, daily, ...(batches ? { batches } : {}) };
+  const linked = linkPlans(base);
   const changed =
     merged.length !== d.rows.length ||
     added + updated > 0 ||
     plans.length !== d.plans.length ||
     dailyAdded + dailyUpdated > 0 ||
-    trafficChanged;
+    trafficChanged ||
+    linked.changed;
   return {
-    data: { ...d, rows: merged, plans, daily, ...(batches ? { batches } : {}) },
+    data: { ...base, plans: linked.plans },
     changed,
     added,
     updated,

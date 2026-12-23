@@ -1,8 +1,9 @@
-import { day, fmt, type Data, type Row } from "./model";
+import { classify, day, fmt, type Data, type Row } from "./model";
 import { aggregate, shift } from "./reports";
 
 /** 作品档案：把同一篇作品的「累计 / 7天 / 30天」三行拼成一行，只读派生，不改存储。 */
 export type WorkProfile = {
+  id: string;
   date: string;
   title: string;
   type: string;
@@ -45,10 +46,11 @@ export function workProfiles(d: Data): WorkProfile[] {
     const save30 = num(p30?.v[6]);
     const fans30 = num(p30?.v[3]);
     out.push({
+      id: base.id,
       date: base.date,
       title: base.title,
       type: base.type,
-      topic: base.topic,
+      topic: base.topic || classify(base.title),
       series: base.series,
       url: base.url,
       reads: num(base.v[0]),

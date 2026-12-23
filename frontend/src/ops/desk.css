@@ -372,3 +372,44 @@
   padding: 2px 8px;
   flex: none;
 }
+.ops .overdict {
+  font-size: 15px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.ops .overdict.v0 {
+  background: color-mix(in srgb, #1a9c62 14%, transparent);
+  color: #1a9c62;
+}
+.ops .overdict.v2 {
+  background: color-mix(in srgb, #c77a00 14%, transparent);
+  color: #c77a00;
+}
+.ops .overdict.v3 {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.ops .otid {
+  font-style: normal;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+.ops .oreview {
+  border-left: 3px solid #2955d7;
+  background: var(--surface-subtle);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.ops .oreview p {
+  margin: 4px 0;
+}
