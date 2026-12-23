@@ -85,6 +85,40 @@ export type Plan = {
   link: string;
   review: string;
   angle: string;
+  /** 选题编号 T-YYYYMMDD-NN，创建时生成，贯穿评估 → 发布 → 复盘 */
+  tid?: string;
+  /** 创建时的评估快照：总分、结论、六维分、预估收入区间（元） */
+  score?: number;
+  verdict?: string;
+  dims?: (number | null)[];
+  estLow?: number | null;
+  estHigh?: number | null;
+  heat?: number | null;
+  /** 发布回填：作品 id（rows.id）与发布日期 */
+  msgid?: string;
+  publishedAt?: string;
+};
+/** 公众号粉丝日数据（用户分析「用户增长」，全部来源）：new=新增关注，cancel=取消关注，net=净增，total=累计关注 */
+export type FansDay = {
+  date: string;
+  new?: number;
+  cancel?: number;
+  net?: number;
+  total?: number;
+};
+/** 首页实时总用户数（含当日新增）；fans 是用户分析 T+1 数据（截至昨日） */
+export type FansLive = {
+  date?: string;
+  captured_at?: string;
+  total: number;
+  total_delta?: number | null;
+  yesterday?: {
+    reads?: number | null;
+    share?: number | null;
+    new_fans?: number | null;
+    stat_time?: string | null;
+  };
+  source?: string;
 };
 export type Data = import("./reports").Local & {
   wxTotals?: import("../../bridge/read.js").Summary[];
@@ -93,6 +127,8 @@ export type Data = import("./reports").Local & {
   rows: Row[];
   plans: Plan[];
   daily: { date: string; account: string; income: number }[];
+  fans?: FansDay[];
+  fansLive?: FansLive;
   w: number[];
   budget: number;
   target: number;
@@ -101,6 +137,7 @@ export const initial: Data = {
   rows: [],
   plans: [],
   daily: [],
+  fans: [],
   w: weights,
   budget: 60,
   target: 300,
@@ -250,6 +287,21 @@ export function rate(rows: Row[], i = 1, j = 0, k = 1000) {
 }
 export const fmt = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+/** 金额：符号放在数值前，标签不再带 ¥ */
+export const yuan = (n: number | null | undefined) =>
+  n == null ? "—" : "¥" + fmt(n);
+/** 带单位数值：数值与单位之间留一个空格 */
+export const unit = (n: number | null | undefined, u: string) =>
+  n == null ? "—" : fmt(n) + " " + u;
+export const fmtPct = (n: number | null | undefined) =>
+  n == null ? "—" : fmt(n) + "%";
+/** 北京时间 YYYY-MM-DD HH:mm，与 day() 的时区口径一致 */
+export function fmtTime(s?: string) {
+  if (!s) return "";
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return "";
+  return new Date(t + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+}
 export function rank(
   title: string,
   base: number[],

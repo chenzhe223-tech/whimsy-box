@@ -2,13 +2,14 @@ import { useState } from "react";
 import {
   day,
   headers,
-  fields,
   channels,
   windows,
   parseCSV,
   parseRows,
   merge,
   fmt,
+  unit,
+  yuan,
   rate,
   latest,
   key,
@@ -133,7 +134,7 @@ export function Importer({ d, save }: { d: Data; save: Save }) {
         </details>
         <p>
           类型限 {channels.join(" / ")}。周期限 {windows.join(" / ")}
-          。领域建议使用 {topics.join("、")}。编号可从内容资产复制。
+          。领域建议使用 {topics.join("、")}。编号可从「计划与复盘」复制。
         </p>
         {error && <p role="alert">{error}</p>}
         {!!draft.length && (
@@ -237,25 +238,40 @@ export function Importer({ d, save }: { d: Data; save: Save }) {
     </>
   );
 }
+const tableCols: { h: string; num?: boolean }[] = [
+  { h: "作品" },
+  { h: "类型 / 领域" },
+  { h: "日期 / 周期" },
+  { h: "RPM（元/千次阅读）", num: true },
+  { h: "eCPM（元/千次曝光）", num: true },
+  { h: "每小时收入（元）", num: true },
+  { h: "曝光率（%）", num: true },
+  { h: "阅读量（人）", num: true },
+  { h: "广告收入（元）", num: true },
+  { h: "广告曝光（次）", num: true },
+  { h: "新增关注（人）", num: true },
+  { h: "耗时（分钟）", num: true },
+  { h: "分享", num: true },
+  { h: "收藏", num: true },
+  { h: "点赞", num: true },
+  { h: "留言", num: true },
+  { h: "成本（元）", num: true },
+  { h: "广告拉取（次）", num: true },
+  { h: "字数", num: true },
+  { h: "图片数", num: true },
+  { h: "系列" },
+  { h: "编号" },
+];
 function Table({ rows, save }: { rows: Row[]; save?: Save }) {
   return (
     <div className="oscroll">
-      <table>
+      <table className="oleader">
         <thead>
           <tr>
-            {[
-              "作品",
-              "类型 / 领域",
-              "日期 / 周期",
-              "RPM",
-              "eCPM",
-              "元/小时",
-              "曝光率%",
-              ...fields,
-              "系列",
-              "编号",
-            ].map((h) => (
-              <th key={h}>{h}</th>
+            {tableCols.map((c) => (
+              <th key={c.h} className={c.num ? "num" : undefined}>
+                {c.h}
+              </th>
             ))}
           </tr>
         </thead>
@@ -263,22 +279,26 @@ function Table({ rows, save }: { rows: Row[]; save?: Save }) {
           {rows.map((r) => (
             <tr key={key(r) + r.period}>
               <td>
-                {r.title}
-                {save && (
-                  <button
-                    onClick={() =>
-                      confirm("删除这条作品快照？") &&
-                      save((d) => ({
-                        ...d,
-                        rows: d.rows.filter(
-                          (x) => key(x) !== key(r) || x.period !== r.period,
-                        ),
-                      }))
-                    }
-                  >
-                    删除
-                  </button>
-                )}
+                <div className="otitle">
+                  <span>{r.title}</span>
+                  {save && (
+                    <button
+                      className="odel"
+                      title="删除这条作品快照"
+                      onClick={() =>
+                        confirm("删除这条作品快照？") &&
+                        save((d) => ({
+                          ...d,
+                          rows: d.rows.filter(
+                            (x) => key(x) !== key(r) || x.period !== r.period,
+                          ),
+                        }))
+                      }
+                    >
+                      删除
+                    </button>
+                  )}
+                </div>
               </td>
               <td>
                 {r.type} · {r.topic}
@@ -293,7 +313,9 @@ function Table({ rows, save }: { rows: Row[]; save?: Save }) {
                 rate([r], 2, 10, 100),
                 ...r.v,
               ].map((x, i) => (
-                <td key={i}>{fmt(x)}</td>
+                <td key={i} className="num">
+                  {fmt(x)}
+                </td>
               ))}
               <td>{r.series}</td>
               <td>{r.id}</td>
@@ -314,7 +336,13 @@ export function Report({ d, save }: { d: Data; save: Save }) {
   );
   const rows =
     period === "最新" ? latest(all) : all.filter((x) => x.period === period);
-  const income = rows.filter((x) => x.v[1] != null);
+  // 广告收入按后台口径只记在「7天」周期行（发布后 7 日内），累计行 v[1] 为空；
+  // 这里对累计行补取同作品 7天行的收入，避免「作品收入」合计与排行显示为空。
+  const incOf = (r: Row) =>
+    r.v[1] ?? all.find((x) => key(x) === key(r) && x.period === "7天")?.v[1];
+  const income = rows
+    .map(incOf)
+    .filter((v): v is number => v != null);
   const rankings = [
     "作品明细",
     "广告收入",
@@ -339,7 +367,7 @@ export function Report({ d, save }: { d: Data; save: Save }) {
     const rpm = rate([r]);
     return [
       0,
-      r.v[1],
+      incOf(r),
       rpm,
       r.v[3],
       rate([r], 1, 4, 60),
@@ -379,29 +407,33 @@ export function Report({ d, save }: { d: Data; save: Save }) {
           </label>
         </div>
         <p>
-          最新按累计、30天、7天、24小时顺序取首个可用周期。比率只计算分子和正分母齐全的记录。建议同渠道、同周期比较。
+          最新按累计、30天、7天、24小时顺序取首个可用周期。比率只计算分子和正分母齐全的记录。建议同渠道、同周期比较。作品收入只汇总已返回 7 天广告收入的作品（当前 {income.length} 篇），与账号日收入（含全部作品与长尾）不是同一口径，不要直接对比。
         </p>
         <div className="okpi">
-          {["作品收入 ¥", "阅读 RPM", "广告 eCPM", "千读涨粉"].map((h, i) => (
+          {(
+            [
+              [
+                "作品 7 天收入合计",
+                income.length
+                  ? yuan(income.reduce((a, b) => a + Number(b), 0))
+                  : null,
+              ],
+              ["阅读 RPM", rate(rows) == null ? null : yuan(rate(rows))],
+              ["广告 eCPM", rate(rows, 1, 2) == null ? null : yuan(rate(rows, 1, 2))],
+              [
+                "千读涨粉",
+                rate(rows, 3) == null ? null : unit(rate(rows, 3), "人/千读"),
+              ],
+            ] as [string, string | null][]
+          ).map(([h, v]) => (
             <div key={h}>
               {h}
-              <b>
-                {fmt(
-                  [
-                    income.length
-                      ? income.reduce((a, b) => a + Number(b.v[1]), 0)
-                      : null,
-                    rate(rows),
-                    rate(rows, 1, 2),
-                    rate(rows, 3),
-                  ][i],
-                )}
-              </b>
+              <b>{v ?? "—"}</b>
             </div>
           ))}
         </div>
         {!rows.length ? (
-          <p>当前范围没有作品。请在「数据录入」添加微信数据。</p>
+          <p>当前范围没有作品。请在「数据 → 手动补录」添加微信数据。</p>
         ) : (
           <div className="oscroll">
             <table>

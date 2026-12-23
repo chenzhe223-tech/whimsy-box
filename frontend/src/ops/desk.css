@@ -112,8 +112,15 @@
 .ops .osummary b {
   color: white;
 }
-.ops .osummary .okpi div:nth-child(2) b {
+.ops .osummary .okpi div:nth-child(4) b {
   color: #ffda94;
+}
+.ops .osummary .okpi small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #9fb9e6;
+  font-variant-numeric: tabular-nums;
 }
 .ops .onote {
   color: var(--accent);
@@ -345,4 +352,294 @@
   .ops-top .brand-sub {
     display: none;
   }
+}
+.ops .oinsight {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ops .oinsight li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.ops .oinsight em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(41, 85, 215, 0.08);
+  border-radius: 6px;
+  padding: 2px 8px;
+  flex: none;
+}
+.ops .overdict {
+  font-size: 15px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.ops .overdict.v0 {
+  background: color-mix(in srgb, #1a9c62 14%, transparent);
+  color: #1a9c62;
+}
+.ops .overdict.v2 {
+  background: color-mix(in srgb, #c77a00 14%, transparent);
+  color: #c77a00;
+}
+.ops .overdict.v3 {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.ops .otid {
+  font-style: normal;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+.ops .oreview {
+  border-left: 3px solid #2955d7;
+  background: var(--surface-subtle);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.ops .oreview p {
+  margin: 4px 0;
+}
+
+/* 表格通用：数字列右对齐 + 等宽数字；表头保持单行、底部对齐 */
+.ops th.num,
+.ops td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ops th {
+  vertical-align: bottom;
+  line-height: 1.4;
+}
+
+/* 作品档案表：标题列自适应省略，其余列固定宽度 */
+.ops table.owork {
+  width: 100%;
+}
+.ops table.owork th small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+.ops table.owork th,
+.ops table.owork td {
+  padding: 9px 7px;
+}
+.ops table.owork td {
+  vertical-align: middle;
+}
+.ops table.owork td:first-child {
+  min-width: 0;
+  max-width: none;
+  white-space: nowrap;
+  width: 94px;
+}
+.ops .odate {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ops .omuted {
+  color: var(--ink-muted);
+}
+.ops .owt {
+  max-width: 236px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ops .owt a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.ops .owt a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.ops .owt a span {
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+/* 作品榜单表：标题与删除按钮同处首列，删除改为小号弱按钮 */
+.ops table.oleader td {
+  vertical-align: middle;
+}
+.ops table.oleader td:first-child {
+  min-width: 240px;
+  max-width: 300px;
+  width: 280px;
+}
+.ops .otitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ops .otitle > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.5;
+}
+.ops .odel {
+  flex: none;
+  min-height: 0;
+  height: auto;
+  padding: 1px 7px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  background: transparent;
+  border-color: var(--border);
+}
+.ops .odel:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+}
+
+/* 分析 → 下轮选题建议 */
+.ops .oadvhead {
+  margin: 12px 0 14px;
+  padding: 12px 14px;
+  border-left: 3px solid #2955d7;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.65;
+}
+.oadvlist {
+  display: grid;
+  gap: 12px;
+}
+.oadv {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: var(--surface);
+  min-width: 0;
+}
+.oadv-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.oadv-top b {
+  font-size: 16px;
+}
+.oadv-top small {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+.ops .olv {
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 1px 9px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.olv.lv-a {
+  background: color-mix(in srgb, #1a9c62 14%, transparent);
+  color: #1a9c62;
+}
+.olv.lv-b {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.olv.lv-c {
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+}
+.olv.lv-d {
+  background: color-mix(in srgb, #c77a00 14%, transparent);
+  color: #c77a00;
+}
+.olv.lv-e {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.oscore {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.oscore strong {
+  font-size: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+.oadv-kpi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px 14px;
+  margin: 12px 0 10px;
+}
+.oadv-kpi div {
+  min-width: 0;
+}
+.oadv-kpi dt {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.oadv-kpi dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.oadv-kpi dd small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.ops .oadv-text {
+  margin: 6px 0 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.ops .oadv-tops {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+.ops table.opattern td:first-child {
+  min-width: 72px;
+  max-width: none;
+  width: 84px;
+}
+.ops table.opattern td.otext {
+  white-space: normal;
+  min-width: 260px;
+  max-width: 420px;
+  line-height: 1.6;
 }
