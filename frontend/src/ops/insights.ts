@@ -75,6 +75,14 @@ export function workProfiles(d: Data): WorkProfile[] {
 
 export type Kpis = {
   yesterday: number | null;
+  incomeDate: string | null;
+  fans: number | null;
+  fansDate: string | null;
+  fansNew: number | null;
+  reads: number | null;
+  share: number | null;
+  save: number | null;
+  trafficDate: string | null;
   month: number | null;
   monthDays: number;
   week: number | null;
@@ -102,7 +110,22 @@ export function kpis(d: Data): Kpis {
   };
   const monthKey = day().slice(0, 7);
   const month = days.filter((x) => x.date.startsWith(monthKey));
-  const yesterday = days.find((x) => x.date === day(Date.now() - 86400000));
+  const y = day(Date.now() - 86400000);
+  // 「昨日」取不晚于昨天的最近一天有数日期，缺数时显示实际日期，不补 0、不估算
+  const incomeDay = days.filter((x) => x.income != null && x.date <= y).at(-1);
+  const trafficDay = merged.days
+    .filter((x) => x.date <= y && x.traffic?.全部 != null)
+    .at(-1);
+  const fansDays = (d.fans ?? [])
+    .filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date) && typeof x.total === "number")
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const fansDay = fansDays.filter((x) => x.date <= y).at(-1) ?? null;
+  const fansNew = fansDay
+    ? fansDay.net ??
+      (fansDay.new != null
+        ? fansDay.new - (fansDay.cancel ?? 0)
+        : null)
+    : null;
   const week = days.filter((x) => x.date >= shift(tail, -6) && x.date <= tail);
   const prev = days.filter((x) => x.date >= shift(tail, -13) && x.date <= shift(tail, -7));
   const w = sum(week);
@@ -121,7 +144,15 @@ export function kpis(d: Data): Kpis {
       ? round2((1000 * rpmIncome) / rpmReads)
       : null;
   return {
-    yesterday: yesterday?.income ?? null,
+    yesterday: incomeDay?.income ?? null,
+    incomeDate: incomeDay?.date ?? null,
+    fans: fansDay?.total ?? null,
+    fansDate: fansDay?.date ?? null,
+    fansNew,
+    reads: trafficDay?.traffic?.全部 ?? null,
+    share: trafficDay?.share ?? null,
+    save: trafficDay?.save ?? null,
+    trafficDate: trafficDay?.date ?? null,
     month: m,
     monthDays: month.length,
     week: w,

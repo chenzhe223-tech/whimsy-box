@@ -1,4 +1,12 @@
-import { classify, key, merge, type Data, type Plan, type Row } from "./model";
+import {
+  classify,
+  key,
+  merge,
+  type Data,
+  type FansDay,
+  type Plan,
+  type Row,
+} from "./model";
 import type { Batch } from "./reports";
 import { commit } from "./vault";
 import { linkPlans } from "./topic";
@@ -32,6 +40,7 @@ export type Snapshot = {
   rows?: Row[];
   plans?: Plan[];
   daily?: { date: string; account: string; income: number }[];
+  fans?: FansDay[];
   traffic?: TrafficDay[];
   meta?: {
     counts?: Record<string, number>;
@@ -47,6 +56,7 @@ export type SyncInfo = {
   rows?: number;
   dailyDays?: number;
   dailySum?: number;
+  fansDays?: number;
   trafficDays?: number;
   incomeTotal?: number | null;
 };
@@ -57,6 +67,7 @@ export type SyncResult = {
   updated: number;
   dailyAdded: number;
   dailyUpdated: number;
+  fansChanged: boolean;
   trafficChanged: boolean;
   rows: number;
   info: SyncInfo;
@@ -167,6 +178,28 @@ export function applySnapshot(d: Data, s: Snapshot) {
       ...(typeof x.save === "number" ? { save: x.save } : {}),
       ...(typeof x.posts === "number" ? { posts: x.posts } : {}),
     }));
+  // 粉丝日数据（用户分析·用户增长）：整段以同步中心为准替换，缺失不估算。
+  const fans = (s.fans || [])
+    .filter(
+      (x) =>
+        x &&
+        /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || "")) &&
+        typeof x.total === "number" &&
+        Number.isFinite(x.total),
+    )
+    .map((x) => ({
+      date: x.date,
+      ...(typeof x.new === "number" ? { new: x.new } : {}),
+      ...(typeof x.cancel === "number" ? { cancel: x.cancel } : {}),
+      ...(typeof x.net === "number" ? { net: x.net } : {}),
+      total: x.total,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let fansChanged = false;
+  if (fans.length && JSON.stringify(fans) !== JSON.stringify(d.fans ?? []))
+    fansChanged = true;
+  const nextFans = fans.length ? fans : d.fans;
+
   let batches = d.batches;
   let trafficChanged = false;
   if (trafficDays.length) {
@@ -192,13 +225,21 @@ export function applySnapshot(d: Data, s: Snapshot) {
   }
 
   // 同步回来的作品自动回填选题档案（链接/编号/发布日期），发布满 7 天进入复盘中
-  const base = { ...d, rows: merged, plans, daily, ...(batches ? { batches } : {}) };
+  const base = {
+    ...d,
+    rows: merged,
+    plans,
+    daily,
+    ...(nextFans ? { fans: nextFans } : {}),
+    ...(batches ? { batches } : {}),
+  };
   const linked = linkPlans(base);
   const changed =
     merged.length !== d.rows.length ||
     added + updated > 0 ||
     plans.length !== d.plans.length ||
     dailyAdded + dailyUpdated > 0 ||
+    fansChanged ||
     trafficChanged ||
     linked.changed;
   return {
@@ -208,6 +249,7 @@ export function applySnapshot(d: Data, s: Snapshot) {
     updated,
     dailyAdded,
     dailyUpdated,
+    fansChanged,
     trafficChanged,
   };
 }
@@ -228,7 +270,7 @@ export function syncOnce(): Promise<SyncResult> {
       localStorage.setItem(MSG_KEY, "同步失败：" + m);
       throw e;
     }
-    let r = { changed: false, added: 0, updated: 0, dailyAdded: 0, dailyUpdated: 0, trafficChanged: false };
+    let r = { changed: false, added: 0, updated: 0, dailyAdded: 0, dailyUpdated: 0, fansChanged: false, trafficChanged: false };
     await commit((cur) => {
       const x = applySnapshot(cur, s);
       r = {
@@ -237,6 +279,7 @@ export function syncOnce(): Promise<SyncResult> {
         updated: x.updated,
         dailyAdded: x.dailyAdded,
         dailyUpdated: x.dailyUpdated,
+        fansChanged: x.fansChanged,
         trafficChanged: x.trafficChanged,
       };
       return x.data;
@@ -249,6 +292,7 @@ export function syncOnce(): Promise<SyncResult> {
       dailyDays: daily.length,
       dailySum:
         Math.round(daily.reduce((a, x) => a + (Number(x.income) || 0), 0) * 100) / 100,
+      fansDays: (s.fans || []).length,
       trafficDays: (s.traffic || []).length,
       incomeTotal:
         typeof s.meta?.income_summary?.total_income === "number"
@@ -260,6 +304,8 @@ export function syncOnce(): Promise<SyncResult> {
     if (r.updated) parts.push("更新 " + r.updated + " 条");
     if (r.dailyAdded + r.dailyUpdated)
       parts.push("日收入 " + (r.dailyAdded + r.dailyUpdated) + " 天");
+    if (r.fansChanged)
+      parts.push("粉丝数据 " + (s.fans?.length ?? 0) + " 天");
     if (r.trafficChanged)
       parts.push("每日阅读 " + (s.traffic?.length ?? 0) + " 天");
     const msg = parts.length
@@ -274,6 +320,7 @@ export function syncOnce(): Promise<SyncResult> {
       updated: r.updated,
       dailyAdded: r.dailyAdded,
       dailyUpdated: r.dailyUpdated,
+      fansChanged: r.fansChanged,
       trafficChanged: r.trafficChanged,
       rows: s.rows?.length ?? 0,
       info,

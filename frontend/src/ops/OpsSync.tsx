@@ -59,6 +59,7 @@ export function OpsSync({
       if (r.updated) parts.push(`更新 ${r.updated} 条`);
       if (r.dailyAdded + r.dailyUpdated)
         parts.push(`日收入 ${r.dailyAdded + r.dailyUpdated} 天`);
+      if (r.fansChanged) parts.push("粉丝数据已更新");
       if (r.trafficChanged) parts.push("每日阅读/曝光已更新");
       await save(
         (a) => a,
@@ -79,7 +80,7 @@ export function OpsSync({
       <h2>经营数据同步中心</h2>
       <p>
         填写同步中心地址后，页面打开时与每 60 秒自动拉取最新快照并合并进本机台账：作品按
-        日期+类型+编号+周期 整行替换，账号日收入按日期更新，选题只补缺不覆盖本地编辑。地址含读取密钥，只保存在本机浏览器。
+        日期+类型+编号+周期 整行替换，账号日收入与粉丝日数据按日期更新，选题只补缺不覆盖本地编辑。地址含读取密钥，只保存在本机浏览器。
       </p>
       <div className="orow">
         <input
@@ -118,6 +119,7 @@ export function OpsSync({
           {info.dailyDays
             ? ` · 账号日收入 ${info.dailyDays} 天（合计 ¥${info.dailySum ?? 0}）`
             : " · 暂无账号日收入"}
+          {info.fansDays ? ` · 粉丝数据 ${info.fansDays} 天` : ""}
           {info.trafficDays ? ` · 阅读数据 ${info.trafficDays} 天` : ""}
           {info.incomeTotal != null ? ` · 流量主累计广告收入 ¥${info.incomeTotal}` : ""}
         </p>

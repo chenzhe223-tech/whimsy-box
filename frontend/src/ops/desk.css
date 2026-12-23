@@ -112,8 +112,15 @@
 .ops .osummary b {
   color: white;
 }
-.ops .osummary .okpi div:nth-child(2) b {
+.ops .osummary .okpi div:nth-child(4) b {
   color: #ffda94;
+}
+.ops .osummary .okpi small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #9fb9e6;
+  font-variant-numeric: tabular-nums;
 }
 .ops .onote {
   color: var(--accent);

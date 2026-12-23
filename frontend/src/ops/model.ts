@@ -98,6 +98,14 @@ export type Plan = {
   msgid?: string;
   publishedAt?: string;
 };
+/** 公众号粉丝日数据（用户分析「用户增长」，全部来源）：new=新增关注，cancel=取消关注，net=净增，total=累计关注 */
+export type FansDay = {
+  date: string;
+  new?: number;
+  cancel?: number;
+  net?: number;
+  total?: number;
+};
 export type Data = import("./reports").Local & {
   wxTotals?: import("../../bridge/read.js").Summary[];
   tickets?: import("./events").Ticket[];
@@ -105,6 +113,7 @@ export type Data = import("./reports").Local & {
   rows: Row[];
   plans: Plan[];
   daily: { date: string; account: string; income: number }[];
+  fans?: FansDay[];
   w: number[];
   budget: number;
   target: number;
@@ -113,6 +122,7 @@ export const initial: Data = {
   rows: [],
   plans: [],
   daily: [],
+  fans: [],
   w: weights,
   budget: 60,
   target: 300,
