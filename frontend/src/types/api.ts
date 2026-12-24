@@ -320,3 +320,69 @@ export interface AiOverviewResponse {
   embodied_items: RawItem[];
   ai_sources: SourceMeta[];
 }
+
+export type SkillBoardMode = "global" | "rising";
+export type SkillRegionFilter = "ALL" | "CN" | "GLOBAL";
+
+export interface GitHubSkillItem {
+  full_name: string;
+  name: string;
+  owner_login: string;
+  owner_avatar: string;
+  html_url: string;
+  homepage: string;
+  description: string;
+  language: string;
+  license: string;
+  topics: string[];
+  stars: number;
+  forks: number;
+  open_issues: number;
+  created_at: string | null;
+  pushed_at: string | null;
+  age_days: number;
+  region: "CN" | "GLOBAL";
+  region_reason: string;
+  skill_kind: string;
+  source_tags: string[];
+  stars_7d_delta: number | null;
+  stars_7d_pct: number | null;
+  delta_source: "snapshot_7d" | "trending_weekly" | "snapshot_short" | "new_repo_velocity" | "none";
+  delta_note: string;
+  global_score: number;
+}
+
+export interface SkillBoardResponse {
+  schema: string;
+  brand: string;
+  generated_at: string;
+  data_source: string;
+  scope: string;
+  history_days_count: number;
+  weekly_delta_mode: string;
+  cached?: boolean;
+  counts: {
+    total: number;
+    cn: number;
+    global: number;
+    with_weekly_delta: number;
+  };
+  items: GitHubSkillItem[];
+}
+
+export interface SkillAiInsight {
+  fullName: string;
+  generatedAt: string;
+  modelUsed: string;
+  mainPurpose: string;
+  applicationScopes: string[];
+  targetUsers: string;
+  workflowIdeas: string[];
+  devAdvice: string;
+  riskNote: string;
+  articleAngle: string;
+  stickerAngle: string;
+  videoAngle: string;
+  brandTrack: "A" | "B";
+  basedOnReadme: boolean;
+}

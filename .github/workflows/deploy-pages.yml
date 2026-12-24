@@ -39,6 +39,22 @@ jobs:
           uv sync --no-dev
           uv run python -m scripts.export_snapshot
 
+      - name: Restore GitHub Skills History Cache
+        uses: actions/cache@v4
+        with:
+          path: frontend/public/api/v1/skills_history.json
+          key: skills-history-${{ github.run_id }}
+          restore-keys: |
+            skills-history-
+
+      - name: Refresh GitHub Open-Source Skill Star Board Snapshot
+        working-directory: backend
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          uv run python -m scripts.fetch_github_skills
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

@@ -668,6 +668,189 @@ interface WorkerEnv {
   APIFY_DOUYIN_MUSIC_ACTOR?: string;
   DEEPSEEK_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  GITHUB_TOKEN?: string;
+}
+
+const GITHUB_EDGE_CACHE_TTL_MS = 6 * 3600 * 1000;
+let githubSkillsEdgeCache: { fetchedAtMs: number; payload: Record<string, unknown> } | null = null;
+
+const EDGE_CN_ORGS = new Set([
+  "deepseek-ai", "qwenlm", "bytedance", "volcengine", "thudm", "zhipuai",
+  "tencent", "tencentcloudbase", "alibaba", "aliyun", "modelscope", "baidu",
+  "paddlepaddle", "openmmlab", "internlm", "01-ai", "moonshotai", "baichuan-inc",
+  "stepfun-ai", "minimax-ai", "siliconflow", "langgenius", "labring", "infiniflow",
+  "lobehub", "chatchat-space", "hiyouga", "datawhalechina", "bilibili", "meituan",
+  "jd-opensource", "netease-youdao", "netease", "antgroup", "alipay", "huawei",
+  "mindspore-ai", "xiaomi", "kuaishou", "xprobe", "coze-dev", "dify-ai", "cherryhq",
+  "zhayujie", "songquanpeng", "binary-husky", "yidadaa", "rockbenben", "pengzhile",
+]);
+
+function classifyRepoRegionEdge(repo: any): { region: "CN" | "GLOBAL"; reason: string } {
+  const login = String(repo?.owner?.login || "").trim().toLowerCase();
+  const desc = String(repo?.description || "");
+  const homepage = String(repo?.homepage || "").toLowerCase();
+  const topics: string[] = Array.isArray(repo?.topics) ? repo.topics.map((t: any) => String(t).toLowerCase()) : [];
+
+  if (EDGE_CN_ORGS.has(login)) {
+    return { region: "CN", reason: `命中已知中国开源团队/组织（${login}）` };
+  }
+  if (homepage.includes("gitee.com") || homepage.includes("feishu.cn") || desc.toLowerCase().includes("gitee.com")) {
+    return { region: "CN", reason: "包含 Gitee / 飞书等国内站点入口" };
+  }
+  if ((desc.match(/[\u4e00-\u9fff]/g) || []).length >= 2) {
+    return { region: "CN", reason: "项目简介包含中文说明" };
+  }
+  if (topics.some((t) => /[\u4e00-\u9fff]/.test(t) || ["chinese", "zh-cn", "cn", "china"].includes(t))) {
+    return { region: "CN", reason: "主题标签含中文/中国社区标识" };
+  }
+  if (/中文|国产|国内|wechat|weixin|公众号|小红书|抖音|bilibili|feishu|dingtalk/i.test(desc)) {
+    return { region: "CN", reason: "简介涉及中文生态或国内平台" };
+  }
+  return { region: "GLOBAL", reason: "默认归入全球开源生态（未命中 CN 启发式特征）" };
+}
+
+function classifyRepoKindEdge(repo: any, sourceTags: string[]): string {
+  const text = `${repo?.name || ""} ${repo?.description || ""} ${(repo?.topics || []).join(" ")}`.toLowerCase();
+  if (text.includes("mcp") || sourceTags.includes("mcp_server")) return "MCP 工具";
+  if (text.includes("skill.md") || text.includes("agent-skills") || sourceTags.includes("agent_skills")) return "Agent Skill";
+  if (text.includes("claude-code") || text.includes("codex") || text.includes("cursor")) return "编程智能体插件";
+  if (text.includes("workflow") || text.includes("automation") || text.includes("n8n") || text.includes("工作流")) return "自动化工作流";
+  if (text.includes("rag") || text.includes("knowledge") || text.includes("memory") || text.includes("知识库")) return "知识库/RAG";
+  if (text.includes("agent") || text.includes("智能体")) return "AI Agent 框架";
+  return "开源效率工具";
+}
+
+function buildGithubHeaders(env: WorkerEnv): Record<string, string> {
+  const headers: Record<string, string> = {
+    "User-Agent": "MERIDIAN-Edge-SkillRadar/1.0 (DAVYLAB)",
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  if (env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim()) {
+    headers.Authorization = `Bearer ${env.GITHUB_TOKEN.trim()}`;
+  }
+  return headers;
+}
+
+async function fetchGithubSkillsEdge(env: WorkerEnv, forceRefresh = false): Promise<Record<string, unknown>> {
+  const nowMs = Date.now();
+  if (!forceRefresh && githubSkillsEdgeCache && nowMs - githubSkillsEdgeCache.fetchedAtMs < GITHUB_EDGE_CACHE_TTL_MS) {
+    return { ...githubSkillsEdgeCache.payload, cached: true };
+  }
+  const nowIso = new Date(nowMs).toISOString();
+  const since14d = new Date(nowMs - 14 * 86400 * 1000).toISOString().slice(0, 10);
+  const queries: Array<[string, string]> = [
+    ["topic:agent-skills stars:>=15 archived:false", "agent_skills"],
+    ["topic:claude-code stars:>=30 archived:false", "claude_code"],
+    ["topic:mcp-server stars:>=80 archived:false", "mcp_server"],
+    ["topic:ai-agent stars:>=300 archived:false", "ai_agent"],
+    ["topic:codex stars:>=30 archived:false", "codex"],
+    ["智能体 OR 工作流 stars:>=120 archived:false", "cn_agent"],
+    [`(mcp OR agent OR skill OR claude OR codex) created:>=${since14d} stars:>=10 archived:false`, "rising_new"],
+  ];
+  const headers = buildGithubHeaders(env);
+  const repoMap = new Map<string, any>();
+  const tagsMap = new Map<string, Set<string>>();
+
+  await Promise.allSettled(
+    queries.map(async ([q, tag]) => {
+      const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=20`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const resp = await fetch(url, { headers, signal: controller.signal });
+        if (!resp.ok) return;
+        const data = (await resp.json()) as { items?: any[] };
+        for (const raw of data.items || []) {
+          const fn = String(raw?.full_name || "").trim();
+          if (!fn) continue;
+          const k = fn.toLowerCase();
+          const prev = repoMap.get(k);
+          if (!prev || Number(raw.stargazers_count || 0) > Number(prev.stargazers_count || 0)) {
+            repoMap.set(k, raw);
+          }
+          if (!tagsMap.has(k)) tagsMap.set(k, new Set());
+          tagsMap.get(k)!.add(tag);
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+
+  const items = Array.from(repoMap.entries()).map(([k, r]) => {
+    const stars = Number(r.stargazers_count || 0);
+    const forks = Number(r.forks_count || 0);
+    const createdAt = r.created_at || null;
+    const pushedAt = r.pushed_at || null;
+    const ageDays = createdAt ? Math.max(0.5, (nowMs - Date.parse(createdAt)) / 86400000) : 999;
+    const pushedDays = pushedAt ? Math.max(0.5, (nowMs - Date.parse(pushedAt)) / 86400000) : 999;
+    const { region, reason } = classifyRepoRegionEdge(r);
+    const sourceTags = Array.from(tagsMap.get(k) || []);
+    const isNewVelocity = ageDays <= 21;
+    const weeklyDelta = isNewVelocity ? Math.round((stars / Math.max(ageDays, 1)) * Math.min(7, ageDays)) : null;
+    const growthPct =
+      weeklyDelta !== null && stars > weeklyDelta && stars - weeklyDelta >= 5
+        ? Math.round((weeklyDelta / (stars - weeklyDelta)) * 1000) / 10
+        : null;
+    const recencyBonus = pushedDays <= 7 ? 18 : pushedDays <= 30 ? 12 : pushedDays <= 90 ? 5 : -6;
+    const forkRatio = stars > 0 ? forks / stars : 0;
+    const globalScore = Math.round(Math.min(99.9, Math.pow(stars, 0.28) * 6.5 + recencyBonus + Math.min(14, forkRatio * 45)) * 10) / 10;
+
+    return {
+      full_name: String(r.full_name || ""),
+      name: String(r.name || ""),
+      owner_login: String(r.owner?.login || ""),
+      owner_avatar: String(r.owner?.avatar_url || ""),
+      html_url: String(r.html_url || `https://github.com/${r.full_name}`),
+      homepage: String(r.homepage || ""),
+      description: String(r.description || "").trim(),
+      language: String(r.language || "Multi/Markdown"),
+      license: String(r.license?.spdx_id || r.license?.name || "未标注"),
+      topics: Array.isArray(r.topics) ? r.topics.slice(0, 10).map(String) : [],
+      stars,
+      forks,
+      open_issues: Number(r.open_issues_count || 0),
+      created_at: createdAt,
+      pushed_at: pushedAt,
+      age_days: Math.round(ageDays * 10) / 10,
+      region,
+      region_reason: reason,
+      skill_kind: classifyRepoKindEdge(r, sourceTags),
+      source_tags: sourceTags.sort(),
+      stars_7d_delta: weeklyDelta,
+      stars_7d_pct: growthPct,
+      delta_source: isNewVelocity ? "new_repo_velocity" : "none",
+      delta_note: isNewVelocity
+        ? `近 ${Math.round(ageDays)} 天新建仓库增速折算（估算）`
+        : "实时通道不含 7 日历史快照，完整 Δ7d 请看定时快照",
+      global_score: globalScore,
+    };
+  });
+
+  items.sort((a, b) => b.stars - a.stars || b.global_score - a.global_score);
+  const limited = items.slice(0, 100);
+  const cnCount = limited.filter((i) => i.region === "CN").length;
+  const payload: Record<string, unknown> = {
+    schema: "davylab.whimsybox.skills.v1",
+    brand: "DAVYLAB",
+    generated_at: nowIso,
+    data_source: "edge_live_github",
+    scope: "ai-agent-skills-mcp-workflows",
+    history_days_count: 0,
+    weekly_delta_mode: "new_repo_velocity",
+    counts: {
+      total: limited.length,
+      cn: cnCount,
+      global: limited.length - cnCount,
+      with_weekly_delta: limited.filter((i) => i.stars_7d_delta !== null).length,
+    },
+    items: limited,
+  };
+  if (limited.length > 0) {
+    githubSkillsEdgeCache = { fetchedAtMs: nowMs, payload };
+  }
+  return payload;
 }
 
 const ALLOWED_LLM_UPSTREAMS: Record<string, string[]> = {
@@ -1583,6 +1766,59 @@ export default {
         );
       }
     }
+    if (url.pathname === "/api/github/skills" && request.method === "GET") {
+      try {
+        const refresh = url.searchParams.get("refresh") === "1";
+        const data = await fetchGithubSkillsEdge(env, refresh);
+        const count = Number((data.counts as any)?.total || 0);
+        if (count === 0) {
+          return new Response(
+            JSON.stringify({ error: "GitHub API rate-limited or unreachable", ...data }),
+            { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+          );
+        }
+        return new Response(JSON.stringify(data), {
+          headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=1800" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({ error: err instanceof Error ? err.message : "GitHub skills fetch failed" }),
+          { status: 502, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+    }
+    if (url.pathname === "/api/github/readme" && request.method === "GET") {
+      const repo = (url.searchParams.get("repo") || "").trim();
+      if (!/^[A-Za-z0-9_.\-]+\/[A-Za-z0-9_.\-]+$/.test(repo)) {
+        return new Response(JSON.stringify({ error: "Invalid repo parameter" }), {
+          status: 400,
+          headers: CORS_HEADERS,
+        });
+      }
+      try {
+        const resp = await fetch(`https://api.github.com/repos/${repo}/readme`, {
+          headers: {
+            ...buildGithubHeaders(env),
+            Accept: "application/vnd.github.raw+json",
+          },
+        });
+        if (!resp.ok) {
+          return new Response(
+            JSON.stringify({ error: `README HTTP ${resp.status}`, repo, readme: "" }),
+            { status: resp.status === 404 ? 404 : 502, headers: CORS_HEADERS }
+          );
+        }
+        const text = (await resp.text()).slice(0, 6000);
+        return new Response(JSON.stringify({ repo, readme: text }), {
+          headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=3600" },
+        });
+      } catch (err) {
+        return new Response(
+          JSON.stringify({ error: err instanceof Error ? err.message : "README fetch failed", repo, readme: "" }),
+          { status: 502, headers: CORS_HEADERS }
+        );
+      }
+    }
     if (url.pathname === "/api/collect/run" && request.method === "POST") {
       const sourceId = url.searchParams.get("source_id") || undefined;
       if (sourceId && !EDGE_COLLECTORS.some((c) => c.source_id === sourceId)) {
@@ -1615,6 +1851,8 @@ export default {
             "/api/research/facts",
             "/api/l2/benchmark-fetch",
             "/api/l2/rss-proxy",
+            "/api/github/skills",
+            "/api/github/readme",
           ],
         }),
         { headers: CORS_HEADERS }

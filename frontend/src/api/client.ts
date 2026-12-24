@@ -10,6 +10,7 @@ import type {
   LiveSearchResponse,
   RawItem,
   SearchResponse,
+  SkillBoardResponse,
   SourceMeta,
   StatsResponse,
   TopicBrief,
@@ -2030,4 +2031,112 @@ export async function fetchDouyinRadarData(forceRefresh = false): Promise<{
   }
 
   return { douyinItems, crossPlatformItems, sourceMode };
+}
+
+const SKILL_BOARD_CACHE_KEY = "meridian_github_skills_cache_v1";
+
+export async function fetchGithubSkills(forceLive = false): Promise<SkillBoardResponse> {
+  const baseUrl = import.meta.env.BASE_URL || "/";
+  const bust = forceLive ? `?ts=${Date.now()}` : "";
+
+  // 1. Live Edge Worker refresh when explicitly requested
+  if (forceLive) {
+    const apiBase = getApiBase();
+    if (apiBase) {
+      try {
+        const resp = await fetch(`${apiBase}/api/github/skills?refresh=1`, { cache: "no-store" });
+        if (resp.ok) {
+          const live = (await resp.json()) as SkillBoardResponse;
+          if (Array.isArray(live.items) && live.items.length > 0) {
+            try {
+              localStorage.setItem(SKILL_BOARD_CACHE_KEY, JSON.stringify(live));
+            } catch {
+              // ignore quota
+            }
+            return live;
+          }
+        }
+      } catch {
+        // fall through to static snapshot
+      }
+    }
+  }
+
+  // 2. Primary instant channel: GitHub Actions static snapshot (skills.json)
+  try {
+    const resp = await fetch(`${baseUrl}api/v1/skills.json${bust}`, { cache: "no-store" });
+    if (resp.ok) {
+      const snap = (await resp.json()) as SkillBoardResponse;
+      if (Array.isArray(snap.items) && snap.items.length > 0) {
+        try {
+          localStorage.setItem(SKILL_BOARD_CACHE_KEY, JSON.stringify(snap));
+        } catch {
+          // ignore quota
+        }
+        return snap;
+      }
+    }
+  } catch {
+    // fall through to live Worker / cache
+  }
+
+  // 3. Fallback: Edge Worker cached board
+  const apiBase = getApiBase();
+  if (apiBase) {
+    try {
+      const resp = await fetch(`${apiBase}/api/github/skills`, { cache: "no-store" });
+      if (resp.ok) {
+        const live = (await resp.json()) as SkillBoardResponse;
+        if (Array.isArray(live.items) && live.items.length > 0) {
+          return live;
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 4. Local cache fallback
+  try {
+    const raw = localStorage.getItem(SKILL_BOARD_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw) as SkillBoardResponse;
+      if (Array.isArray(cached.items) && cached.items.length > 0) return cached;
+    }
+  } catch {
+    // ignore
+  }
+
+  throw new Error("暂未获取到开源 Skill 摘星榜快照，请检查网络或稍后点击实时刷新");
+}
+
+export async function fetchGithubSkillReadme(fullName: string): Promise<string> {
+  const apiBase = getApiBase();
+  if (apiBase) {
+    try {
+      const resp = await fetch(
+        `${apiBase}/api/github/readme?repo=${encodeURIComponent(fullName)}`,
+        { cache: "force-cache" }
+      );
+      if (resp.ok) {
+        const data = (await resp.json()) as { readme?: string };
+        if (typeof data.readme === "string" && data.readme.trim()) {
+          return data.readme;
+        }
+      }
+    } catch {
+      // fallback to raw GitHub readme
+    }
+  }
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${fullName}/readme`, {
+      headers: { Accept: "application/vnd.github.raw+json" },
+    });
+    if (resp.ok) {
+      return (await resp.text()).slice(0, 6000);
+    }
+  } catch {
+    // ignore
+  }
+  return "";
 }

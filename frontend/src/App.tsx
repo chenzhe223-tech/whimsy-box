@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Rss,
   Sparkles,
+  Star,
   Sun,
   Zap,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import { L2SubscriptionsView } from "./components/L2SubscriptionsView";
 import { LlmSettingsModal } from "./components/LlmSettingsModal";
 import { PublishCenterView, type PublishSeed } from "./components/PublishCenterView";
 import { SearchBar } from "./components/SearchBar";
+import { SkillStarBoardView } from "./components/SkillStarBoardView";
 import { SourceSidebar } from "./components/SourceSidebar";
 import { StudioView, type StudioSeed } from "./components/StudioView";
 import { TrendRadarView } from "./components/TrendRadarView";
@@ -95,7 +97,7 @@ export default function App() {
   const [staticMode, setStaticMode] = useState<boolean>(false);
   const [autoRefreshAttempted, setAutoRefreshAttempted] = useState<boolean>(false);
   const [liveSearching, setLiveSearching] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<"desk" | "feed" | "viral" | "l2" | "ai" | "douyin" | "radar" | "studio" | "publish">("desk");
+  const [activeTab, setActiveTab] = useState<"desk" | "feed" | "viral" | "l2" | "ai" | "douyin" | "skills" | "radar" | "studio" | "publish">("desk");
   const [feedViralSort, setFeedViralSort] = useState<"default" | ViralSortMode>("default");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
@@ -324,7 +326,8 @@ export default function App() {
               activeTab === "viral" ||
               activeTab === "radar" ||
               activeTab === "ai" ||
-              activeTab === "douyin"
+              activeTab === "douyin" ||
+              activeTab === "skills"
                 ? "active"
                 : ""
             }`}
@@ -334,7 +337,8 @@ export default function App() {
                 activeTab !== "viral" &&
                 activeTab !== "radar" &&
                 activeTab !== "ai" &&
-                activeTab !== "douyin"
+                activeTab !== "douyin" &&
+                activeTab !== "skills"
               ) {
                 setActiveTab("feed");
               }
@@ -510,7 +514,8 @@ export default function App() {
             activeTab === "viral" ||
             activeTab === "radar" ||
             activeTab === "ai" ||
-            activeTab === "douyin") && (
+            activeTab === "douyin" ||
+            activeTab === "skills") && (
             <div className="radar-subnav" role="tablist" aria-label="情报雷达视图切换">
               <button
                 type="button"
@@ -551,6 +556,14 @@ export default function App() {
               >
                 <Clapperboard size={13} />
                 抖音爆款
+              </button>
+              <button
+                type="button"
+                className={`radar-subpill ${activeTab === "skills" ? "active" : ""}`}
+                onClick={() => setActiveTab("skills")}
+              >
+                <Star size={13} />
+                开源 Skill 摘星榜
               </button>
             </div>
           )}
@@ -608,6 +621,24 @@ export default function App() {
                 });
                 setActiveTab("studio");
               }}
+            />
+          ) : activeTab === "skills" ? (
+            <SkillStarBoardView
+              pinnedHashes={pinnedSet}
+              onTogglePin={togglePin}
+              onSendToStudio={(seed) => {
+                setStudioSeed(seed);
+                setActiveTab("studio");
+              }}
+              onSendToPublish={(title, subtitle, skillItems) => {
+                setPublishSeed({ title, subtitle, items: skillItems, ts: Date.now() });
+                setActiveTab("publish");
+              }}
+              onSendToThinkTank={(focusText) => {
+                setThinkTankFocusSeed({ text: focusText, ts: Date.now() });
+                setActiveTab("l2");
+              }}
+              onOpenLlmSettings={() => setLlmModalOpen(true)}
             />
           ) : activeTab === "l2" ? (
             <L2SubscriptionsView
