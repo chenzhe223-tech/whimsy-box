@@ -1644,32 +1644,90 @@ export async function deleteCustomFeed(feedId: number): Promise<{ deleted: boole
   }
 }
 
+export interface BatchCollectProgress {
+  completed: number;
+  total: number;
+  feed: CustomFeed;
+  result: FetchResult;
+  items: RawItem[];
+}
+
+async function collectSingleFeedWithTimeout(
+  feed: CustomFeed,
+  directRssFallbackUrl?: string,
+  timeoutMs = 14000
+): Promise<{ result: FetchResult; items: RawItem[] }> {
+  const started = Date.now();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      collectSingleCustomFeed(feed, directRssFallbackUrl),
+      new Promise<{ result: FetchResult; items: RawItem[] }>((resolve) => {
+        timer = setTimeout(async () => {
+          const cached = await fetchCustomFeedItems(feed.id).catch(() => []);
+          resolve({
+            items: cached,
+            result: {
+              source_id: `custom_feed_${feed.id}`,
+              platform: feed.platform,
+              status: "error",
+              fetched_count: 0,
+              inserted_count: 0,
+              error_message: `拉取超时（>${Math.round(timeoutMs / 1000)}s），已跳过避免阻塞队列`,
+              duration_ms: Date.now() - started,
+            },
+          });
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function collectCustomFeeds(
   targetFeedIds?: number[],
-  rssFallbackByName?: Record<string, string>
+  rssFallbackByName?: Record<string, string>,
+  onProgress?: (progress: BatchCollectProgress) => void
 ): Promise<FetchResult[]> {
-  try {
-    if (!targetFeedIds) {
+  if (!onProgress && !targetFeedIds) {
+    try {
       return await requestJson("/api/feeds/collect", { method: "POST" });
+    } catch {
+      // fallback to browser + Edge orchestration
     }
-  } catch {
-    // fallback to browser + Edge orchestration
   }
   const allFeeds = await fetchCustomFeeds();
   const idSet = targetFeedIds ? new Set(targetFeedIds) : null;
   const targets = idSet ? allFeeds.filter((f) => idSet.has(f.id)) : allFeeds;
-  const results: FetchResult[] = [];
-  // 限流并发（每批 4 个），兼顾 24+ 标杆号刷新速度与稳定性
-  const batchSize = 4;
-  for (let i = 0; i < targets.length; i += batchSize) {
-    const chunk = targets.slice(i, i + batchSize);
-    const settled = await Promise.all(
-      chunk.map((f) =>
-        collectSingleCustomFeed(f, rssFallbackByName?.[f.name.trim().toLowerCase()])
-      )
-    );
-    results.push(...settled.map((s) => s.result));
-  }
+  if (targets.length === 0) return [];
+
+  const results: FetchResult[] = new Array(targets.length);
+  let cursor = 0;
+  let completed = 0;
+  const concurrency = Math.min(5, targets.length);
+
+  const worker = async () => {
+    while (cursor < targets.length) {
+      const idx = cursor++;
+      const feed = targets[idx];
+      const settled = await collectSingleFeedWithTimeout(
+        feed,
+        rssFallbackByName?.[feed.name.trim().toLowerCase()]
+      );
+      results[idx] = settled.result;
+      completed += 1;
+      onProgress?.({
+        completed,
+        total: targets.length,
+        feed,
+        result: settled.result,
+        items: settled.items,
+      });
+    }
+  };
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
   return results;
 }
 

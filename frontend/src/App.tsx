@@ -99,6 +99,7 @@ export default function App() {
   const [feedViralSort, setFeedViralSort] = useState<"default" | ViralSortMode>("default");
   const [studioSeed, setStudioSeed] = useState<StudioSeed | null>(null);
   const [publishSeed, setPublishSeed] = useState<PublishSeed | null>(null);
+  const [thinkTankFocusSeed, setThinkTankFocusSeed] = useState<{ text: string; ts: number } | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -612,6 +613,8 @@ export default function App() {
             <L2SubscriptionsView
               l1Items={items}
               pinnedHashes={pinnedSet}
+              initialFocusSeed={thinkTankFocusSeed}
+              onClearFocusSeed={() => setThinkTankFocusSeed(null)}
               onTogglePin={togglePin}
               onSendItemToStudio={(it) => {
                 setStudioSeed({
@@ -671,9 +674,20 @@ export default function App() {
               selectedCategory={selectedCategory}
               pinnedHashes={pinnedSet}
               onTogglePin={togglePin}
-              onSendToStudio={(cluster: TopicCluster) => {
-                setStudioSeed({ clusterId: cluster.id, topicTitle: cluster.title });
+              onSendToStudio={(cluster: TopicCluster, tacticalHint?: string) => {
+                setStudioSeed({
+                  clusterId: cluster.id,
+                  topicTitle: cluster.title,
+                  presetCustomInstruction: tacticalHint,
+                });
                 setActiveTab("studio");
+              }}
+              onSendToThinkTank={(cluster: TopicCluster, tacticalHint: string) => {
+                setThinkTankFocusSeed({
+                  text: `重点研判五维趋势「${cluster.title}」（${cluster.window_stage}，${tacticalHint}）`,
+                  ts: Date.now(),
+                });
+                setActiveTab("l2");
               }}
             />
           ) : (

@@ -61,6 +61,8 @@ export interface LlmCallOptions {
   temperature?: number;
   jsonMode?: boolean;
   maxTokens?: number;
+  thinkingLevel?: "low" | "medium" | "high";
+  enableSearchGrounding?: boolean;
   providerOverride?: LlmProviderId;
   modelOverride?: string;
   configOverride?: Partial<UnifiedLlmConfig>;
@@ -74,6 +76,8 @@ export interface LlmCallResult {
   completionTokens: number;
   estimatedUsd: number;
   fallbackNotice?: string;
+  citations?: Array<{ title: string; url: string }>;
+  searchQueries?: string[];
 }
 
 const LLM_CONFIG_STORAGE_KEY = "meridian_llm_config_v2";
@@ -636,7 +640,9 @@ async function postOpenAiCompatible(params: {
       { role: "user", content: params.userPrompt },
     ],
   };
-  if (params.maxTokens && params.maxTokens > 0) {
+  const isGeminiThinkingModel = /gemini-(4|2\.5)/i.test(params.model);
+  // Gemini 思考模型在 OpenAI 兼容端点会将 thought_tokens 计入 max_tokens，传入较小上限易导致空响应或 JSON 截断
+  if (params.maxTokens && params.maxTokens > 0 && !isGeminiThinkingModel) {
     payload.max_tokens = params.maxTokens;
   }
   if (params.jsonMode && !/reasoner|r1/i.test(params.model)) {
@@ -780,24 +786,80 @@ export async function callUnifiedLlmChat(options: LlmCallOptions): Promise<LlmCa
     options.modelOverride
   );
 
+  // 若调用方显式要求 Gemini 4 Neon 深思（thinkingLevel）且主供应商为 Gemini，优先走官方 Interactions 深思通路
+  if (
+    target.provider === "gemini" &&
+    options.thinkingLevel &&
+    /gemini-4/i.test(target.model)
+  ) {
+    try {
+      const interactionSystem = jsonMode
+        ? `${options.systemPrompt}\n\n【严格输出格式】请仅返回一个合法、完整的纯 JSON 对象，不要输出任何额外解释、开场白或 Markdown 标题。`
+        : options.systemPrompt;
+      const grounded = await callGeminiGroundedInteraction({
+        systemInstruction: interactionSystem,
+        input: options.userPrompt,
+        model: target.model,
+        thinkingLevel: options.thinkingLevel,
+        enableSearch: Boolean(options.enableSearchGrounding),
+      });
+      if (grounded && grounded.content.trim()) {
+        return {
+          content: grounded.content,
+          providerUsed: "gemini",
+          modelUsed: grounded.modelUsed,
+          promptTokens: grounded.promptTokens,
+          completionTokens: grounded.completionTokens,
+          estimatedUsd: grounded.estimatedUsd,
+          fallbackNotice: target.fallbackNotice,
+          citations: grounded.citations,
+          searchQueries: grounded.searchQueries,
+        };
+      }
+    } catch {
+      // 自动回退到 OpenAI 兼容通路或 DeepSeek
+    }
+  }
+
   let rawResult: { content: string; promptTokens: number; completionTokens: number };
   try {
-    rawResult = await executeTargetChat(target, cfg, {
-      systemPrompt: options.systemPrompt,
-      userPrompt: options.userPrompt,
-      temperature,
-      jsonMode,
-      maxTokens: options.maxTokens,
-    });
+    try {
+      rawResult = await executeTargetChat(target, cfg, {
+        systemPrompt: options.systemPrompt,
+        userPrompt: options.userPrompt,
+        temperature,
+        jsonMode,
+        maxTokens: options.maxTokens,
+      });
+    } catch (firstErr) {
+      const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      // Gemini 思考模型或部分网关对 response_format=json_object / 空响应兼容性波动时，降级去掉 jsonMode 重试一次
+      if (
+        jsonMode &&
+        target.provider === "gemini" &&
+        /HTTP\s*400|response_format|json_object|内容为空/i.test(firstMsg)
+      ) {
+        rawResult = await executeTargetChat(target, cfg, {
+          systemPrompt: `${options.systemPrompt}\n\n请仅输出严格合法的 JSON 对象，不要附加任何多余文字。`,
+          userPrompt: options.userPrompt,
+          temperature,
+          jsonMode: false,
+          maxTokens: options.maxTokens,
+        });
+      } else {
+        throw firstErr;
+      }
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // Automatic runtime failover from Gemini -> DeepSeek on quota / billing / free-tier / network errors
+    // Automatic runtime failover from Gemini -> DeepSeek on quota / billing / free-tier / network / empty-response errors
     if (
       target.provider === "gemini" &&
       !options.providerOverride &&
       cfg.autoFallbackToDeepSeek &&
       hasDeepSeekAvailable(cfg) &&
-      (isQuotaOrBillingError(msg) || /failed to fetch|networkerror|HTTP 5\d\d/i.test(msg))
+      (isQuotaOrBillingError(msg) ||
+        /failed to fetch|networkerror|HTTP\s*(400|404|5\d\d)|内容为空/i.test(msg))
     ) {
       const dsTarget = resolveExecutionTarget(cfg, tier, "deepseek");
       rawResult = await executeTargetChat(dsTarget, cfg, {
@@ -846,7 +908,7 @@ export async function callGeminiGroundedInteraction(params: {
   enableSearch?: boolean;
 }): Promise<GeminiGroundedResult | null> {
   const cfg = loadUnifiedLlmConfig();
-  if (!cfg.enableGoogleSearchGrounding && params.enableSearch !== true) return null;
+  if (!cfg.enableGoogleSearchGrounding && params.enableSearch !== true && !params.thinkingLevel) return null;
   if (!hasGeminiAvailable(cfg)) return null;
 
   const budget = getGeminiBudgetStatus(cfg);
@@ -993,22 +1055,38 @@ export function extractJsonFromLlmText(raw: string): string {
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
   if (firstBrace >= 0 && lastBrace > firstBrace) {
-    return cleaned.slice(firstBrace, lastBrace + 1);
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
   }
+  // 清理模型偶尔输出的尾随逗号
+  cleaned = cleaned.replace(/,\s*([}\]])/g, "$1");
   return cleaned;
 }
 
 export async function callUnifiedLlmJson<T = Record<string, unknown>>(
   options: LlmCallOptions
 ): Promise<{ data: T; meta: LlmCallResult }> {
+  const tryParse = (text: string): T => JSON.parse(extractJsonFromLlmText(text)) as T;
+
   const meta = await callUnifiedLlmChat({ ...options, jsonMode: true });
-  const jsonText = extractJsonFromLlmText(meta.content);
   try {
-    const data = JSON.parse(jsonText) as T;
-    return { data, meta };
-  } catch (err) {
+    return { data: tryParse(meta.content), meta };
+  } catch (firstErr) {
+    // 若首次返回 JSON 语法轻微异常（如 Interactions 模式附带多余文本/截断），自动换用兼容接口再试一次
+    if (options.thinkingLevel && meta.providerUsed === "gemini") {
+      const retryMeta = await callUnifiedLlmChat({
+        ...options,
+        thinkingLevel: undefined,
+        enableSearchGrounding: false,
+        jsonMode: true,
+      });
+      try {
+        return { data: tryParse(retryMeta.content), meta: retryMeta };
+      } catch {
+        // fall through to throw descriptive error
+      }
+    }
     throw new Error(
-      `模型返回的 JSON 格式无法解析（${err instanceof Error ? err.message : String(err)}）`
+      `模型返回的 JSON 格式无法解析（${firstErr instanceof Error ? firstErr.message : String(firstErr)}）`
     );
   }
 }

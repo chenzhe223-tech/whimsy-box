@@ -9,7 +9,7 @@ from typing import Any
 from app.collectors.ai_radar import classify_ai_region_and_sector, refine_item_category
 from app.core.config import settings
 from app.models.brief import DeepThinkResult, TopicBriefOut, TopicBriefSummary
-from app.models.cluster import ClusterDetailOut, ScoreBreakdown, SpreadHop, TopicClusterOut
+from app.models.cluster import ClusterDetailOut, GrowthScoreBreakdown, ScoreBreakdown, SpreadHop, TopicClusterOut
 from app.models.deep import CustomFeedCreate, CustomFeedOut, DeepComment, DeepNoteOut
 from app.models.item import AiOverviewResponse, FetchResult, RawItemCreate, RawItemOut, SourceMeta, StatsResponse
 
@@ -432,9 +432,23 @@ class Database:
 
     @staticmethod
     def _row_to_cluster(row: sqlite3.Row) -> TopicClusterOut:
+        from app.engine.scorer import compute_growth_scores
+
         platforms = json.loads(row["platforms_json"]) if row["platforms_json"] else []
         raw_hops = json.loads(row["spread_path_json"]) if row["spread_path_json"] else []
         spread_path = [SpreadHop(**h) for h in raw_hops]
+        growth = compute_growth_scores(
+            title=row["title"],
+            category=row["category"],
+            window_stage=row["window_stage"],
+            platform_count=row["platform_count"],
+            resonance=row["resonance_score"],
+            velocity=row["velocity_score"],
+            emotion=row["emotion_score"],
+            blue_ocean=row["blue_ocean_score"],
+            fit=row["fit_score"],
+            total_score=row["total_score"],
+        )
         return TopicClusterOut(
             id=row["id"],
             cluster_key=row["cluster_key"],
@@ -456,6 +470,7 @@ class Database:
                 blue_ocean=row["blue_ocean_score"],
                 fit=row["fit_score"],
             ),
+            growth_scores=GrowthScoreBreakdown(**growth),
             total_score=row["total_score"],
             updated_at=row["updated_at"],
         )

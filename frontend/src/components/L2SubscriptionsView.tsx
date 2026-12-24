@@ -21,6 +21,7 @@ import {
   collectCustomFeeds,
   collectSingleCustomFeed,
   deleteCustomFeed,
+  fetchClusters,
   fetchCustomFeedItems,
   fetchCustomFeeds,
   getWeWeRssBase,
@@ -35,7 +36,7 @@ import {
   getPresetFeedUrl,
   type BenchmarkAccountPreset,
 } from "../data/benchmarkAccounts";
-import type { CustomFeed, RawItem } from "../types/api";
+import type { CustomFeed, RawItem, TopicCluster } from "../types/api";
 import { formatRelativeTime, getPlatformLabel } from "../utils/exportBrief";
 import {
   analyzeBenchmarkResonance,
@@ -59,6 +60,8 @@ import {
 interface L2SubscriptionsViewProps {
   l1Items?: RawItem[];
   pinnedHashes: Set<string>;
+  initialFocusSeed?: { text: string; ts: number } | null;
+  onClearFocusSeed?: () => void;
   onTogglePin: (item: RawItem) => void;
   onSendItemToStudio: (item: RawItem) => void;
   onDispatchToStudio?: (seed: StudioSeed) => void;
@@ -71,6 +74,8 @@ type ThinkTankMode = "feed" | "advisor" | "evaluate" | "retrospective";
 export function L2SubscriptionsView({
   l1Items = [],
   pinnedHashes,
+  initialFocusSeed = null,
+  onClearFocusSeed,
   onTogglePin,
   onSendItemToStudio,
   onDispatchToStudio,
@@ -122,6 +127,15 @@ export function L2SubscriptionsView({
   } | null>(null);
 
   const [refreshingId, setRefreshingId] = useState<number | "all" | "domain" | null>(null);
+  const [refreshProgress, setRefreshProgress] = useState<{
+    completed: number;
+    total: number;
+    currentName: string;
+    okCount: number;
+    insertedCount: number;
+  } | null>(null);
+  const [lastFailedFeedIds, setLastFailedFeedIds] = useState<number[]>([]);
+  const [trendClusters, setTrendClusters] = useState<TopicCluster[]>([]);
   const [notice, setNotice] = useState<{ type: "info" | "error"; text: string } | null>(null);
 
   const rssFallbackByName = useMemo(() => {
@@ -163,7 +177,16 @@ export function L2SubscriptionsView({
 
   useEffect(() => {
     void loadAllFeedsAndItems();
+    void fetchClusters({ limit: 40 })
+      .then((res) => setTrendClusters(res.clusters || []))
+      .catch(() => {});
   }, [loadAllFeedsAndItems]);
+
+  useEffect(() => {
+    if (initialFocusSeed?.text) {
+      setMode("advisor");
+    }
+  }, [initialFocusSeed]);
 
   const allL2Items = useMemo(
     () =>
@@ -256,6 +279,66 @@ export function L2SubscriptionsView({
     [onDispatchToStudio, onSendItemToStudio, selectedDomain]
   );
 
+  const runBatchRefreshTargets = async (
+    targets: CustomFeed[],
+    label: string,
+    scopeKey: "all" | "domain"
+  ) => {
+    if (targets.length === 0) return;
+    setRefreshingId(scopeKey);
+    setLastFailedFeedIds([]);
+    setNotice(null);
+    setRefreshProgress({
+      completed: 0,
+      total: targets.length,
+      currentName: targets[0]?.name || "",
+      okCount: 0,
+      insertedCount: 0,
+    });
+
+    let okCount = 0;
+    let insertedCount = 0;
+    const failedIds: number[] = [];
+
+    try {
+      const results = await collectCustomFeeds(
+        targets.map((f) => f.id),
+        rssFallbackByName,
+        (prog) => {
+          setItemsByFeed((prev) => ({ ...prev, [prog.feed.id]: prog.items }));
+          if (prog.result.status === "ok") {
+            okCount += 1;
+            insertedCount += prog.result.inserted_count;
+          } else {
+            failedIds.push(prog.feed.id);
+          }
+          setRefreshProgress({
+            completed: prog.completed,
+            total: prog.total,
+            currentName: prog.feed.name,
+            okCount,
+            insertedCount,
+          });
+        }
+      );
+      setLastFailedFeedIds(failedIds);
+      setNotice({
+        type: okCount === 0 && results.length > 0 ? "error" : "info",
+        text: `${label}完成：成功 ${okCount}/${results.length} 个号，新增 ${insertedCount} 篇文章${
+          failedIds.length > 0 ? `（${failedIds.length} 个号暂不可达或超时，可一键重试）` : "。"
+        }`,
+      });
+    } catch (err) {
+      setNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setRefreshingId(null);
+      setRefreshProgress(null);
+    }
+  };
+
   const handleImportPresets = async (presets: BenchmarkAccountPreset[]) => {
     setNotice(null);
     const { added, skipped, all } = await batchImportCustomFeeds(
@@ -268,33 +351,11 @@ export function L2SubscriptionsView({
     );
     setFeeds(all);
     if (added.length > 0) {
-      setNotice({
-        type: "info",
-        text: `已成功导入 ${added.length} 个对标账号（跳过 ${skipped} 个重复项），正在首批并发拉取内容...`,
-      });
-      setRefreshingId("domain");
-      try {
-        const results = await collectCustomFeeds(
-          added.slice(0, 12).map((f) => f.id),
-          rssFallbackByName
-        );
-        const refreshedEntries = await Promise.all(
-          added.slice(0, 12).map(async (f) => [f.id, await fetchCustomFeedItems(f.id)] as const)
-        );
-        setItemsByFeed((prev) => {
-          const next = { ...prev };
-          for (const [id, list] of refreshedEntries) next[id] = list;
-          return next;
-        });
-        const ok = results.filter((r) => r.status === "ok").length;
-        const inserted = results.reduce((s, r) => s + r.inserted_count, 0);
-        setNotice({
-          type: "info",
-          text: `导入 ${added.length} 个对标账号完成！首批 ${ok}/${results.length} 个号已拉取 ${inserted} 篇近期文章（其余可点击「按领域/全部刷新」继续抓取）。`,
-        });
-      } finally {
-        setRefreshingId(null);
-      }
+      await runBatchRefreshTargets(
+        added,
+        `导入 ${added.length} 个对标账号（跳过 ${skipped} 重复）并全量抓取`,
+        "all"
+      );
     } else {
       setNotice({ type: "info", text: `所选账号均已在订阅矩阵中（跳过 ${skipped} 个）。` });
     }
@@ -387,36 +448,15 @@ export function L2SubscriptionsView({
 
   const handleRefreshBatch = async (scope: "all" | "domain") => {
     const targets = scope === "domain" ? feedsInSelectedDomain : feeds;
-    if (targets.length === 0) return;
-    setRefreshingId(scope);
-    setNotice(null);
-    try {
-      const results = await collectCustomFeeds(
-        targets.map((f) => f.id),
-        rssFallbackByName
-      );
-      const entries = await Promise.all(
-        targets.map(async (f) => [f.id, await fetchCustomFeedItems(f.id)] as const)
-      );
-      setItemsByFeed((prev) => {
-        const next = { ...prev };
-        for (const [id, listItems] of entries) next[id] = listItems;
-        return next;
-      });
-      const ok = results.filter((r) => r.status === "ok").length;
-      const inserted = results.reduce((sum, r) => sum + r.inserted_count, 0);
-      setNotice({
-        type: "info",
-        text: `${scope === "domain" ? `「${selectedDomain}」` : "全量"}对标号刷新完成：${ok}/${results.length} 个号成功，新增 ${inserted} 篇文章。`,
-      });
-    } catch (err) {
-      setNotice({
-        type: "error",
-        text: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setRefreshingId(null);
-    }
+    const label = scope === "domain" ? `「${selectedDomain}」对标号刷新` : "全部对标公众号一键刷新";
+    await runBatchRefreshTargets(targets, label, scope);
+  };
+
+  const handleRetryFailedFeeds = async () => {
+    if (lastFailedFeedIds.length === 0) return;
+    const idSet = new Set(lastFailedFeedIds);
+    const targets = feeds.filter((f) => idSet.has(f.id));
+    await runBatchRefreshTargets(targets, "失败对标号重试刷新", "all");
   };
 
   const handleDelete = async (feed: CustomFeed) => {
@@ -499,31 +539,48 @@ export function L2SubscriptionsView({
             </button>
           )}
 
-          <div style={{ display: "flex", gap: 6 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <button
               type="button"
-              className="btn btn-sm"
-              style={{ flex: 1 }}
-              onClick={() => setAddFormExpanded((v) => !v)}
-            >
-              <Plus size={12.5} />
-              {addFormExpanded ? "收起自定义" : "手动新增号"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ flex: 1 }}
+              className="btn btn-sm btn-primary"
+              style={{ width: "100%" }}
               disabled={feeds.length === 0 || refreshingId !== null}
-              onClick={() =>
-                void handleRefreshBatch(selectedDomain === "全部领域" ? "all" : "domain")
-              }
+              onClick={() => void handleRefreshBatch("all")}
             >
               <RefreshCw
                 size={12.5}
-                className={refreshingId === "all" || refreshingId === "domain" ? "spin" : ""}
+                className={refreshingId === "all" ? "spin" : ""}
               />
-              {selectedDomain === "全部领域" ? "刷新全量" : `刷新${selectedDomain}`}
+              {refreshProgress && refreshingId === "all"
+                ? `正在刷新 ${refreshProgress.completed}/${refreshProgress.total}...`
+                : `一键全部刷新 (${feeds.length}个号)`}
             </button>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ flex: 1 }}
+                onClick={() => setAddFormExpanded((v) => !v)}
+              >
+                <Plus size={12.5} />
+                {addFormExpanded ? "收起自定义" : "手动新增号"}
+              </button>
+              {selectedDomain !== "全部领域" && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ flex: 1 }}
+                  disabled={feedsInSelectedDomain.length === 0 || refreshingId !== null}
+                  onClick={() => void handleRefreshBatch("domain")}
+                >
+                  <RefreshCw
+                    size={12.5}
+                    className={refreshingId === "domain" ? "spin" : ""}
+                  />
+                  仅刷{selectedDomain}
+                </button>
+              )}
+            </div>
           </div>
 
           {addFormExpanded && (
@@ -739,7 +796,7 @@ export function L2SubscriptionsView({
       {/* 右侧：选题智囊团四大核心工作区 */}
       <section className="l2-content">
         {/* 顶部工作区切换条 */}
-        <div className="tt-mode-bar">
+        <div className="tt-mode-bar" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
           <div className="tt-mode-tabs" role="tablist">
             <button
               type="button"
@@ -778,14 +835,63 @@ export function L2SubscriptionsView({
               AI 复盘 &amp; 规则库 ({playbookRules.filter((r) => r.enabled).length})
             </button>
           </div>
+
+          {feeds.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={refreshingId !== null}
+              onClick={() => void handleRefreshBatch("all")}
+              title="并发一键刷新全部已订阅对标公众号"
+            >
+              <RefreshCw size={13} className={refreshingId === "all" ? "spin" : ""} />
+              {refreshProgress
+                ? `刷新中 ${refreshProgress.completed}/${refreshProgress.total}`
+                : `一键全部刷新 (${feeds.length})`}
+            </button>
+          )}
         </div>
+
+        {refreshProgress && (
+          <div className="tt-progress-wrap">
+            <div className="tt-progress-head">
+              <span>
+                正在并发刷新对标公众号：<strong>{refreshProgress.currentName}</strong>（
+                {refreshProgress.completed}/{refreshProgress.total}）
+              </span>
+              <span>
+                已成功 {refreshProgress.okCount} 个 · 新增 {refreshProgress.insertedCount} 篇
+              </span>
+            </div>
+            <div className="tt-progress-bar">
+              <div
+                className="tt-progress-fill"
+                style={{
+                  width: `${Math.max(4, Math.round((refreshProgress.completed / Math.max(1, refreshProgress.total)) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {notice && (
           <div className={`banner ${notice.type === "error" ? "banner-error" : "banner-info"}`}>
             <span>{notice.text}</span>
-            <button type="button" className="btn-icon" onClick={() => setNotice(null)}>
-              ×
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {lastFailedFeedIds.length > 0 && refreshingId === null && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void handleRetryFailedFeeds()}
+                >
+                  <RefreshCw size={12} />
+                  重试失败的 {lastFailedFeedIds.length} 个号
+                </button>
+              )}
+              <button type="button" className="btn-icon" onClick={() => setNotice(null)}>
+                ×
+              </button>
+            </div>
           </div>
         )}
 
@@ -795,9 +901,12 @@ export function L2SubscriptionsView({
             onDomainChange={setSelectedDomain}
             l2Items={allL2Items}
             l1Items={l1Items}
+            trendClusters={trendClusters}
             resonance={resonance}
             playbookRules={playbookRules}
             latestReport={advisorReport}
+            externalFocusSeed={initialFocusSeed}
+            onConsumeFocusSeed={onClearFocusSeed}
             onReportGenerated={setAdvisorReport}
             onSendToEvaluator={openEvaluatorWith}
             onDispatchToStudio={dispatchStudio}

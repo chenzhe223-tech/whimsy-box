@@ -20,6 +20,16 @@ class ScoreBreakdown(BaseModel):
     fit: float  # 账号垂直契合度 (0-100, 权重 10%)
 
 
+class GrowthScoreBreakdown(BaseModel):
+    save: float  # 高收藏潜能 (0-100)
+    like: float  # 高点赞潜能 (0-100)
+    traffic: float  # 高流量破圈潜能 (0-100)
+    share: float  # 高转发社交货币潜能 (0-100)
+    empathy: float  # 高共鸣切身体感潜能 (0-100)
+    growth_total: float  # 五高综合分 (0-100)
+    composite_score: float  # 态势五维(50%) + 五高传播(50%) 综合分
+
+
 class TopicClusterOut(BaseModel):
     id: int
     cluster_key: str
@@ -35,6 +45,7 @@ class TopicClusterOut(BaseModel):
     age_hours: float
     window_stage: str
     scores: ScoreBreakdown
+    growth_scores: GrowthScoreBreakdown | None = None
     total_score: float
     updated_at: str
 

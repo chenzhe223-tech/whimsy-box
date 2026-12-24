@@ -73,6 +73,16 @@ export interface ScoreBreakdown {
   fit: number;
 }
 
+export interface GrowthScoreBreakdown {
+  save: number;
+  like: number;
+  traffic: number;
+  share: number;
+  empathy: number;
+  growth_total: number;
+  composite_score: number;
+}
+
 export interface TopicCluster {
   id: number;
   cluster_key: string;
@@ -88,6 +98,7 @@ export interface TopicCluster {
   age_hours: number;
   window_stage: string;
   scores: ScoreBreakdown;
+  growth_scores?: GrowthScoreBreakdown;
   total_score: number;
   updated_at: string;
 }

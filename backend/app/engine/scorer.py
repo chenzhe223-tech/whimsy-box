@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import datetime, timezone
+import re
 from typing import Any
 
 from app.core.config import settings
@@ -20,6 +21,97 @@ EMOTION_SIGNALS = (
     "避坑", "焦虑", "质疑", "冲突", "反转", "破防", "警告", "下架", "裁员", "内卷",
     "官宣", "新规", "冲击", "热议", "翻车", "真相", "痛点", "为什么", "？", "!", "！",
 )
+
+SAVE_SIGNALS = (
+    "工具", "攻略", "清单", "指南", "教程", "模板", "实测", "对比", "评测", "数据",
+    "财报", "年报", "报告", "政策", "细则", "方案", "开源", "api", "agent", "工作流",
+    "避坑", "盘点", "合集", "排行", "榜单", "技巧", "方法", "框架", "模型", "版本",
+    "免费", "白皮书", "手册", "复盘", "参数", "价格",
+)
+
+LIKE_SIGNALS = (
+    "反转", "真相", "揭秘", "拆解", "硬核", "突破", "首发", "惊艳", "刷新", "彻底",
+    "离谱", "打脸", "翻车", "暴打", "震撼", "太绝", "为什么", "终于", "真正", "实话",
+    "深度", "直击", "罕见", "首次", "纪录", "爆火", "刷屏",
+)
+
+TRAFFIC_SIGNALS = (
+    "重磅", "官宣", "突发", "全网", "热议", "暴跌", "暴涨", "新高", "封关", "关税",
+    "降息", "加息", "ai", "openai", "gemini", "deepseek", "claude", "苹果", "华为",
+    "特斯拉", "英伟达", "小米", "微信", "抖音", "黄金", "股市", "房价", "a股", "美股",
+    "全球", "中美", "欧洲", "发布", "上线",
+)
+
+SHARE_SIGNALS = (
+    "新规", "通知", "提醒", "注意", "涨价", "降价", "截止", "必看", "避坑", "警惕",
+    "影响", "变局", "趋势", "红利", "风险", "机会", "预警", "正式", "实施", "调整",
+    "取消", "免费", "补贴", "福利", "外贸", "出海", "行业", "变革", "重构", "首年",
+    "成绩单", "转折",
+)
+
+EMPATHY_SIGNALS = (
+    "普通人", "打工人", "中产", "职场", "裁员", "工资", "收入", "消费", "钱包", "物价",
+    "通勤", "地铁", "出行", "航班", "旅游", "咖啡", "买房", "租房", "养老", "医疗",
+    "健康", "教育", "家长", "孩子", "焦虑", "内卷", "效率", "生活", "成本", "省钱",
+    "创业", "副业", "就业", "机会", "真实", "体验", "感受", "时代",
+)
+
+
+def compute_growth_scores(
+    title: str,
+    category: str,
+    window_stage: str,
+    platform_count: int,
+    resonance: float,
+    velocity: float,
+    emotion: float,
+    blue_ocean: float,
+    fit: float,
+    total_score: float,
+) -> dict[str, float]:
+    text = f"{title or ''} {category or ''}".lower()
+
+    def _hits(words: tuple[str, ...]) -> int:
+        return sum(1 for w in words if w in text)
+
+    def _clamp(val: float) -> float:
+        return round(max(12.0, min(99.0, val)), 1)
+
+    has_number = 8.0 if re.search(r"\d+[%亿万千百倍年项条组]|\d+\.\d+", text) else 0.0
+    stage_bonus = (
+        14.0 if window_stage == "黄金窗口"
+        else 10.0 if window_stage == "萌芽期"
+        else 2.0 if window_stage == "峰值内卷"
+        else -10.0
+    )
+
+    save = _clamp(36.0 + _hits(SAVE_SIGNALS) * 11.0 + has_number + blue_ocean * 0.22 + fit * 0.24)
+    like = _clamp(34.0 + _hits(LIKE_SIGNALS) * 11.0 + has_number * 0.5 + emotion * 0.34 + velocity * 0.22)
+    traffic = _clamp(
+        26.0
+        + _hits(TRAFFIC_SIGNALS) * 8.0
+        + stage_bonus
+        + min(18.0, platform_count * 6.0)
+        + resonance * 0.36
+        + velocity * 0.26
+    )
+    share = _clamp(34.0 + _hits(SHARE_SIGNALS) * 11.0 + resonance * 0.24 + emotion * 0.20 + blue_ocean * 0.16)
+    empathy = _clamp(35.0 + _hits(EMPATHY_SIGNALS) * 12.0 + emotion * 0.32 + fit * 0.22)
+
+    growth_total = round(
+        save * 0.22 + like * 0.16 + traffic * 0.24 + share * 0.20 + empathy * 0.18,
+        1,
+    )
+    composite_score = round(total_score * 0.50 + growth_total * 0.50, 1)
+    return {
+        "save": save,
+        "like": like,
+        "traffic": traffic,
+        "share": share,
+        "empathy": empathy,
+        "growth_total": growth_total,
+        "composite_score": composite_score,
+    }
 
 
 def _parse_iso(ts: str | None) -> datetime:
@@ -189,6 +281,18 @@ def score_cluster(
             "blue_ocean": blue_ocean,
             "fit": fit,
         },
+        "growth_scores": compute_growth_scores(
+            title=cluster.lead_item.title,
+            category=category,
+            window_stage=window_stage,
+            platform_count=len(platforms_set),
+            resonance=resonance,
+            velocity=velocity,
+            emotion=emotion,
+            blue_ocean=blue_ocean,
+            fit=fit,
+            total_score=total,
+        ),
         "total_score": total,
         "item_refs": [(it.id, sim) for it, sim in cluster.items],
     }

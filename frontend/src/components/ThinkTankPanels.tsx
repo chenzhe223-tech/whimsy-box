@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   BookOpenCheck,
   Check,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Database,
+  Download,
+  Globe,
   Lightbulb,
   Plus,
   Send,
@@ -24,22 +28,28 @@ import {
 } from "../data/benchmarkAccounts";
 import { read as readOpsVault } from "../ops/vault";
 import { fields as opsFields } from "../ops/model";
-import type { CustomFeed, RawItem } from "../types/api";
+import type { CustomFeed, RawItem, TopicCluster } from "../types/api";
 import {
   addPlaybookRules,
+  buildAdvisorReportMarkdown,
+  buildExternalAiProductionPrompt,
   deleteEvaluationRecord,
   deleteRetrospectiveRecord,
   evaluateCandidateTopic,
   generateTopicAdvisorBrief,
   runTopicRetrospective,
   savePlaybookRules,
+  type AdvisorTopicIdea,
+  type ExternalAiToolId,
   type PlaybookRule,
+  type ProductionFormatId,
   type PublishedTopicMetricsInput,
   type ResonanceAnalysis,
   type RetrospectiveRecord,
   type ThinkTankAdvisorReport,
   type TopicEvaluationRecord,
 } from "../utils/thinkTankEngine";
+import { rankItemsByViralGoal, VIRAL_GOAL_ORDER_DEFAULT } from "../utils/viralEngine";
 import type { StudioSeed } from "./StudioView";
 
 function unicodeCharCount(str: string): number {
@@ -135,7 +145,7 @@ export function BenchmarkImportModal({
     (p) => selectedIds.has(p.id) && !existingNames.has(p.name.trim().toLowerCase())
   ).length;
 
-  return (
+  const modal = (
     <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal-panel tt-import-modal"
@@ -284,6 +294,8 @@ export function BenchmarkImportModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }
 
 // ==================== 2. AI 指导选题面板 ====================
@@ -293,13 +305,35 @@ interface AdvisorPanelProps {
   onDomainChange: (dom: string) => void;
   l2Items: RawItem[];
   l1Items: RawItem[];
+  trendClusters: TopicCluster[];
   resonance: ResonanceAnalysis;
   playbookRules: PlaybookRule[];
   latestReport: ThinkTankAdvisorReport | null;
+  externalFocusSeed?: { text: string; ts: number } | null;
+  onConsumeFocusSeed?: () => void;
   onReportGenerated: (r: ThinkTankAdvisorReport) => void;
   onSendToEvaluator: (title: string, angle: string, domain: string, format: string) => void;
   onDispatchToStudio: (seed: StudioSeed) => void;
   onOpenLlmSettings?: () => void;
+}
+
+const EXTERNAL_TOOL_OPTIONS: Array<{ id: ExternalAiToolId; label: string }> = [
+  { id: "gemini", label: "Gemini 网页/App" },
+  { id: "chatgpt", label: "ChatGPT" },
+  { id: "antigravity", label: "Antigravity Agent" },
+  { id: "davylab_studio", label: "DAVYLAB 0-Token 发文台" },
+];
+
+const PRODUCTION_FORMAT_OPTIONS: Array<{ id: ProductionFormatId; label: string }> = [
+  { id: "wechat_article", label: "公众号深度文章" },
+  { id: "wechat_sticker", label: "微信小绿书 (3:4贴图)" },
+  { id: "short_video", label: "短视频分镜" },
+];
+
+function inferFormatId(recommendedFormat: string): ProductionFormatId {
+  if (/贴图|小绿书/i.test(recommendedFormat)) return "wechat_sticker";
+  if (/视频|分镜/i.test(recommendedFormat)) return "short_video";
+  return "wechat_article";
 }
 
 export function AdvisorPanel({
@@ -307,19 +341,73 @@ export function AdvisorPanel({
   onDomainChange,
   l2Items,
   l1Items,
+  trendClusters,
   resonance,
   playbookRules,
   latestReport,
+  externalFocusSeed,
+  onConsumeFocusSeed,
   onReportGenerated,
   onSendToEvaluator,
   onDispatchToStudio,
   onOpenLlmSettings,
 }: AdvisorPanelProps) {
   const [focusNote, setFocusNote] = useState("");
+  const [useDeepThinking, setUseDeepThinking] = useState(true);
+  const [enableSearchGrounding, setEnableSearchGrounding] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [promptModalState, setPromptModalState] = useState<{
+    idea?: AdvisorTopicIdea;
+    tool: ExternalAiToolId;
+    format: ProductionFormatId;
+  } | null>(null);
+
+  useEffect(() => {
+    if (externalFocusSeed?.text) {
+      setFocusNote(externalFocusSeed.text);
+      onConsumeFocusSeed?.();
+    }
+  }, [externalFocusSeed, onConsumeFocusSeed]);
 
   const activeRuleCount = playbookRules.filter((r) => r.enabled).length;
+  const viralCandidateCount = useMemo(
+    () => Math.min(10, rankItemsByViralGoal(l1Items, "composite", VIRAL_GOAL_ORDER_DEFAULT).length),
+    [l1Items]
+  );
+
+  const generatedPromptText = useMemo(() => {
+    if (!latestReport || !promptModalState) return "";
+    return buildExternalAiProductionPrompt({
+      report: latestReport,
+      idea: promptModalState.idea,
+      targetTool: promptModalState.tool,
+      format: promptModalState.format,
+    });
+  }, [latestReport, promptModalState]);
+
+  const copyTextWithBadge = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2200);
+    } catch {
+      setError("剪贴板复制失败，请手动选中文本框内容复制。");
+    }
+  };
+
+  const handleDownloadBrief = () => {
+    if (!latestReport) return;
+    const md = buildAdvisorReportMarkdown(latestReport);
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `MERIDIAN_智囊团研判简报_${latestReport.domain}_${new Date(latestReport.generatedAt).toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -329,9 +417,12 @@ export function AdvisorPanel({
         domain: selectedDomain,
         l2Items,
         l1Items,
+        trendClusters,
         focusNote,
         playbookRules,
         resonance,
+        useDeepThinking,
+        enableSearchGrounding,
       });
       onReportGenerated(report);
     } catch (err) {
@@ -403,12 +494,21 @@ export function AdvisorPanel({
         </div>
       </div>
 
-      {/* 指导选题控制区 */}
+      {/* 指导选题控制区（四源情报 + Gemini Neon 深思） */}
       <div className="tt-card">
-        <div className="tt-card-head">
-          <Lightbulb size={15} />
-          <strong>AI 指导选题（基于对标样本 + L1 热榜 + 你的个人规则库）</strong>
+        <div className="tt-card-head" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <Lightbulb size={15} />
+            <strong>Gemini Neon 深思研判（实时热点 × 爆款 × 五维趋势 2.0 × 对标矩阵）</strong>
+          </span>
           <span className="pill">已注入 {activeRuleCount} 条复盘规则</span>
+        </div>
+
+        <div className="tt-source-pills">
+          <span className="pill">🔥 实时热点 L1：{l1Items.length} 条</span>
+          <span className="pill">⚡ 爆款高潜候选：{viralCandidateCount} 条</span>
+          <span className="pill">📊 五维趋势 2.0：{trendClusters.length} 簇</span>
+          <span className="pill">🧭 对标公众号样本：{l2Items.length} 篇</span>
         </div>
 
         <div className="tt-controls-row">
@@ -429,7 +529,7 @@ export function AdvisorPanel({
           <input
             className="search-input"
             style={{ flex: 1, paddingLeft: 12, paddingRight: 12 }}
-            placeholder="可选：补充今日侧重方向（例如：侧重可复刻 AI 工具实测、或海南封关数据拆解）"
+            placeholder="可选：补充今日侧重方向（例如：侧重高收藏 AI 工具实测、或海南封关数据拆解）"
             value={focusNote}
             onChange={(e) => setFocusNote(e.target.value)}
           />
@@ -441,8 +541,28 @@ export function AdvisorPanel({
             onClick={() => void handleGenerate()}
           >
             <Sparkles size={14} />
-            {loading ? "智囊团研判中..." : "生成智囊选题简报"}
+            {loading ? "Gemini Neon 深思研判中..." : "生成深思研判简报"}
           </button>
+        </div>
+
+        <div className="tt-neon-options">
+          <label className="tt-check-label">
+            <input
+              type="checkbox"
+              checked={useDeepThinking}
+              onChange={(e) => setUseDeepThinking(e.target.checked)}
+            />
+            <span>启用 Gemini 4 Neon 深度思考（Thinking High · 推荐）</span>
+          </label>
+          <label className="tt-check-label">
+            <input
+              type="checkbox"
+              checked={enableSearchGrounding}
+              onChange={(e) => setEnableSearchGrounding(e.target.checked)}
+            />
+            <Globe size={12.5} />
+            <span>同步开启 Google 联网核证（核查最新官方口径）</span>
+          </label>
         </div>
 
         {error && (
@@ -460,16 +580,43 @@ export function AdvisorPanel({
       {/* 简报输出区 */}
       {latestReport && (
         <div className="tt-card">
-          <div className="tt-card-head" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+          <div className="tt-card-head" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <Sparkles size={15} />
-              <strong>智囊选题简报 · {latestReport.domain}</strong>
-              <span className="pill">{latestReport.modelUsed}</span>
+              <strong>智囊团深思研判简报 · {latestReport.domain}</strong>
+              <span className="pill pill-platform">{latestReport.modelUsed}</span>
               <span className="pill">约 ${latestReport.estimatedUsd.toFixed(4)}</span>
             </div>
-            <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
-              {new Date(latestReport.generatedAt).toLocaleString()}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() =>
+                  void copyTextWithBadge("brief_md", buildAdvisorReportMarkdown(latestReport))
+                }
+              >
+                {copiedKey === "brief_md" ? <Check size={13} /> : <Copy size={13} />}
+                {copiedKey === "brief_md" ? "已复制简报" : "复制完整简报 (.md)"}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={handleDownloadBrief}>
+                <Download size={13} />
+                下载简报
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() =>
+                  setPromptModalState({
+                    idea: latestReport.recommendations[0],
+                    tool: "gemini",
+                    format: inferFormatId(latestReport.recommendations[0]?.recommendedFormat || ""),
+                  })
+                }
+              >
+                <Sparkles size={13} />
+                生成 AI 生产指令
+              </button>
+            </div>
           </div>
 
           {latestReport.fallbackNotice && (
@@ -478,7 +625,25 @@ export function AdvisorPanel({
             </div>
           )}
 
+          {latestReport.executiveVerdict && (
+            <div className="tt-verdict-box">
+              <div className="tt-mini-label">总编深思研判结论</div>
+              <p>{latestReport.executiveVerdict}</p>
+            </div>
+          )}
+
           <div className="tt-pulse-summary">{latestReport.marketPulse}</div>
+
+          {latestReport.crossSignalInsights && latestReport.crossSignalInsights.length > 0 && (
+            <div className="tt-patterns-box">
+              <div className="tt-mini-label">四源交叉验证发现（热点 × 爆款 × 五维趋势 2.0 × 对标矩阵）</div>
+              <ul>
+                {latestReport.crossSignalInsights.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {latestReport.benchmarkPatterns.length > 0 && (
             <div className="tt-patterns-box">
@@ -488,6 +653,88 @@ export function AdvisorPanel({
                   <li key={i}>{p}</li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {latestReport.citations && latestReport.citations.length > 0 && (
+            <div className="tt-facts-strip" style={{ marginTop: 8 }}>
+              <span className="tt-mini-label">联网核证来源：</span>
+              {latestReport.citations.slice(0, 6).map((c, i) => (
+                <a
+                  key={i}
+                  href={c.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pill"
+                >
+                  🔗 {c.title.slice(0, 26)}
+                </a>
+              ))}
+            </div>
+          )}
+
+          {/* 外部 AI 生产指令生成面板 */}
+          {promptModalState && (
+            <div className="tt-prompt-box">
+              <div className="tt-card-head" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+                <strong>
+                  🤖 AI 生产指令生成器
+                  {promptModalState.idea ? ` · ${promptModalState.idea.title.slice(0, 28)}` : ""}
+                </strong>
+                <button
+                  type="button"
+                  className="btn-icon"
+                  onClick={() => setPromptModalState(null)}
+                  aria-label="收起指令面板"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="tt-prompt-controls">
+                <div className="tt-chip-wrap">
+                  {EXTERNAL_TOOL_OPTIONS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      className={`studio-chip ${promptModalState.tool === t.id ? "active" : ""}`}
+                      onClick={() => setPromptModalState({ ...promptModalState, tool: t.id })}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="tt-chip-wrap">
+                  {PRODUCTION_FORMAT_OPTIONS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={`studio-chip ${promptModalState.format === f.id ? "active" : ""}`}
+                      onClick={() => setPromptModalState({ ...promptModalState, format: f.id })}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                className="tt-textarea tt-prompt-textarea"
+                rows={10}
+                readOnly
+                value={generatedPromptText}
+              />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>
+                  已自动注入 DAVYLAB 方案分流、五高爆款机制、必查事实锚点与成品格式协议，复制即可直接粘贴给目标 AI 工具。
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => void copyTextWithBadge("ext_prompt", generatedPromptText)}
+                >
+                  {copiedKey === "ext_prompt" ? <Check size={13} /> : <Copy size={13} />}
+                  {copiedKey === "ext_prompt" ? "已复制生产指令" : "一键复制 AI 生产指令"}
+                </button>
+              </div>
             </div>
           )}
 
@@ -520,6 +767,13 @@ export function AdvisorPanel({
                     <p>{idea.differentiatedAngle}</p>
                   </div>
                 </div>
+
+                {idea.growthStrategy && (
+                  <div className="tt-growth-strategy">
+                    <strong>五高爆款打法（藏/赞/流/转/共鸣）：</strong>
+                    <span>{idea.growthStrategy}</span>
+                  </div>
+                )}
 
                 {idea.titleCandidates.length > 0 && (
                   <div className="tt-titles-box">
@@ -554,11 +808,26 @@ export function AdvisorPanel({
                 <div className="tt-idea-footer">
                   <div className="tt-viral-mini">
                     <span>★ 收藏 {idea.viralPotential.save}</span>
-                    <span>↗ 转发 {idea.viralPotential.share}</span>
                     <span>♥ 点赞 {idea.viralPotential.like}</span>
-                    <span>⚡ 传播 {idea.viralPotential.reach}</span>
+                    <span>⚡ 流量 {idea.viralPotential.reach}</span>
+                    <span>↗ 转发 {idea.viralPotential.share}</span>
+                    <span>◎ 共鸣 {idea.viralPotential.empathy ?? 80}</span>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() =>
+                        setPromptModalState({
+                          idea,
+                          tool: "gemini",
+                          format: inferFormatId(idea.recommendedFormat),
+                        })
+                      }
+                    >
+                      <Copy size={13} />
+                      生成生产指令
+                    </button>
                     <button
                       type="button"
                       className="btn btn-sm"
@@ -587,9 +856,12 @@ export function AdvisorPanel({
                           presetCustomInstruction: [
                             `【选题智囊团指令 · DAVYLAB 方案${idea.brandTrack}】`,
                             `差异化切口：${idea.differentiatedAngle}`,
+                            idea.growthStrategy ? `五高爆款打法：${idea.growthStrategy}` : "",
                             `规避同质化（对标号已用）：${idea.benchmarkAnglesUsed.join("；")}`,
                             `必须优先查证并呈现的事实锚点：${idea.factAnchors.join("；")}`,
-                          ].join("\n"),
+                          ]
+                            .filter(Boolean)
+                            .join("\n"),
                         });
                       }}
                     >

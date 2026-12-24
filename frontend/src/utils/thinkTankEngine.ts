@@ -2,12 +2,14 @@ import {
   BENCHMARK_DOMAINS,
   findBenchmarkPresetByName,
 } from "../data/benchmarkAccounts";
-import type { CustomFeed, RawItem } from "../types/api";
+import type { CustomFeed, RawItem, TopicCluster } from "../types/api";
 import {
   callUnifiedLlmJson,
   isLlmConfigured,
   type LlmProviderId,
 } from "./llmClient";
+import { formatClustersForThinkTankPrompt } from "./trendGrowthEngine";
+import { rankItemsByViralGoal, VIRAL_GOAL_ORDER_DEFAULT } from "./viralEngine";
 
 // ==================== Types ====================
 
@@ -62,6 +64,7 @@ export interface AdvisorTopicIdea {
   whyNow: string;
   benchmarkAnglesUsed: string[];
   differentiatedAngle: string;
+  growthStrategy?: string;
   titleCandidates: AdvisorTitleCandidate[];
   factAnchors: string[];
   viralPotential: {
@@ -69,6 +72,7 @@ export interface AdvisorTopicIdea {
     share: number;
     like: number;
     reach: number;
+    empathy: number;
   };
 }
 
@@ -77,14 +81,29 @@ export interface ThinkTankAdvisorReport {
   generatedAt: string;
   domain: string;
   focusNote: string;
+  executiveVerdict?: string;
   marketPulse: string;
+  crossSignalInsights?: string[];
   benchmarkPatterns: string[];
   recommendations: AdvisorTopicIdea[];
+  dataSourcesUsed?: {
+    l1Count: number;
+    viralCount: number;
+    trendClusterCount: number;
+    l2Count: number;
+    activeRuleCount: number;
+    deepThinking: boolean;
+    searchGrounded: boolean;
+  };
+  citations?: Array<{ title: string; url: string }>;
   providerUsed: LlmProviderId | "local";
   modelUsed: string;
   estimatedUsd: number;
   fallbackNotice?: string;
 }
+
+export type ExternalAiToolId = "gemini" | "chatgpt" | "antigravity" | "davylab_studio";
+export type ProductionFormatId = "wechat_article" | "wechat_sticker" | "short_video";
 
 export interface EvalDimensionScore {
   key: string;
@@ -472,6 +491,20 @@ function formatL1SamplesForPrompt(items: RawItem[], limit = 16): string {
     .join("\n");
 }
 
+function formatViralPicksForPrompt(items: RawItem[], limit = 10): string {
+  if (items.length === 0) return "（暂无爆款引擎候选数据）";
+  const ranked = rankItemsByViralGoal(items, "composite", VIRAL_GOAL_ORDER_DEFAULT).slice(0, limit);
+  return ranked
+    .map((entry, idx) => {
+      const s = entry.profile.scores;
+      return (
+        `${idx + 1}. [${entry.item.platform}/${entry.item.category}|爆款综合${entry.profile.compositeScore.toFixed(0)}|主攻:${entry.profile.primaryGoal}] ${entry.item.title}\n` +
+        `   传播分: 流量${s.reach}/转发${s.share}/收藏${s.save}/点赞${s.like} | 原型:${entry.profile.archetype}`
+      );
+    })
+    .join("\n");
+}
+
 function inferBrandTrackForDomain(domain: string): "A" | "B" {
   const found = BENCHMARK_DOMAINS.find((d) => d.id === domain);
   return found ? found.brandTrack : "B";
@@ -483,17 +516,30 @@ function clampScore(v: unknown, fallback = 70): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
-// ==================== 1. AI 指导选题 (Topic Advisor) ====================
+// ==================== 1. AI 指导选题 (Topic Advisor · 四源情报 + Gemini Neon 深思) ====================
 
 export async function generateTopicAdvisorBrief(params: {
   domain: string;
   l2Items: RawItem[];
   l1Items: RawItem[];
+  trendClusters?: TopicCluster[];
   focusNote?: string;
   playbookRules: PlaybookRule[];
   resonance: ResonanceAnalysis;
+  useDeepThinking?: boolean;
+  enableSearchGrounding?: boolean;
 }): Promise<ThinkTankAdvisorReport> {
-  const { domain, l2Items, l1Items, focusNote = "", playbookRules, resonance } = params;
+  const {
+    domain,
+    l2Items,
+    l1Items,
+    trendClusters = [],
+    focusNote = "",
+    playbookRules,
+    resonance,
+    useDeepThinking = true,
+    enableSearchGrounding = false,
+  } = params;
   const scopedL2 =
     domain === "全部领域"
       ? l2Items
@@ -522,39 +568,53 @@ export async function generateTopicAdvisorBrief(params: {
           .join("\n")
       : "（暂无明显蓝海空窗）";
 
-  const systemPrompt = `你是 DAVYLAB（母品牌口号：把想法，做成能用的工具）的首席选题总编兼对标智囊团。
-你的任务：基于真实抓取的对标公众号文章样本、L1 全网热榜与作者历史复盘规则，输出高含金量、零空话、严格差异化的可执行选题简报。
+  const viralRanked = rankItemsByViralGoal(l1Items, "composite", VIRAL_GOAL_ORDER_DEFAULT).slice(0, 10);
+  const activeRuleCount = playbookRules.filter(
+    (r) => r.enabled && (domain === "全部领域" || r.domain === "全领域" || r.domain === domain)
+  ).length;
+
+  const systemPrompt = `你是 DAVYLAB（母品牌口号：把想法，做成能用的工具）的首席总编兼选题智囊团深思大脑。
+你的任务：综合分析情报雷达抓取的【实时热点】【爆款高潜候选】【五维趋势 2.0（态势五维 × 五高传播潜能）】与【对标公众号矩阵样本及作者历史复盘规则】，经深度推理后输出可直接指导生产的研判结论、S/A 级选题建议与五高传播打法。
 
 核心硬规：
-1. 严禁编造对标账号没写过的文章或虚构数据；事实与观点严格分开。
-2. DAVYLAB 品牌分流：
+1. 事实严谨红线：严禁编造对标账号没写过的文章或虚构数据；事实与观点严格分开，缺数据时必须写入 factAnchors 提醒动笔前核查。
+2. DAVYLAB 品牌 A/B 分流：
    - 方案 A（Archival Monograph Lab）：AI 探索、学习、创造、工作流、科技应用、自有工具与海外一手技术。
    - 方案 B（Personal Identity）：财经商业、国际贸易、消费研究、知识科普、社会观察、旅行与公开个人手记。
-3. 微信小绿书/封面主标题均不得超过 20 个字符（含标点、数字、字母与空格，优先 12-18 字符），禁止标题党与夸大。
-4. 每个推荐选题必须给出：对标大号已用的切口（避免撞车）+ DAVYLAB 的差异化切入点 + 动笔前必须核查的真实数据/事实锚点。
-5. 必须严格返回合法 JSON，不要输出任何额外说明。`;
+3. 标题红线：微信小绿书发布标题及封面主标题均不得超过 20 个字符（含标点、数字、字母与空格，优先 12-18 字符），禁止标题党与夸大。
+4. 五高爆款闭环：每个推荐选题必须兼顾并拆解【高收藏（清单/数据表/SOP）、高点赞（反差/干货认同）、高流量（黄金窗口/大众搜索词）、高转发（社交货币/利他提醒）、高共鸣（普通人切身利益体感）】。
+5. 必须严格返回合法、完整的纯 JSON 对象，不要输出任何额外说明或多余文本。`;
 
-  const userPrompt = `【目标领域】${domain}
-【用户特别关注方向】${focusNote.trim() || "无特别指定，请基于近期高势能信号自主研判"}
+  const userPrompt = `【研判范围】${domain}
+【用户特别关注方向】${focusNote.trim() || "无特别指定，请基于四源情报交叉研判出今日最高势能选题"}
 
-【已沉淀的个人选题规则库（务必遵守）】
+【1. 五维趋势 2.0 雷达（态势五维 × 五高传播潜能 · 共 ${trendClusters.length} 簇，展示前 10）】
+${formatClustersForThinkTankPrompt(trendClusters, 10)}
+
+【2. 情报雷达 · 爆款高潜榜（Top ${viralRanked.length}）】
+${formatViralPicksForPrompt(l1Items, 10)}
+
+【3. 情报雷达 · 实时热点全网热榜（共 ${l1Items.length} 条，展示前 16）】
+${formatL1SamplesForPrompt(l1Items, 16)}
+
+【4. 对标公众号矩阵与共振信号（扫描 ${scopedL2.length} 篇标杆样本）】
+- 多号共振：
+${convergenceText}
+- L1 热榜蓝海空窗：
+${blueOceanText}
+- 对标样本节选（前 22 条）：
+${formatL2SamplesForPrompt(scopedL2, 22)}
+
+【5. 作者历史复盘沉淀规则库（已启用 ${activeRuleCount} 条）】
 ${formatActivePlaybookForPrompt(playbookRules, domain)}
 
-【多号共振信号】
-${convergenceText}
-
-【L1 热榜蓝海空窗】
-${blueOceanText}
-
-【对标标杆账号近期内容样本（共 ${scopedL2.length} 条，展示前 28 条）】
-${formatL2SamplesForPrompt(scopedL2, 28)}
-
-【同期 L1 全网热榜参考】
-${formatL1SamplesForPrompt(l1Items, 14)}
-
-请输出严格 JSON，Schema 如下：
+请经深度思考后，输出严格 JSON，Schema 如下：
 {
-  "marketPulse": "120字以内，一针见血总结本领域今日对标号的整体风向与注意力焦点",
+  "executiveVerdict": "140字以内，总编核心研判结论：明确指出今天最值得重仓的 1~2 条主线、为什么现在出手以及应主动避开的红海陷阱",
+  "marketPulse": "100字以内，概括实时热点、五维趋势与对标号风向的整体脉搏",
+  "crossSignalInsights": [
+    "3~4条跨源交叉验证发现（例如：哪个五维黄金窗口话题正在热榜起势但对标号尚未深挖；或哪类高收藏/高共鸣打法正在起量）"
+  ],
   "benchmarkPatterns": ["提炼 3 条对标账号近期正在用的高频爆款切口或叙事规律（须基于上述真实样本）"],
   "recommendations": [
     {
@@ -563,31 +623,35 @@ ${formatL1SamplesForPrompt(l1Items, 14)}
       "brandTrack": "A 或 B",
       "priority": "S 或 A 或 B",
       "recommendedFormat": "公众号长文 / 公众号小绿书(3:4贴图) / 短视频分镜",
-      "whyNow": "为什么现在做？明确引用触发该选题的对标号或热榜依据",
+      "whyNow": "为什么现在做？明确引用触发该选题的五维趋势窗口、热榜、爆款信号或对标号依据",
       "benchmarkAnglesUsed": ["对标大号已经写过的角度1", "角度2"],
       "differentiatedAngle": "DAVYLAB 的差异化切口（如何避免同质化，体现工具/数据/实测/结构化价值）",
+      "growthStrategy": "100字以内，具体说明本篇如何拿下高收藏（什么清单/表）、高转发（给谁看/什么社交货币）、高共鸣（切中普通人哪个真实痛点）与高流量",
       "titleCandidates": [
         { "direction": "数据事实向", "headline": "严格<=20字的主标题" },
-        { "direction": "实用干货向", "headline": "严格<=20字的主标题" },
-        { "direction": "反常识洞察向", "headline": "严格<=20字的主标题" }
+        { "direction": "实用收藏向", "headline": "严格<=20字的主标题" },
+        { "direction": "情绪共鸣向", "headline": "严格<=20字的主标题" }
       ],
       "factAnchors": ["动笔前必须查证的具体数据/官方文件/实测指标1", "指标2", "指标3"],
-      "viralPotential": { "save": 88, "share": 82, "like": 79, "reach": 85 }
+      "viralPotential": { "save": 88, "like": 82, "reach": 86, "share": 84, "empathy": 85 }
     }
   ]
 }
 请输出 4 个高质量差异化选题（recommendations 长度 3~5）。`;
 
   const { data, meta } = await callUnifiedLlmJson<{
+    executiveVerdict?: string;
     marketPulse?: string;
+    crossSignalInsights?: string[];
     benchmarkPatterns?: string[];
     recommendations?: Partial<AdvisorTopicIdea>[];
   }>({
     systemPrompt,
     userPrompt,
-    tier: "fast",
+    tier: useDeepThinking ? "reasoning" : "fast",
+    thinkingLevel: useDeepThinking ? "high" : "medium",
+    enableSearchGrounding,
     temperature: 0.35,
-    maxTokens: 3200,
   });
 
   const recs: AdvisorTopicIdea[] = (Array.isArray(data.recommendations) ? data.recommendations : [])
@@ -606,6 +670,7 @@ ${formatL1SamplesForPrompt(l1Items, 14)}
           ? r.benchmarkAnglesUsed.map((x) => String(x)).filter(Boolean)
           : [],
         differentiatedAngle: String(r.differentiatedAngle || "").trim(),
+        growthStrategy: String(r.growthStrategy || "").trim(),
         titleCandidates: Array.isArray(r.titleCandidates)
           ? r.titleCandidates
               .filter((c) => c && c.headline)
@@ -623,6 +688,7 @@ ${formatL1SamplesForPrompt(l1Items, 14)}
           share: clampScore(r.viralPotential?.share, 78),
           like: clampScore(r.viralPotential?.like, 76),
           reach: clampScore(r.viralPotential?.reach, 80),
+          empathy: clampScore(r.viralPotential?.empathy, 79),
         },
       };
     });
@@ -632,11 +698,25 @@ ${formatL1SamplesForPrompt(l1Items, 14)}
     generatedAt: new Date().toISOString(),
     domain,
     focusNote,
-    marketPulse: String(data.marketPulse || "已基于当前对标样本完成风向研判。"),
+    executiveVerdict: String(data.executiveVerdict || data.marketPulse || "已完成四源情报综合深思研判。"),
+    marketPulse: String(data.marketPulse || "已基于当前情报雷达与对标样本完成风向研判。"),
+    crossSignalInsights: Array.isArray(data.crossSignalInsights)
+      ? data.crossSignalInsights.map((x) => String(x)).filter(Boolean)
+      : [],
     benchmarkPatterns: Array.isArray(data.benchmarkPatterns)
       ? data.benchmarkPatterns.map((x) => String(x)).filter(Boolean)
       : [],
     recommendations: recs,
+    dataSourcesUsed: {
+      l1Count: l1Items.length,
+      viralCount: viralRanked.length,
+      trendClusterCount: trendClusters.length,
+      l2Count: scopedL2.length,
+      activeRuleCount,
+      deepThinking: useDeepThinking,
+      searchGrounded: Boolean(enableSearchGrounding && (meta.citations?.length || 0) > 0),
+    },
+    citations: meta.citations,
     providerUsed: meta.providerUsed,
     modelUsed: meta.modelUsed,
     estimatedUsd: meta.estimatedUsd,
@@ -645,6 +725,167 @@ ${formatL1SamplesForPrompt(l1Items, 14)}
 
   saveLatestAdvisorReport(report);
   return report;
+}
+
+// ==================== 1.5 研判简报 Markdown & 外部 AI 生产指令生成 ====================
+
+export function buildAdvisorReportMarkdown(report: ThinkTankAdvisorReport): string {
+  const lines: string[] = [
+    `# MERIDIAN 智囊团深思研判简报 · ${report.domain}`,
+    "",
+    `- **生成时间**：${new Date(report.generatedAt).toLocaleString()}`,
+    `- **研判引擎**：${report.modelUsed}（${report.providerUsed}）`,
+    report.dataSourcesUsed
+      ? `- **情报来源**：实时热点 ${report.dataSourcesUsed.l1Count} 条 ｜ 爆款候选 ${report.dataSourcesUsed.viralCount} 条 ｜ 五维趋势 ${report.dataSourcesUsed.trendClusterCount} 簇 ｜ 对标样本 ${report.dataSourcesUsed.l2Count} 篇 ｜ 规则库 ${report.dataSourcesUsed.activeRuleCount} 条`
+      : "",
+    report.focusNote ? `- **特别关注**：${report.focusNote}` : "",
+    "",
+    "## 一、总编深思研判结论",
+    report.executiveVerdict || report.marketPulse,
+    "",
+    "### 大盘脉搏",
+    report.marketPulse,
+    "",
+  ];
+
+  if (report.crossSignalInsights && report.crossSignalInsights.length > 0) {
+    lines.push("## 二、四源交叉验证发现");
+    report.crossSignalInsights.forEach((item, i) => lines.push(`${i + 1}. ${item}`));
+    lines.push("");
+  }
+
+  if (report.benchmarkPatterns.length > 0) {
+    lines.push("## 三、对标公众号近期高频打法");
+    report.benchmarkPatterns.forEach((p, i) => lines.push(`${i + 1}. ${p}`));
+    lines.push("");
+  }
+
+  lines.push("## 四、可执行选题建议（按优先级）");
+  report.recommendations.forEach((idea, idx) => {
+    const vp = idea.viralPotential;
+    lines.push(
+      `### ${idx + 1}. [${idea.priority}级 · DAVYLAB 方案${idea.brandTrack} · ${idea.recommendedFormat}] ${idea.title}`,
+      `- **所属领域**：${idea.domain}`,
+      `- **为何现在做**：${idea.whyNow}`,
+      `- **避撞清单（对标已用）**：${idea.benchmarkAnglesUsed.join("；") || "无"}`,
+      `- **DAVYLAB 差异化切口**：${idea.differentiatedAngle}`,
+      idea.growthStrategy ? `- **五高爆款打法**：${idea.growthStrategy}` : "",
+      `- **五高传播潜能**：收藏 ${vp.save} ｜ 点赞 ${vp.like} ｜ 流量 ${vp.reach} ｜ 转发 ${vp.share} ｜ 共鸣 ${vp.empathy ?? 78}`,
+      `- **候选主标题（≤20字校核）**：`,
+      ...idea.titleCandidates.map((tc) => `  - [${tc.direction}] ${tc.headline}`),
+      `- **动笔前必查事实锚点**：`,
+      ...idea.factAnchors.map((f) => `  - ${f}`),
+      ""
+    );
+  });
+
+  if (report.citations && report.citations.length > 0) {
+    lines.push("## 五、联网实证参考链接");
+    report.citations.forEach((c, i) => lines.push(`${i + 1}. [${c.title}](${c.url})`));
+    lines.push("");
+  }
+
+  return lines.filter((l) => l !== "").join("\n");
+}
+
+export function buildExternalAiProductionPrompt(params: {
+  report: ThinkTankAdvisorReport;
+  idea?: AdvisorTopicIdea;
+  targetTool: ExternalAiToolId;
+  format: ProductionFormatId;
+}): string {
+  const { report, idea, targetTool, format } = params;
+  const targetIdea = idea || report.recommendations[0];
+  const track = targetIdea?.brandTrack || "B";
+  const trackDesc =
+    track === "A"
+      ? "方案 A（Archival Monograph Lab V3.0 · 科技/AI/工作流/工具实测，深蓝+象牙白+克制暖金点缀）"
+      : "方案 B（Personal Identity V4.1 · 财经/国际贸易/商业/科普/社会观察，温暖编辑部人文质感）";
+
+  const toolHeaderMap: Record<ExternalAiToolId, string> = {
+    gemini:
+      "【交付目标：Google Gemini（请一次完成事实核查、正文/配图脚本或成品打包，不要停在提纲）】",
+    chatgpt:
+      "【交付目标：ChatGPT（请严格按 Markdown / 结构化素材规范输出，可直接导入 DAVYLAB Studio v3.0 0-Token 排版推送）】",
+    antigravity:
+      "【交付目标：Antigravity 本地 Agent（请核验事实、生成合规成品包并保存到 D:\\DAVYLAB_Sync\\Inbox，严禁自动群发）】",
+    davylab_studio:
+      "【交付目标：DAVYLAB Studio v3.0 0-Token 发文工作台（请输出标准 Markdown 成稿或 INKORA-note 贴图 JSON + 3:4 配图规范，仅保存草稿箱）】",
+  };
+
+  const formatSpecMap: Record<ProductionFormatId, string> = {
+    wechat_article: [
+      "1. 输出完整微信公众号深度长文（Markdown 格式），包含：主推标题（优先 12–18 字）+ 3 个备选标题 + 摘要（≤54字）+ 正文（小标题清晰、短段落、至少 1 张结构化数据对比表或 3 步实操清单）+ 结尾互动与 By DAVYLAB 署名。",
+      "2. 给出 3~4 处正文配图位与英文生图/图表说明（2.35:1 封面 + 16:9/4:3 内页图），禁止在图内添加“AI示意图”等不必要水印。",
+      "3. 开头直入事实与数据，禁止空泛寒暄与“底层逻辑/赋能/闭环”等 AI 套话。",
+    ].join("\n"),
+    wechat_sticker: [
+      "1. 按「微信小绿书（贴图）」规范交付：默认 3:4 竖版（1080×1440），共 6 页独立画面（封面 + 4 页高密度正文图卡 + 尾页引导）。",
+      "2. 发布主标题与封面主标题均严格 ≤ 20 个字符（含标点/数字/空格，优先 12–18 字符），另给 3 个备选方向标题。",
+      "3. 尾页必须保留五项要素：收藏、转发、关注 DAVYLAB 公众号、官方二维码预留位（严禁 AI 伪造二维码）、By DAVYLAB。",
+      "4. 同步输出 150–260 字贴图配文 + 3~5 个精准话题标签（可直接打包为 INKORA-note-*.zip）。",
+    ].join("\n"),
+    short_video: [
+      "1. 按 45–60 秒高完播口播短视频规格输出 6 镜分镜表：每镜含时长、景别/画面描述、12–22 字自然口语台词、6–16 字屏幕数据花字卡、本镜依据的事实锚点。",
+      "2. 前 3 秒直接用最硬核数据或反差事实开场，先摆事实再给观点，禁止虚构“两派网友互喷”。",
+      "3. 末尾附自然利他转发语与 1 条务实置顶互动提问。",
+    ].join("\n"),
+  };
+
+  const vp = targetIdea?.viralPotential;
+  const parts: string[] = [
+    toolHeaderMap[targetTool],
+    "",
+    "你现在担任 DAVYLAB（口号：把想法，做成能用的工具）的主笔与内容制作人。",
+    `请严格执行 DAVYLAB 品牌分流：${trackDesc}，同一作品绝不混用 A/B 标识与色系；事实与观点严格分开，严禁编造数据或来源。`,
+    "",
+    "=== 一、MERIDIAN 智囊团深思研判背景 ===",
+    `总编结论：${report.executiveVerdict || report.marketPulse}`,
+    `大盘脉搏：${report.marketPulse}`,
+    ...(report.crossSignalInsights && report.crossSignalInsights.length > 0
+      ? ["交叉信号：", ...report.crossSignalInsights.map((x, i) => `${i + 1}. ${x}`)]
+      : []),
+    "",
+  ];
+
+  if (targetIdea) {
+    parts.push(
+      "=== 二、本次指定生产选题 ===",
+      `- 选题方向：${targetIdea.title}`,
+      `- 所属领域：${targetIdea.domain} ｜ 优先级：${targetIdea.priority} 级`,
+      `- 为什么现在做：${targetIdea.whyNow}`,
+      `- 必须避开的同质化旧角度（对标号已写）：${targetIdea.benchmarkAnglesUsed.join("；") || "常规通稿复述"}`,
+      `- DAVYLAB 差异化切口（核心主线）：${targetIdea.differentiatedAngle}`,
+      `- 候选主标题参考：${targetIdea.titleCandidates.map((t) => `[${t.direction}] ${t.headline}`).join(" ｜ ") || targetIdea.title}`,
+      "",
+      "=== 三、五高爆款指标与必须落地的传播机制 ===",
+      vp
+        ? `目标五高画像：高收藏(${vp.save}) · 高点赞(${vp.like}) · 高流量(${vp.reach}) · 高转发(${vp.share}) · 高共鸣(${vp.empathy ?? 80})`
+        : "目标五高画像：兼顾高收藏、高点赞、高流量、高转发、高共鸣",
+      targetIdea.growthStrategy
+        ? `本篇专属五高打法：${targetIdea.growthStrategy}`
+        : "",
+      "- 高收藏：提供可保存复用的数据对比表 / 3步检查清单 / 实操模板。",
+      "- 高点赞：前 3 秒/首段抛硬核反差事实，正文穿插 2~3 句克制锋利的金句。",
+      "- 高流量：把专业门槛降维翻译成大众关心的核心关键词，标题强信息增量、零标题党。",
+      "- 高转发：明确点出受影响人群，设计利他提醒场景（让读者转发即可帮亲友/同行避坑或显眼光）。",
+      "- 高共鸣：紧扣普通人钱包、时间、效率与真实体感，评论区留 1 个自然务实的开放问题。",
+      "",
+      "=== 四、动笔前必须优先联网核查的事实锚点 ===",
+      ...(targetIdea.factAnchors.length > 0
+        ? targetIdea.factAnchors.map((f, i) => `${i + 1}. ${f}`)
+        : ["1. 核对最新官方公告、权威财报或一手统计口径及发布时间（如未查到则明确标明口径，绝不编造）。"]),
+      ""
+    );
+  }
+
+  parts.push(
+    "=== 五、成品交付格式与红线 ===",
+    formatSpecMap[format],
+    "注意：仅生成成品素材与草稿内容，不要执行任何自动发布或群发动作。"
+  );
+
+  return parts.filter((line) => line !== undefined).join("\n");
 }
 
 // ==================== 2. AI 评价选题 (Topic Evaluator) ====================
@@ -731,9 +972,9 @@ ${formatL1SamplesForPrompt(l1Items, 10)}
   const { data, meta } = await callUnifiedLlmJson<Partial<TopicEvaluationRecord>>({
     systemPrompt,
     userPrompt,
-    tier: "fast",
+    tier: "reasoning",
+    thinkingLevel: "medium",
     temperature: 0.25,
-    maxTokens: 2600,
   });
 
   const dims: EvalDimensionScore[] = (Array.isArray(data.dimensions) ? data.dimensions : [])
@@ -851,9 +1092,9 @@ extractedRules 请提炼 2~3 条最高价值的新规则。`;
   const { data, meta } = await callUnifiedLlmJson<Partial<RetrospectiveRecord>>({
     systemPrompt,
     userPrompt,
-    tier: "fast",
+    tier: "reasoning",
+    thinkingLevel: "medium",
     temperature: 0.25,
-    maxTokens: 2400,
   });
 
   const record: RetrospectiveRecord = {
