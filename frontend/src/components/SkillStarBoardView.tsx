@@ -9,13 +9,18 @@ import {
   GitFork,
   Globe,
   Image as ImageIcon,
+  Layers,
+  LayoutTemplate,
   Lightbulb,
+  Radar,
   RefreshCw,
   Search,
   Sparkles,
   Square,
   Star,
   TrendingUp,
+  Video,
+  Wand2,
 } from "lucide-react";
 import { fetchGithubSkillReadme, fetchGithubSkills } from "../api/client";
 import type {
@@ -25,15 +30,20 @@ import type {
   SkillBoardMode,
   SkillBoardResponse,
   SkillRegionFilter,
+  SkillSpecialTrackId,
+  SkillTrackId,
 } from "../types/api";
 import { downloadMarkdown, formatRelativeTime } from "../utils/exportBrief";
 import {
+  SKILL_SPECIAL_TRACKS,
+  SKILL_TRACK_META_MAP,
   analyzeSkillHeuristic,
   buildSkillStudioSeed,
   buildSkillsBoardMarkdown,
   formatStarCount,
   generateSkillAiInsight,
   getDeltaSourceLabel,
+  getSkillTracks,
   loadCachedSkillInsights,
   saveCachedSkillInsight,
   skillToRawItem,
@@ -60,6 +70,7 @@ export function SkillStarBoardView({
 }: SkillStarBoardViewProps) {
   const [board, setBoard] = useState<SkillBoardResponse | null>(null);
   const [boardMode, setBoardMode] = useState<SkillBoardMode>("global");
+  const [trackFilter, setTrackFilter] = useState<SkillTrackId>("all");
   const [regionFilter, setRegionFilter] = useState<SkillRegionFilter>("ALL");
   const [kindFilter, setKindFilter] = useState<string>("");
   const [langFilter, setLangFilter] = useState<string>("");
@@ -101,49 +112,75 @@ export function SkillStarBoardView({
     void loadBoard(false);
   }, [loadBoard]);
 
+  const trackCounts = useMemo(() => {
+    const map: Record<SkillSpecialTrackId, number> = {
+      ui_design: 0,
+      video_motion: 0,
+      image_gen: 0,
+      video_gen: 0,
+      data_scraping: 0,
+    };
+    for (const it of board?.items || []) {
+      if (regionFilter !== "ALL" && it.region !== regionFilter) continue;
+      for (const tid of getSkillTracks(it)) {
+        map[tid] += 1;
+      }
+    }
+    return map;
+  }, [board, regionFilter]);
+
+  const activeTrackMeta = trackFilter !== "all" ? SKILL_TRACK_META_MAP[trackFilter] : null;
+
+  const trackScopedItems = useMemo(() => {
+    const base = board?.items || [];
+    if (trackFilter === "all") return base;
+    return base.filter((it) => getSkillTracks(it).includes(trackFilter));
+  }, [board, trackFilter]);
+
   const kindOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const it of board?.items || []) {
+    for (const it of trackScopedItems) {
       counts.set(it.skill_kind, (counts.get(it.skill_kind) || 0) + 1);
     }
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-  }, [board]);
+  }, [trackScopedItems]);
 
   const langOptions = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const it of board?.items || []) {
+    for (const it of trackScopedItems) {
       if (it.language) counts.set(it.language, (counts.get(it.language) || 0) + 1);
     }
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10);
-  }, [board]);
+  }, [trackScopedItems]);
 
   const visibleItems = useMemo(
     () =>
       sortAndFilterSkills(board?.items || [], {
         boardMode,
         region: regionFilter,
+        track: trackFilter,
         kind: kindFilter,
         language: langFilter,
         keyword,
       }),
-    [board, boardMode, regionFilter, kindFilter, langFilter, keyword]
+    [board, boardMode, regionFilter, trackFilter, kindFilter, langFilter, keyword]
   );
 
   const cnTotal = useMemo(
-    () => (board?.items || []).filter((i) => i.region === "CN").length,
-    [board]
+    () => trackScopedItems.filter((i) => i.region === "CN").length,
+    [trackScopedItems]
   );
   const globalTotal = useMemo(
-    () => (board?.items || []).filter((i) => i.region === "GLOBAL").length,
-    [board]
+    () => trackScopedItems.filter((i) => i.region === "GLOBAL").length,
+    [trackScopedItems]
   );
   const topWeeklyItem = useMemo(() => {
-    const withDelta = (board?.items || []).filter((i) => i.stars_7d_delta !== null);
+    const withDelta = trackScopedItems.filter((i) => i.stars_7d_delta !== null);
     withDelta.sort((a, b) => (b.stars_7d_delta || 0) - (a.stars_7d_delta || 0));
     return withDelta[0] || null;
-  }, [board]);
+  }, [trackScopedItems]);
 
   const handleAnalyzeAi = async (item: GitHubSkillItem) => {
     const key = item.full_name.toLowerCase();
@@ -186,19 +223,38 @@ export function SkillStarBoardView({
     if (picked.length === 0) return;
     const rawItems = picked.map((it) => skillToRawItem(it, aiInsights[it.full_name.toLowerCase()]));
     const modeLabel = boardMode === "rising" ? "周上升最快榜" : "全球摘星榜";
+    const trackPrefix = activeTrackMeta ? `${activeTrackMeta.label}专项 · ` : "";
     const regLabel =
       regionFilter === "CN" ? "中国开源" : regionFilter === "GLOBAL" ? "全球生态" : "全球/中国精选";
     onSendToPublish(
-      `开源 Skill ${modeLabel} · ${regLabel} Top ${picked.length}`,
+      `开源 Skill ${trackPrefix}${modeLabel} · ${regLabel} Top ${picked.length}`,
       `By DAVYLAB · 方案 A 开源工具雷达（${new Date().toLocaleDateString("zh-CN")}）`,
       rawItems
     );
   };
 
   const handleExportMd = () => {
-    const label = `开源 Skill ${boardMode === "rising" ? "周上升最快榜" : "全球摘星榜"}（${regionFilter}）`;
+    const trackPrefix = activeTrackMeta ? `${activeTrackMeta.label}专项 · ` : "";
+    const label = `开源 Skill ${trackPrefix}${boardMode === "rising" ? "周上升最快榜" : "全球摘星榜"}（${regionFilter}）`;
     const md = buildSkillsBoardMarkdown(visibleItems.slice(0, 50), label);
-    downloadMarkdown(`meridian-skills-${boardMode}-${regionFilter.toLowerCase()}.md`, md);
+    downloadMarkdown(`meridian-skills-${trackFilter}-${boardMode}-${regionFilter.toLowerCase()}.md`, md);
+  };
+
+  const renderTrackIcon = (tid: SkillTrackId) => {
+    switch (tid) {
+      case "ui_design":
+        return <LayoutTemplate size={14} />;
+      case "video_motion":
+        return <Film size={14} />;
+      case "image_gen":
+        return <Wand2 size={14} />;
+      case "video_gen":
+        return <Video size={14} />;
+      case "data_scraping":
+        return <Radar size={14} />;
+      default:
+        return <Layers size={14} />;
+    }
   };
 
   const weeklyModeHint =
@@ -227,8 +283,8 @@ export function SkillStarBoardView({
 
         <div className="skill-kpi-cards">
           <div className="skill-mini-stat">
-            <span>入榜项目</span>
-            <strong>{board?.counts.total ?? 0}</strong>
+            <span>{activeTrackMeta ? `${activeTrackMeta.shortLabel}榜` : "入榜项目"}</span>
+            <strong>{trackScopedItems.length}</strong>
           </div>
           <div className="skill-mini-stat">
             <span>中国 CN</span>
@@ -244,6 +300,65 @@ export function SkillStarBoardView({
               {topWeeklyItem?.stars_7d_delta ? `+${formatStarCount(topWeeklyItem.stars_7d_delta)}` : "-"}
             </strong>
           </div>
+        </div>
+      </div>
+
+      {/* Specialized Track Boards */}
+      <div className="panel skill-track-panel">
+        <div className="skill-track-grid" role="tablist" aria-label="专项榜单切换">
+          <button
+            type="button"
+            className={`skill-track-card ${trackFilter === "all" ? "active" : ""}`}
+            onClick={() => {
+              setTrackFilter("all");
+              setKindFilter("");
+              setLangFilter("");
+            }}
+          >
+            <div className="skill-track-card-top">
+              <span className="skill-track-icon all">{renderTrackIcon("all")}</span>
+              <strong>全部综合榜</strong>
+              <span className="skill-track-count">
+                {regionFilter === "ALL"
+                  ? board?.counts.total ?? 0
+                  : (board?.items || []).filter((i) => i.region === regionFilter).length}
+              </span>
+            </div>
+            <span className="skill-track-desc">全量 Skill / MCP / Agent / 工作流</span>
+          </button>
+
+          {SKILL_SPECIAL_TRACKS.map((tr) => {
+            const isActive = trackFilter === tr.id;
+            return (
+              <button
+                key={tr.id}
+                type="button"
+                className={`skill-track-card ${isActive ? "active" : ""}`}
+                style={
+                  isActive
+                    ? { borderColor: tr.color, boxShadow: `0 0 0 1px ${tr.color}` }
+                    : undefined
+                }
+                onClick={() => {
+                  setTrackFilter(tr.id);
+                  setKindFilter("");
+                  setLangFilter("");
+                }}
+              >
+                <div className="skill-track-card-top">
+                  <span
+                    className="skill-track-icon"
+                    style={{ color: tr.color, background: `${tr.color}18`, borderColor: `${tr.color}40` }}
+                  >
+                    {renderTrackIcon(tr.id)}
+                  </span>
+                  <strong>{tr.label}</strong>
+                  <span className="skill-track-count">{trackCounts[tr.id]}</span>
+                </div>
+                <span className="skill-track-desc">{tr.desc}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -272,7 +387,7 @@ export function SkillStarBoardView({
           <div className="chip-row" aria-label="地区筛选">
             {(
               [
-                ["ALL", `全部 (${board?.counts.total ?? 0})`],
+                ["ALL", `全部 (${trackScopedItems.length})`],
                 ["CN", `中国 CN (${cnTotal})`],
                 ["GLOBAL", `世界 GLOBAL (${globalTotal})`],
               ] as Array<[SkillRegionFilter, string]>
@@ -429,6 +544,29 @@ export function SkillStarBoardView({
                           {item.region === "CN" ? "CN · 中国" : "GLOBAL · 世界"}
                         </span>
                         <span className="skill-kind-tag">{item.skill_kind}</span>
+                        {getSkillTracks(item).map((tid) => {
+                          const tm = SKILL_TRACK_META_MAP[tid];
+                          return (
+                            <button
+                              key={tid}
+                              type="button"
+                              className="skill-track-chip"
+                              style={{
+                                color: tm.color,
+                                borderColor: `${tm.color}45`,
+                                background: `${tm.color}12`,
+                              }}
+                              onClick={() => {
+                                setTrackFilter(tid);
+                                setKindFilter("");
+                                setLangFilter("");
+                              }}
+                              title={`点击切换到「${tm.label}」专项榜`}
+                            >
+                              {tm.shortLabel}
+                            </button>
+                          );
+                        })}
                         <span className="skill-meta-tag">{item.language}</span>
                         <span className="skill-meta-tag">{item.license}</span>
                         <span className={`skill-activity-tag tone-${h.activityTone}`}>{h.activityLabel}</span>

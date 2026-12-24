@@ -323,6 +323,13 @@ export interface AiOverviewResponse {
 
 export type SkillBoardMode = "global" | "rising";
 export type SkillRegionFilter = "ALL" | "CN" | "GLOBAL";
+export type SkillSpecialTrackId =
+  | "ui_design"
+  | "video_motion"
+  | "image_gen"
+  | "video_gen"
+  | "data_scraping";
+export type SkillTrackId = "all" | SkillSpecialTrackId;
 
 export interface GitHubSkillItem {
   full_name: string;
@@ -344,6 +351,7 @@ export interface GitHubSkillItem {
   region: "CN" | "GLOBAL";
   region_reason: string;
   skill_kind: string;
+  special_tracks?: SkillSpecialTrackId[];
   source_tags: string[];
   stars_7d_delta: number | null;
   stars_7d_pct: number | null;
@@ -366,6 +374,7 @@ export interface SkillBoardResponse {
     cn: number;
     global: number;
     with_weekly_delta: number;
+    by_track?: Record<string, number>;
   };
   items: GitHubSkillItem[];
 }

@@ -709,6 +709,77 @@ function classifyRepoRegionEdge(repo: any): { region: "CN" | "GLOBAL"; reason: s
   return { region: "GLOBAL", reason: "默认归入全球开源生态（未命中 CN 启发式特征）" };
 }
 
+const EDGE_SPECIAL_TRACK_RULES: Array<[string, string[]]> = [
+  [
+    "ui_design",
+    [
+      "ui", "ux", "figma", "design-system", "design system", "shadcn", "tailwind",
+      "component", "wireframe", "storyboard", "prototype", "landing page", "stitch",
+      "theme", "design", "前端", "界面", "组件", "设计系统", "设计",
+    ],
+  ],
+  [
+    "video_motion",
+    [
+      "remotion", "manim", "motion", "animation", "keyframe", "after effects",
+      "lottie", "gsap", "three.js", "webgl", "shader", "subtitle", "caption",
+      "ffmpeg", "capcut", "jianying", "video-edit", "video edit", "timeline",
+      "transition", "kinetic", "动效", "动画", "剪辑", "字幕", "转场", "片头",
+    ],
+  ],
+  [
+    "image_gen",
+    [
+      "comfyui", "stable-diffusion", "stable diffusion", "flux", "midjourney",
+      "sdxl", "lora", "controlnet", "text-to-image", "image-gen", "image generation",
+      "imagen", "diffusion", "inpainting", "upscal", "poster", "infographic",
+      "comic", "manga", "sticker", "生图", "文生图", "出图", "绘画", "海报", "漫画", "图像生成",
+    ],
+  ],
+  [
+    "video_gen",
+    [
+      "text-to-video", "image-to-video", "video-gen", "video generation", "sora",
+      "kling", "veo", "runway", "wan2", "hunyuanvideo", "cogvideo", "mochi",
+      "seedance", "hailuo", "ltx-video", "animatediff", "lip-sync", "lipsync",
+      "digital human", "talking-head", "文生视频", "图生视频", "视频生成", "数字人", "口播", "可灵", "混元视频",
+    ],
+  ],
+  [
+    "data_scraping",
+    [
+      "crawl", "scrape", "scraping", "scraper", "crawler", "spider", "firecrawl",
+      "crawl4ai", "playwright", "puppeteer", "selenium", "headless", "rss", "feed",
+      "extractor", "markdownify", "browser-use", "web-search", "deep-research",
+      "fetch", "monitor", "抓取", "爬虫", "采集", "情报", "监控", "订阅",
+    ],
+  ],
+];
+
+function classifyRepoTracksEdge(repo: any, sourceTags: string[]): string[] {
+  const text = `${repo?.name || ""} ${repo?.description || ""} ${(repo?.topics || []).join(" ")}`.toLowerCase();
+  const out: string[] = [];
+  for (const [trackId, words] of EDGE_SPECIAL_TRACK_RULES) {
+    if (sourceTags.includes(`track_${trackId}`)) {
+      out.push(trackId);
+      continue;
+    }
+    for (const w of words) {
+      if (w.length <= 2) {
+        const re = new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`);
+        if (re.test(text)) {
+          out.push(trackId);
+          break;
+        }
+      } else if (text.includes(w)) {
+        out.push(trackId);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function classifyRepoKindEdge(repo: any, sourceTags: string[]): string {
   const text = `${repo?.name || ""} ${repo?.description || ""} ${(repo?.topics || []).join(" ")}`.toLowerCase();
   if (text.includes("mcp") || sourceTags.includes("mcp_server")) return "MCP 工具";
@@ -746,6 +817,11 @@ async function fetchGithubSkillsEdge(env: WorkerEnv, forceRefresh = false): Prom
     ["topic:ai-agent stars:>=300 archived:false", "ai_agent"],
     ["topic:codex stars:>=30 archived:false", "codex"],
     ["智能体 OR 工作流 stars:>=120 archived:false", "cn_agent"],
+    ['("ui design" OR "design system" OR shadcn OR figma) (ai OR mcp OR skill OR agent OR generator) stars:>=60 archived:false', "track_ui_design"],
+    ['(remotion OR manim OR "motion graphics" OR ffmpeg) (ai OR agent OR mcp OR skill OR video) stars:>=50 archived:false', "track_video_motion"],
+    ['(comfyui OR flux OR "text-to-image" OR "image generation") stars:>=150 archived:false', "track_image_gen"],
+    ['("text-to-video" OR "image-to-video" OR "video generation" OR hunyuanvideo OR cogvideo OR kling) stars:>=100 archived:false', "track_video_gen"],
+    ["(crawl4ai OR firecrawl OR browser-use OR scraper OR crawler OR rss) (ai OR llm OR mcp OR agent) stars:>=80 archived:false", "track_data_scraping"],
     [`(mcp OR agent OR skill OR claude OR codex) created:>=${since14d} stars:>=10 archived:false`, "rising_new"],
   ];
   const headers = buildGithubHeaders(env);
@@ -817,6 +893,7 @@ async function fetchGithubSkillsEdge(env: WorkerEnv, forceRefresh = false): Prom
       region,
       region_reason: reason,
       skill_kind: classifyRepoKindEdge(r, sourceTags),
+      special_tracks: classifyRepoTracksEdge(r, sourceTags),
       source_tags: sourceTags.sort(),
       stars_7d_delta: weeklyDelta,
       stars_7d_pct: growthPct,
@@ -829,8 +906,24 @@ async function fetchGithubSkillsEdge(env: WorkerEnv, forceRefresh = false): Prom
   });
 
   items.sort((a, b) => b.stars - a.stars || b.global_score - a.global_score);
-  const limited = items.slice(0, 100);
+  const pickedMap = new Map<string, (typeof items)[number]>();
+  for (const [trackId] of EDGE_SPECIAL_TRACK_RULES) {
+    for (const it of items.filter((x) => x.special_tracks.includes(trackId)).slice(0, 18)) {
+      pickedMap.set(it.full_name.toLowerCase(), it);
+    }
+  }
+  for (const it of items) {
+    if (pickedMap.size >= 140) break;
+    pickedMap.set(it.full_name.toLowerCase(), it);
+  }
+  const limited = Array.from(pickedMap.values()).sort(
+    (a, b) => b.stars - a.stars || b.global_score - a.global_score
+  );
   const cnCount = limited.filter((i) => i.region === "CN").length;
+  const byTrack: Record<string, number> = {};
+  for (const [trackId] of EDGE_SPECIAL_TRACK_RULES) {
+    byTrack[trackId] = limited.filter((i) => i.special_tracks.includes(trackId)).length;
+  }
   const payload: Record<string, unknown> = {
     schema: "davylab.whimsybox.skills.v1",
     brand: "DAVYLAB",
@@ -844,6 +937,7 @@ async function fetchGithubSkillsEdge(env: WorkerEnv, forceRefresh = false): Prom
       cn: cnCount,
       global: limited.length - cnCount,
       with_weekly_delta: limited.filter((i) => i.stars_7d_delta !== null).length,
+      by_track: byTrack,
     },
     items: limited,
   };

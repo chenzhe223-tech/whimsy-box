@@ -25,6 +25,63 @@ SEARCH_QUERIES: list[tuple[str, str]] = [
     ("topic:llm-workflow stars:>=50 archived:false", "workflow"),
     ("智能体 OR 工作流 stars:>=120 archived:false", "cn_agent"),
     ("mcp OR claude skill 中文 stars:>=20 archived:false", "cn_skill"),
+    ('("ui design" OR "design system" OR shadcn OR figma) (ai OR mcp OR skill OR agent OR generator) stars:>=60 archived:false', "track_ui_design"),
+    ("topic:design-system stars:>=300 archived:false", "track_ui_design"),
+    ('(remotion OR manim OR "motion graphics" OR ffmpeg OR timeline) (ai OR agent OR mcp OR skill OR video) stars:>=50 archived:false', "track_video_motion"),
+    ("topic:remotion OR topic:manim stars:>=120 archived:false", "track_video_motion"),
+    ('(comfyui OR flux OR "text-to-image" OR "image generation" OR lora) stars:>=150 archived:false', "track_image_gen"),
+    ("topic:comfyui OR topic:text-to-image stars:>=200 archived:false", "track_image_gen"),
+    ('("text-to-video" OR "image-to-video" OR "video generation" OR hunyuanvideo OR cogvideo OR kling OR sora) stars:>=100 archived:false', "track_video_gen"),
+    ("topic:text-to-video OR topic:video-generation stars:>=120 archived:false", "track_video_gen"),
+    ("(crawl4ai OR firecrawl OR browser-use OR scraper OR crawler OR rss) (ai OR llm OR mcp OR agent) stars:>=80 archived:false", "track_data_scraping"),
+    ("爬虫 OR 采集 (ai OR mcp OR llm OR 信息) stars:>=40 archived:false", "track_data_scraping"),
+]
+
+SPECIAL_TRACK_RULES: list[tuple[str, tuple[str, ...]]] = [
+    (
+        "ui_design",
+        (
+            "ui", "ux", "figma", "design-system", "design system", "shadcn", "tailwind",
+            "component", "wireframe", "storyboard", "prototype", "landing page", "stitch",
+            "theme", "design", "前端", "界面", "组件", "设计系统", "设计",
+        ),
+    ),
+    (
+        "video_motion",
+        (
+            "remotion", "manim", "motion", "animation", "keyframe", "after effects",
+            "lottie", "gsap", "three.js", "webgl", "shader", "subtitle", "caption",
+            "ffmpeg", "capcut", "jianying", "video-edit", "video edit", "timeline",
+            "transition", "kinetic", "动效", "动画", "剪辑", "字幕", "转场", "片头",
+        ),
+    ),
+    (
+        "image_gen",
+        (
+            "comfyui", "stable-diffusion", "stable diffusion", "flux", "midjourney",
+            "sdxl", "lora", "controlnet", "text-to-image", "image-gen", "image generation",
+            "imagen", "diffusion", "inpainting", "upscal", "poster", "infographic",
+            "comic", "manga", "sticker", "生图", "文生图", "出图", "绘画", "海报", "漫画", "图像生成",
+        ),
+    ),
+    (
+        "video_gen",
+        (
+            "text-to-video", "image-to-video", "video-gen", "video generation", "sora",
+            "kling", "veo", "runway", "wan2", "hunyuanvideo", "cogvideo", "mochi",
+            "seedance", "hailuo", "ltx-video", "animatediff", "lip-sync", "lipsync",
+            "digital human", "talking-head", "文生视频", "图生视频", "视频生成", "数字人", "口播", "可灵", "混元视频",
+        ),
+    ),
+    (
+        "data_scraping",
+        (
+            "crawl", "scrape", "scraping", "scraper", "crawler", "spider", "firecrawl",
+            "crawl4ai", "playwright", "puppeteer", "selenium", "headless", "rss", "feed",
+            "extractor", "markdownify", "browser-use", "web-search", "deep-research",
+            "fetch", "monitor", "抓取", "爬虫", "采集", "情报", "监控", "订阅",
+        ),
+    ),
 ]
 
 # 近 14 天新建高潜（用于冷启动周上升榜补充，明确标注为 new_repo_velocity 估算）
@@ -228,6 +285,25 @@ def _classify_region(repo: dict[str, Any]) -> tuple[str, str]:
     return "GLOBAL", "默认归入全球开源生态（未命中 CN 启发式特征）"
 
 
+def _classify_special_tracks(repo: dict[str, Any], source_tags: set[str]) -> list[str]:
+    text = f"{repo.get('name','')} {repo.get('description','')} {' '.join(repo.get('topics') or [])}".lower()
+    tracks: list[str] = []
+    for track_id, words in SPECIAL_TRACK_RULES:
+        if f"track_{track_id}" in source_tags:
+            tracks.append(track_id)
+            continue
+        for w in words:
+            if len(w) <= 2:
+                # 防止短词 "ui"/"ux" 误命中 "build"/"quick"/"guide" 等单词
+                if re.search(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])", text):
+                    tracks.append(track_id)
+                    break
+            elif w in text:
+                tracks.append(track_id)
+                break
+    return tracks
+
+
 def _classify_skill_kind(repo: dict[str, Any], source_tags: set[str]) -> str:
     text = f"{repo.get('name','')} {repo.get('description','')} {' '.join(repo.get('topics') or [])}".lower()
     if "mcp" in text or "mcp_server" in source_tags:
@@ -338,6 +414,7 @@ def _normalize_repo(
 
     region, region_reason = _classify_region(repo)
     skill_kind = _classify_skill_kind(repo, source_tags)
+    special_tracks = _classify_special_tracks(repo, source_tags)
 
     # Weekly growth calculation — strictly honest source attribution
     base_stars, base_day, span_days = _find_baseline_stars(snapshots, today_str, key)
@@ -403,6 +480,7 @@ def _normalize_repo(
         "region": region,
         "region_reason": region_reason,
         "skill_kind": skill_kind,
+        "special_tracks": special_tracks,
         "source_tags": sorted(source_tags),
         "stars_7d_delta": weekly_delta,
         "stars_7d_pct": growth_pct,
@@ -455,7 +533,7 @@ def fetch_and_export(out_dir: Path, max_items: int = 120, include_trending: bool
         for key, repo in repo_map.items()
     ]
 
-    # Sort Global Top and Rising Top, take union up to max_items
+    # Sort Global Top, Rising Top, and top entries per specialized track
     by_stars = sorted(normalized, key=lambda x: (x["stars"], x["global_score"]), reverse=True)
     by_rising = sorted(
         normalized,
@@ -469,7 +547,11 @@ def fetch_and_export(out_dir: Path, max_items: int = 120, include_trending: bool
 
     chosen_keys: set[str] = set()
     final_items: list[dict[str, Any]] = []
-    for lst in (by_stars[:80], by_rising[:60]):
+    track_buckets = [
+        [it for it in by_stars if tid in it.get("special_tracks", [])][:20]
+        for tid, _ in SPECIAL_TRACK_RULES
+    ]
+    for lst in (*track_buckets, by_stars[:90], by_rising[:60]):
         for it in lst:
             k = it["full_name"].lower()
             if k in chosen_keys:
@@ -516,6 +598,10 @@ def fetch_and_export(out_dir: Path, max_items: int = 120, include_trending: bool
             "cn": cn_count,
             "global": global_count,
             "with_weekly_delta": sum(1 for it in final_items if it["stars_7d_delta"] is not None),
+            "by_track": {
+                tid: sum(1 for it in final_items if tid in it.get("special_tracks", []))
+                for tid, _ in SPECIAL_TRACK_RULES
+            },
         },
         "items": final_items,
     }
@@ -537,7 +623,7 @@ def main() -> None:
         type=Path,
         default=Path(__file__).resolve().parents[2] / "frontend" / "public" / "api" / "v1",
     )
-    parser.add_argument("--max-items", type=int, default=120)
+    parser.add_argument("--max-items", type=int, default=180)
     parser.add_argument("--no-trending", action="store_true")
     args = parser.parse_args()
     fetch_and_export(args.out, max_items=args.max_items, include_trending=not args.no_trending)

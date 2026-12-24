@@ -4,11 +4,123 @@ import type {
   SkillAiInsight,
   SkillBoardMode,
   SkillRegionFilter,
+  SkillSpecialTrackId,
+  SkillTrackId,
 } from "../types/api";
 import type { StudioSeed } from "../components/StudioView";
 import { callUnifiedLlmJson, isLlmConfigured } from "./llmClient";
 
 const AI_INSIGHT_CACHE_KEY = "meridian_skill_ai_insights_v1";
+
+export interface SkillTrackMeta {
+  id: SkillSpecialTrackId;
+  label: string;
+  shortLabel: string;
+  color: string;
+  desc: string;
+  keywords: string[];
+}
+
+export const SKILL_SPECIAL_TRACKS: SkillTrackMeta[] = [
+  {
+    id: "ui_design",
+    label: "UI 设计",
+    shortLabel: "UI 设计",
+    color: "#2563eb",
+    desc: "设计系统、UI 组件库、Figma 联动、前端视觉生成与 Aesthetic Skill",
+    keywords: [
+      "ui", "ux", "figma", "design-system", "design system", "shadcn", "tailwind",
+      "component", "wireframe", "storyboard", "prototype", "landing page", "stitch",
+      "theme", "design", "前端", "界面", "组件", "设计系统", "设计",
+    ],
+  },
+  {
+    id: "video_motion",
+    label: "视频动效",
+    shortLabel: "视频动效",
+    color: "#7c3aed",
+    desc: "Remotion / Manim / FFmpeg / 动效编排、自动字幕与代码化视频工程",
+    keywords: [
+      "remotion", "manim", "motion", "animation", "keyframe", "after effects",
+      "lottie", "gsap", "three.js", "webgl", "shader", "subtitle", "caption",
+      "ffmpeg", "capcut", "jianying", "video-edit", "video edit", "timeline",
+      "transition", "kinetic", "动效", "动画", "剪辑", "字幕", "转场", "片头",
+    ],
+  },
+  {
+    id: "image_gen",
+    label: "生图",
+    shortLabel: "生图",
+    color: "#e11d48",
+    desc: "ComfyUI / Flux / 文生图工作流、海报排版、漫画分镜与视觉素材生成",
+    keywords: [
+      "comfyui", "stable-diffusion", "stable diffusion", "flux", "midjourney",
+      "sdxl", "lora", "controlnet", "text-to-image", "image-gen", "image generation",
+      "imagen", "diffusion", "inpainting", "upscal", "poster", "infographic",
+      "comic", "manga", "sticker", "生图", "文生图", "出图", "绘画", "海报", "漫画", "图像生成",
+    ],
+  },
+  {
+    id: "video_gen",
+    label: "生视频",
+    shortLabel: "生视频",
+    color: "#d97706",
+    desc: "文生视频 / 图生视频大模型、数字人口播、镜头控制与生成式影像管线",
+    keywords: [
+      "text-to-video", "image-to-video", "video-gen", "video generation", "sora",
+      "kling", "veo", "runway", "wan2", "hunyuanvideo", "cogvideo", "mochi",
+      "seedance", "hailuo", "ltx-video", "animatediff", "lip-sync", "lipsync",
+      "digital human", "talking-head", "文生视频", "图生视频", "视频生成", "数字人", "口播", "可灵", "混元视频",
+    ],
+  },
+  {
+    id: "data_scraping",
+    label: "信息抓取",
+    shortLabel: "信息抓取",
+    color: "#059669",
+    desc: "AI 浏览器操控、网页转 Markdown、RSS 聚合、跨平台热榜采集与研究抓取",
+    keywords: [
+      "crawl", "scrape", "scraping", "scraper", "crawler", "spider", "firecrawl",
+      "crawl4ai", "playwright", "puppeteer", "selenium", "headless", "rss", "feed",
+      "extractor", "markdownify", "browser-use", "web-search", "deep-research",
+      "fetch", "monitor", "抓取", "爬虫", "采集", "情报", "监控", "订阅",
+    ],
+  },
+];
+
+export const SKILL_TRACK_META_MAP: Record<SkillSpecialTrackId, SkillTrackMeta> = Object.fromEntries(
+  SKILL_SPECIAL_TRACKS.map((t) => [t.id, t])
+) as Record<SkillSpecialTrackId, SkillTrackMeta>;
+
+export function getSkillTracks(item: GitHubSkillItem): SkillSpecialTrackId[] {
+  const result = new Set<SkillSpecialTrackId>();
+  if (Array.isArray(item.special_tracks)) {
+    for (const tid of item.special_tracks) {
+      if (tid in SKILL_TRACK_META_MAP) result.add(tid);
+    }
+  }
+  const text = `${item.name} ${item.description} ${item.topics.join(" ")}`.toLowerCase();
+  const sourceTags = item.source_tags || [];
+  for (const track of SKILL_SPECIAL_TRACKS) {
+    if (result.has(track.id)) continue;
+    if (sourceTags.includes(`track_${track.id}`)) {
+      result.add(track.id);
+      continue;
+    }
+    for (const w of track.keywords) {
+      if (w.length <= 2) {
+        if (new RegExp(`(?<![a-z0-9])${w}(?![a-z0-9])`).test(text)) {
+          result.add(track.id);
+          break;
+        }
+      } else if (text.includes(w)) {
+        result.add(track.id);
+        break;
+      }
+    }
+  }
+  return Array.from(result);
+}
 
 export interface SkillHeuristicAnalysis {
   mainPurpose: string;
@@ -189,13 +301,16 @@ export function sortAndFilterSkills(
   opts: {
     boardMode: SkillBoardMode;
     region: SkillRegionFilter;
+    track?: SkillTrackId;
     kind: string;
     language: string;
     keyword: string;
   }
 ): GitHubSkillItem[] {
   const kw = opts.keyword.trim().toLowerCase();
+  const trackFilter = opts.track && opts.track !== "all" ? opts.track : null;
   const filtered = items.filter((it) => {
+    if (trackFilter && !getSkillTracks(it).includes(trackFilter)) return false;
     if (opts.region !== "ALL" && it.region !== opts.region) return false;
     if (opts.kind && it.skill_kind !== opts.kind) return false;
     if (opts.language && it.language !== opts.language) return false;
