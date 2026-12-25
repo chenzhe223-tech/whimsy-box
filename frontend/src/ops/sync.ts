@@ -11,6 +11,7 @@ import {
 import type { Batch } from "./reports";
 import { commit } from "./vault";
 import { linkPlans } from "./topic";
+import { loadUnifiedLlmConfig, saveUnifiedLlmConfig } from "../utils/llmClient";
 
 /**
  * 经营数据同步中心客户端。
@@ -22,6 +23,14 @@ export const AUTO_KEY = "opsSyncAuto";
 export const AT_KEY = "opsSyncAt";
 export const MSG_KEY = "opsSyncMsg";
 export const INFO_KEY = "opsSyncInfo";
+export const OPS_SYNC_CONFIG_CHANGED_EVENT = "meridian:ops-sync-config-changed";
+const PAIR_HASH_PREFIX = "#ops-sync=";
+
+function emitSyncConfigChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OPS_SYNC_CONFIG_CHANGED_EVENT));
+  }
+}
 
 export type TrafficDay = {
   date: string;
@@ -88,9 +97,130 @@ export const syncInfo = (): SyncInfo => {
     return {};
   }
 };
-export const setSyncUrl = (u: string) => localStorage.setItem(URL_KEY, u.trim());
-export const setSyncAuto = (on: boolean) =>
+export const setSyncUrl = (u: string) => {
+  localStorage.setItem(URL_KEY, u.trim());
+  emitSyncConfigChanged();
+};
+export const setSyncAuto = (on: boolean) => {
   localStorage.setItem(AUTO_KEY, on ? "1" : "0");
+  emitSyncConfigChanged();
+};
+
+function toBase64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(encoded: string): string {
+  const norm = encoded.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = norm + "=".repeat((4 - (norm.length % 4)) % 4);
+  const bin = atob(padded);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+export interface MobilePairPayload {
+  u: string;
+  a?: 0 | 1;
+  p?: string;
+}
+
+/**
+ * 生成手机 / iPad 一键配对链接（通过 URL Hash 传递，绝不发往页面托管服务器）。
+ */
+export function buildMobilePairLink(opts?: {
+  url?: string;
+  auto?: boolean;
+  accessPassword?: string;
+}): string {
+  const targetUrl = (opts?.url ?? syncUrl()).trim();
+  if (!/^https?:\/\/\S+$/i.test(targetUrl)) {
+    throw Error("请先填写有效的同步中心地址（https://...）");
+  }
+  const payload: MobilePairPayload = {
+    u: targetUrl,
+    a: (opts?.auto ?? syncAuto()) ? 1 : 0,
+  };
+  const pwd = (opts?.accessPassword || "").trim();
+  if (pwd) payload.p = pwd;
+  const base =
+    typeof window !== "undefined"
+      ? `${window.location.origin}${window.location.pathname}`
+      : "";
+  return `${base}${PAIR_HASH_PREFIX}${toBase64Url(JSON.stringify(payload))}`;
+}
+
+export interface MobilePairConsumeResult {
+  paired: boolean;
+  syncConfigured: boolean;
+  passwordConfigured: boolean;
+  error?: string;
+}
+
+/**
+ * 启动时检测 URL Hash 中的 #ops-sync=... 配对信息，自动落盘并立刻清除地址栏 Hash，
+ * 避免密钥残留在浏览器历史或截图中。
+ */
+export function consumeMobilePairFromHash(): MobilePairConsumeResult {
+  if (typeof window === "undefined") {
+    return { paired: false, syncConfigured: false, passwordConfigured: false };
+  }
+  const hash = window.location.hash || "";
+  if (!hash.startsWith(PAIR_HASH_PREFIX)) {
+    return { paired: false, syncConfigured: false, passwordConfigured: false };
+  }
+  const raw = hash.slice(PAIR_HASH_PREFIX.length).trim();
+  // 无论解析成败都立即清除地址栏 Hash，防止敏感密钥滞留
+  try {
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+  } catch {
+    window.location.hash = "";
+  }
+  if (!raw) {
+    return {
+      paired: false,
+      syncConfigured: false,
+      passwordConfigured: false,
+      error: "配对链接为空",
+    };
+  }
+  try {
+    const parsed = JSON.parse(fromBase64Url(raw)) as Partial<MobilePairPayload>;
+    const u = typeof parsed.u === "string" ? parsed.u.trim() : "";
+    if (!/^https?:\/\/\S+$/i.test(u)) {
+      return {
+        paired: false,
+        syncConfigured: false,
+        passwordConfigured: false,
+        error: "配对链接中的同步中心地址无效",
+      };
+    }
+    localStorage.setItem(URL_KEY, u);
+    localStorage.setItem(AUTO_KEY, parsed.a === 0 ? "0" : "1");
+    let passwordConfigured = false;
+    if (typeof parsed.p === "string" && parsed.p.trim()) {
+      const cfg = loadUnifiedLlmConfig();
+      saveUnifiedLlmConfig({ ...cfg, managedAccessPassword: parsed.p.trim() });
+      passwordConfigured = true;
+    }
+    emitSyncConfigChanged();
+    return { paired: true, syncConfigured: true, passwordConfigured };
+  } catch {
+    return {
+      paired: false,
+      syncConfigured: false,
+      passwordConfigured: false,
+      error: "无法解析手机/Pad 配对链接，请重新从电脑端生成",
+    };
+  }
+}
 
 const okRow = (r: Row) =>
   !!r &&

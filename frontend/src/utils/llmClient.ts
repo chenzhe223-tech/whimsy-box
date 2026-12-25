@@ -22,6 +22,8 @@ export interface UnifiedLlmConfig {
   customApiKey: string;
   customBaseUrl: string;
   customModel: string;
+  // Managed Worker access password (stored locally only)
+  managedAccessPassword: string;
   // Transport
   useEdgeProxyFallback: boolean;
 }
@@ -30,6 +32,9 @@ export interface ManagedLlmKeyStatus {
   checked: boolean;
   deepseekManaged: boolean;
   geminiManaged: boolean;
+  passwordRequired: boolean;
+  passwordConfigured: boolean;
+  passwordVerified: boolean;
 }
 
 export interface GeminiGroundedResult {
@@ -119,26 +124,48 @@ let managedStatusCache: ManagedLlmKeyStatus = {
   checked: false,
   deepseekManaged: false,
   geminiManaged: false,
+  passwordRequired: false,
+  passwordConfigured: false,
+  passwordVerified: false,
 };
 
 export function getManagedLlmKeyStatus(): ManagedLlmKeyStatus {
   return { ...managedStatusCache };
 }
 
-export async function refreshManagedLlmStatus(): Promise<ManagedLlmKeyStatus> {
+export async function refreshManagedLlmStatus(
+  passwordOverride?: string
+): Promise<ManagedLlmKeyStatus> {
   const apiBase = getApiBase();
   if (!apiBase) return { ...managedStatusCache };
   try {
-    const resp = await fetch(`${apiBase}/api/llm/status`, { cache: "no-store" });
+    const pwd =
+      typeof passwordOverride === "string"
+        ? passwordOverride.trim()
+        : loadUnifiedLlmConfig().managedAccessPassword.trim();
+    const headers: Record<string, string> = {};
+    if (pwd) {
+      headers["X-Access-Password"] = pwd;
+    }
+    const resp = await fetch(`${apiBase}/api/llm/status`, {
+      cache: "no-store",
+      headers,
+    });
     if (resp.ok) {
       const data = (await resp.json()) as {
         deepseek_managed?: boolean;
         gemini_managed?: boolean;
+        password_required?: boolean;
+        password_configured?: boolean;
+        password_verified?: boolean;
       };
       managedStatusCache = {
         checked: true,
         deepseekManaged: Boolean(data.deepseek_managed),
         geminiManaged: Boolean(data.gemini_managed),
+        passwordRequired: Boolean(data.password_required),
+        passwordConfigured: Boolean(data.password_configured),
+        passwordVerified: Boolean(data.password_verified),
       };
       emitConfigChanged();
     }
@@ -193,6 +220,7 @@ export function getDefaultLlmConfig(): UnifiedLlmConfig {
     customApiKey: "",
     customBaseUrl: "",
     customModel: "deepseek-chat",
+    managedAccessPassword: "",
     useEdgeProxyFallback: true,
   };
 }
@@ -251,6 +279,10 @@ export function loadUnifiedLlmConfig(): UnifiedLlmConfig {
         customApiKey: typeof parsed.customApiKey === "string" ? parsed.customApiKey.trim() : "",
         customBaseUrl: (parsed.customBaseUrl || "").trim().replace(/\/+$/, ""),
         customModel: (parsed.customModel || defaults.customModel).trim(),
+        managedAccessPassword:
+          typeof parsed.managedAccessPassword === "string"
+            ? parsed.managedAccessPassword.trim()
+            : "",
         useEdgeProxyFallback:
           typeof parsed.useEdgeProxyFallback === "boolean" ? parsed.useEdgeProxyFallback : true,
       };
@@ -357,6 +389,7 @@ export function saveUnifiedLlmConfig(cfg: UnifiedLlmConfig): void {
       customApiKey: cfg.customApiKey.trim(),
       customBaseUrl: cfg.customBaseUrl.trim().replace(/\/+$/, ""),
       customModel: (cfg.customModel || "deepseek-chat").trim(),
+      managedAccessPassword: (cfg.managedAccessPassword || "").trim(),
     };
     localStorage.setItem(LLM_CONFIG_STORAGE_KEY, JSON.stringify(normalized));
     emitConfigChanged();
@@ -568,7 +601,11 @@ function resolveExecutionTarget(
     const apiKey = cfg.deepseekApiKey.trim();
     const useManagedProxyOnly = !apiKey && managedStatusCache.deepseekManaged;
     if (!apiKey && !useManagedProxyOnly) {
-      throw new Error("尚未配置 DeepSeek 官方 API Key，请点击顶部「AI 引擎」按钮填写或配置云端托管密钥。");
+      throw new Error(
+        managedStatusCache.passwordRequired && !managedStatusCache.passwordVerified
+          ? "使用平台托管 API 需要输入访问密码，或在顶部「AI 引擎」填写您自己的本地 API Key。"
+          : "尚未配置 DeepSeek 官方 API Key，请点击顶部「AI 引擎」输入访问密码或填写您自己的本地 API Key。"
+      );
     }
     const base = cfg.deepseekBaseUrl || DEEPSEEK_OFFICIAL_BASE_URL;
     const rawModel =
@@ -589,7 +626,11 @@ function resolveExecutionTarget(
     const apiKey = cfg.geminiApiKey.trim();
     const useManagedProxyOnly = !apiKey && managedStatusCache.geminiManaged;
     if (!apiKey && !useManagedProxyOnly) {
-      throw new Error("尚未配置 Gemini API Key，请点击顶部「AI 引擎」按钮填写或配置云端托管密钥。");
+      throw new Error(
+        managedStatusCache.passwordRequired && !managedStatusCache.passwordVerified
+          ? "调用平台托管 Gemini API 需要先输入访问密码，或在顶部「AI 引擎」填写您自己的本地 API Key（无需 API Key 的基础功能均可正常使用）。"
+          : "尚未配置 Gemini API Key，请点击顶部「AI 引擎」输入访问密码或填写您自己的本地 API Key。"
+      );
     }
     const base = cfg.geminiBaseUrl || GEMINI_OPENAI_BASE_URL;
     const model =
@@ -624,6 +665,7 @@ function resolveExecutionTarget(
 async function postOpenAiCompatible(params: {
   endpoint: string;
   apiKey: string;
+  accessPassword?: string;
   model: string;
   systemPrompt: string;
   userPrompt: string;
@@ -655,6 +697,8 @@ async function postOpenAiCompatible(params: {
   };
   if (params.apiKey) {
     headers.Authorization = `Bearer ${params.apiKey}`;
+  } else if (params.accessPassword) {
+    headers["X-Access-Password"] = params.accessPassword;
   }
   const resp = await fetch(params.endpoint, {
     method: "POST",
@@ -722,6 +766,7 @@ async function executeTargetChat(
     return postOpenAiCompatible({
       endpoint: `${apiBase}/api/llm/chat`,
       apiKey: "",
+      accessPassword: cfg.managedAccessPassword.trim(),
       model: target.model,
       systemPrompt: options.systemPrompt,
       userPrompt: options.userPrompt,
@@ -932,13 +977,19 @@ export async function callGeminiGroundedInteraction(params: {
   const localKey = cfg.geminiApiKey.trim();
   const apiBase = getApiBase();
 
-  const sendVia = async (url: string, keyHeader: string): Promise<any> => {
+  const sendVia = async (
+    url: string,
+    keyHeader: string,
+    accessPassword = ""
+  ): Promise<any> => {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       "Api-Revision": "2026-05-20",
     };
     if (keyHeader) {
       headers["x-goog-api-key"] = keyHeader;
+    } else if (accessPassword) {
+      headers["X-Access-Password"] = accessPassword;
     }
     const resp = await fetch(url, {
       method: "POST",
@@ -969,7 +1020,11 @@ export async function callGeminiGroundedInteraction(params: {
       }
     }
   } else if (managedStatusCache.geminiManaged && apiBase) {
-    data = await sendVia(`${apiBase}/api/llm/gemini-interactions`, "");
+    data = await sendVia(
+      `${apiBase}/api/llm/gemini-interactions`,
+      "",
+      cfg.managedAccessPassword.trim()
+    );
   } else {
     return null;
   }

@@ -12,11 +12,13 @@
     "@e965/xlsx": "^0.20.3",
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
+    "@types/qrcode": "^1.5.6",
     "echarts": "^6.1.0",
     "gifenc": "^1.0.3",
     "idb-keyval": "^6.2.2",
     "lucide-react": "^0.460.0",
     "mediabunny": "^1.66.5",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "read-excel-file": "^5.8.8"

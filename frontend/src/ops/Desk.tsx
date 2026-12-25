@@ -51,7 +51,12 @@ import { DataSync } from "./DataCenter";
 import { TopicEval } from "./TopicEval";
 import { Plans } from "./Plans";
 import { evaluateTopic, nextTid } from "./topic";
-import { syncUrl, syncAuto, syncOnce } from "./sync";
+import {
+  syncUrl,
+  syncAuto,
+  syncOnce,
+  OPS_SYNC_CONFIG_CHANGED_EVENT,
+} from "./sync";
 import "./desk.css";
 import "./radar.css";
 const modes = ["热点快讯", "深度解读", "实用指南", "系列开发"];
@@ -73,13 +78,21 @@ export default function Desk(props: Props) {
     [note, N] = useState(""),
     [center, C] = useState(0),
     [tab, T] = useState(0),
-    [hidden, H] = useState(true);
+    [hidden, H] = useState(true),
+    [syncVer, setSyncVer] = useState(0),
+    [syncing, setSyncing] = useState(false);
   useEffect(() => {
     read()
       .then(set)
       .catch(() => N("无法打开本地数据库，请检查浏览器存储权限"));
   }, []);
-  // 同步中心：打开时拉一次，之后每 60 秒 / 窗口聚焦时拉一次；只合并有变化的快照。
+  useEffect(() => {
+    const onCfg = () => setSyncVer((v) => v + 1);
+    window.addEventListener(OPS_SYNC_CONFIG_CHANGED_EVENT, onCfg);
+    return () =>
+      window.removeEventListener(OPS_SYNC_CONFIG_CHANGED_EVENT, onCfg);
+  }, []);
+  // 同步中心：打开时拉一次，之后每 60 秒 / 切回前台 / iOS Safari pageshow 恢复时拉一次；只合并有变化的快照。
   useEffect(() => {
     if (!syncUrl() || !syncAuto()) return;
     let alive = true;
@@ -94,15 +107,41 @@ export default function Desk(props: Props) {
     void tick();
     const id = setInterval(() => void tick(), 60000);
     const onFocus = () => void tick();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void tick();
+    };
+    const onPageShow = () => void tick();
     window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       alive = false;
       clearInterval(id);
       window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
     };
-  }, []);
+  }, [syncVer]);
+  const handleManualSync = async () => {
+    if (!syncUrl()) {
+      go(3, 2);
+      return;
+    }
+    setSyncing(true);
+    try {
+      const r = await syncOnce();
+      set(await read());
+      N(
+        r.changed
+          ? `同步完成：作品 ${r.rows} 条（新增 ${r.added} / 更新 ${r.updated}）`
+          : "同步完成：经营数据已是最新",
+      );
+    } catch (e) {
+      N("同步失败：" + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setSyncing(false);
+    }
+  };
   const save: Save = async (fn, msg = "已保存至本机") => {
     try {
       await commit(fn);
@@ -179,6 +218,9 @@ export default function Desk(props: Props) {
             {hidden ? "显示经营数据" : "隐藏经营数据"}
           </button>
           <button onClick={props.refresh}>刷新情报</button>
+          <button disabled={syncing} onClick={() => void handleManualSync()}>
+            {syncUrl() ? (syncing ? "同步中…" : "同步经营数据") : "手机/Pad 绑定同步"}
+          </button>
         </div>
         {tabList.length > 1 && (
           <div className="orow">

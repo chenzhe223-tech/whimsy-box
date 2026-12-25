@@ -56,6 +56,7 @@ import {
   getLlmStatusSummary,
   refreshManagedLlmStatus,
 } from "./utils/llmClient";
+import { consumeMobilePairFromHash } from "./ops/sync";
 import {
   VIRAL_GOAL_META,
   evaluateItemViralProfile,
@@ -177,6 +178,19 @@ export default function App() {
   }, [query, selectedCategory, selectedSourceId, hours, sortBy]);
 
   useEffect(() => {
+    const paired = consumeMobilePairFromHash();
+    if (paired.paired) {
+      setActiveTab("desk");
+      setBanner({
+        type: "info",
+        text: `已完成手机 / iPad 同步中心绑定${paired.passwordConfigured ? "并解锁 AI 访问密码" : ""}，地址栏密钥已自动清除，正在同步最新经营数据…`,
+      });
+    } else if (paired.error) {
+      setBanner({
+        type: "error",
+        text: `移动端配对失败：${paired.error}`,
+      });
+    }
     void loadMetadata();
     void refreshManagedLlmStatus();
   }, [loadMetadata]);

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   Check,
+  KeyRound,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -39,15 +40,19 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
   const [managedStatus, setManagedStatus] = useState<ManagedLlmKeyStatus>(() =>
     getManagedLlmKeyStatus()
   );
+  const [verifyingPwd, setVerifyingPwd] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [, setUsageVersion] = useState(0);
 
   useEffect(() => {
     if (open) {
-      setCfg(loadUnifiedLlmConfig());
+      const loaded = loadUnifiedLlmConfig();
+      setCfg(loaded);
       setTestResult(null);
+      setPwdFeedback(null);
       setSavedNotice(false);
       setUsageVersion((v) => v + 1);
-      void refreshManagedLlmStatus().then((st) => setManagedStatus(st));
+      void refreshManagedLlmStatus(loaded.managedAccessPassword).then((st) => setManagedStatus(st));
     }
   }, [open]);
 
@@ -57,8 +62,42 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
   const geminiBudget = getGeminiBudgetStatus(cfg);
   const deepseekUsage = ledger.byProvider.deepseek;
 
+  const handleVerifyPassword = async () => {
+    setVerifyingPwd(true);
+    setPwdFeedback(null);
+    try {
+      saveUnifiedLlmConfig(cfg);
+      const st = await refreshManagedLlmStatus(cfg.managedAccessPassword);
+      setManagedStatus(st);
+      if (!cfg.managedAccessPassword.trim()) {
+        setPwdFeedback({
+          ok: false,
+          text: "已清除访问密码。您仍可在下方填入自己的本地 API Key 使用 AI 分析功能。",
+        });
+      } else if (st.passwordVerified && (st.geminiManaged || st.deepseekManaged)) {
+        setPwdFeedback({
+          ok: true,
+          text: `密码验证通过，已解锁平台托管${st.geminiManaged ? " Gemini" : ""}${st.deepseekManaged ? " / DeepSeek" : ""}。`,
+        });
+      } else if (!st.passwordConfigured) {
+        setPwdFeedback({
+          ok: false,
+          text: "云端尚未设置 LLM_ACCESS_PASSWORD，暂不可用托管额度；请直接填写您自己的本地 API Key。",
+        });
+      } else {
+        setPwdFeedback({
+          ok: false,
+          text: "访问密码不正确。如无密码，可直接在下方填写您自己的 Gemini / DeepSeek API Key。",
+        });
+      }
+    } finally {
+      setVerifyingPwd(false);
+    }
+  };
+
   const handleSave = () => {
     saveUnifiedLlmConfig(cfg);
+    void refreshManagedLlmStatus(cfg.managedAccessPassword).then((st) => setManagedStatus(st));
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 1800);
   };
@@ -68,6 +107,8 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
     setTestResult(null);
     try {
       saveUnifiedLlmConfig(cfg);
+      const st = await refreshManagedLlmStatus(cfg.managedAccessPassword);
+      setManagedStatus(st);
       const res = await testLlmConnection(cfg, cfg.activeProvider);
       setTestResult({ ok: true, text: res.message });
       setUsageVersion((v) => v + 1);
@@ -143,18 +184,84 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
           >
             <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2, color: "var(--accent)" }} />
             <div>
-              支持<strong>浏览器本地存储</strong>与<strong>Cloudflare Worker 云端加密托管</strong>双模式；优先以
-              <strong> Gemini 4 Neon </strong>做联网实证分析，月费用达到 <strong>${cfg.geminiMonthlyBudgetUsd}</strong> 后自动切换
-              <strong> DeepSeek 官方 API</strong>。
+              <strong>双轨权限机制</strong>：无需调用 API Key 的热点雷达、看板与基础功能所有访客均可直接使用；涉及调用平台托管
+              <strong> Gemini / DeepSeek </strong>需输入访问密码解锁；<strong>无密码时</strong>可在下方填入您自己的 API Key（仅存本机浏览器，不消耗平台额度）。
               {(managedStatus.geminiManaged || managedStatus.deepseekManaged) && (
                 <div style={{ marginTop: 4, color: "#059669", fontWeight: 600 }}>
-                  ✓ 已检测到云端托管 Secret：
+                  ✓ 访问密码已验证，已解锁云端托管：
                   {managedStatus.geminiManaged ? " GEMINI_API_KEY" : ""}
                   {managedStatus.deepseekManaged ? " DEEPSEEK_API_KEY" : ""}
-                  （本机留空即可直接调用）
+                  （下方 Key 留空即可直接调用）
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Managed Access Password Gate */}
+          <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                flexWrap: "wrap",
+              }}
+            >
+              <div className="panel-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <KeyRound size={14} />
+                平台访问密码（解锁云端托管 Gemini / DeepSeek）
+              </div>
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  color: managedStatus.passwordVerified ? "#059669" : "#b45309",
+                }}
+              >
+                {managedStatus.passwordVerified
+                  ? "已解锁托管额度"
+                  : managedStatus.passwordRequired
+                    ? "未解锁（需密码或填个人 Key）"
+                    : "仅本地 Key 模式"}
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <input
+                type="password"
+                className="input"
+                style={{ flex: 1, minWidth: 180 }}
+                placeholder="输入平台访问密码（无密码可留空，改为下方填写个人 API Key）"
+                value={cfg.managedAccessPassword}
+                onChange={(e) =>
+                  setCfg((p) => ({ ...p, managedAccessPassword: e.target.value }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleVerifyPassword();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="btn"
+                disabled={verifyingPwd}
+                onClick={() => void handleVerifyPassword()}
+              >
+                {verifyingPwd ? "验证中..." : "验证并解锁"}
+              </button>
+            </div>
+            {pwdFeedback && (
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: pwdFeedback.ok ? "#047857" : "#b45309",
+                }}
+              >
+                {pwdFeedback.text}
+              </div>
+            )}
           </div>
 
           {/* Provider selector */}
@@ -333,12 +440,18 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
             <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
               <span>
                 Gemini API Key（AIza...
-                {managedStatus.geminiManaged ? " · 云端已托管，可留空" : ""}）
+                {managedStatus.geminiManaged
+                  ? " · 云端已密码解锁，可留空"
+                  : " · 无密码时填您自己的 Key 即可本地调用"}）
               </span>
               <input
                 type="password"
                 className="input"
-                placeholder={managedStatus.geminiManaged ? "留空则使用云端加密托管 Key" : "AIzaSy..."}
+                placeholder={
+                  managedStatus.geminiManaged
+                    ? "留空则使用已解锁的云端托管 Key"
+                    : "AIzaSy...（填您自己的 Key，仅存本机浏览器）"
+                }
                 value={cfg.geminiApiKey}
                 onChange={(e) => setCfg((p) => ({ ...p, geminiApiKey: e.target.value }))}
               />

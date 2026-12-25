@@ -25,7 +25,7 @@ interface RawItem {
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization, x-goog-api-key, Api-Revision",
+  "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization, x-goog-api-key, Api-Revision, X-Access-Password",
   "Content-Type": "application/json; charset=utf-8",
 };
 
@@ -668,7 +668,37 @@ interface WorkerEnv {
   APIFY_DOUYIN_MUSIC_ACTOR?: string;
   DEEPSEEK_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  LLM_ACCESS_PASSWORD?: string;
   GITHUB_TOKEN?: string;
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function getManagedLlmAccess(request: Request, env: WorkerEnv) {
+  const hasDeepSeek = Boolean(env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY.trim().length > 8);
+  const hasGemini = Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 8);
+  const hasManagedKeys = hasDeepSeek || hasGemini;
+  const expected = (env.LLM_ACCESS_PASSWORD || "").trim();
+  const passwordConfigured = expected.length > 0;
+  const provided = (request.headers.get("X-Access-Password") || "").trim();
+  const passwordVerified =
+    passwordConfigured && provided.length > 0 && constantTimeEqual(provided, expected);
+  const canUseManaged = hasManagedKeys && passwordVerified;
+  return {
+    hasDeepSeek,
+    hasGemini,
+    hasManagedKeys,
+    passwordConfigured,
+    passwordVerified,
+    canUseManaged,
+  };
 }
 
 const GITHUB_EDGE_CACHE_TTL_MS = 6 * 3600 * 1000;
@@ -1650,10 +1680,14 @@ export default {
       );
     }
     if (url.pathname === "/api/llm/status") {
+      const access = getManagedLlmAccess(request, env);
       return new Response(
         JSON.stringify({
-          deepseek_managed: Boolean(env.DEEPSEEK_API_KEY && env.DEEPSEEK_API_KEY.trim().length > 8),
-          gemini_managed: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 8),
+          deepseek_managed: access.canUseManaged && access.hasDeepSeek,
+          gemini_managed: access.canUseManaged && access.hasGemini,
+          password_required: access.hasManagedKeys,
+          password_configured: access.passwordConfigured,
+          password_verified: access.passwordVerified,
         }),
         { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
@@ -1763,12 +1797,24 @@ export default {
         const headerKey =
           (request.headers.get("x-goog-api-key") || "").trim() ||
           (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-        const apiKey = headerKey.length >= 10 ? headerKey : (env.GEMINI_API_KEY || "").trim();
-        if (!apiKey) {
-          return new Response(
-            JSON.stringify({ error: "Missing Gemini API key (neither client key nor Worker GEMINI_API_KEY secret)" }),
-            { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
-          );
+        let apiKey = "";
+        if (headerKey.length >= 10) {
+          apiKey = headerKey;
+        } else {
+          const access = getManagedLlmAccess(request, env);
+          if (access.canUseManaged && access.hasGemini) {
+            apiKey = (env.GEMINI_API_KEY || "").trim();
+          } else {
+            return new Response(
+              JSON.stringify({
+                error: access.passwordConfigured
+                  ? "需要输入平台访问密码才能使用托管 Gemini API，或在「AI 引擎」中填写您自己的本地 API Key。"
+                  : "托管 Gemini API 已锁定（尚未配置 LLM_ACCESS_PASSWORD），请在「AI 引擎」中填写您自己的本地 API Key。",
+                code: "ACCESS_PASSWORD_REQUIRED",
+              }),
+              { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+            );
+          }
         }
         const apiRevision = request.headers.get("Api-Revision") || "2026-05-20";
         const upstreamResp = await fetch(
@@ -1822,16 +1868,23 @@ export default {
         }
         let authHeader = request.headers.get("Authorization") || "";
         if (!authHeader.startsWith("Bearer ") || authHeader.length < 14) {
-          if (resolved.host === "api.deepseek.com" && env.DEEPSEEK_API_KEY) {
-            authHeader = `Bearer ${env.DEEPSEEK_API_KEY}`;
+          const access = getManagedLlmAccess(request, env);
+          if (resolved.host === "api.deepseek.com" && access.canUseManaged && access.hasDeepSeek) {
+            authHeader = `Bearer ${(env.DEEPSEEK_API_KEY || "").trim()}`;
           } else if (
             resolved.host === "generativelanguage.googleapis.com" &&
-            env.GEMINI_API_KEY
+            access.canUseManaged &&
+            access.hasGemini
           ) {
-            authHeader = `Bearer ${env.GEMINI_API_KEY}`;
+            authHeader = `Bearer ${(env.GEMINI_API_KEY || "").trim()}`;
           } else {
             return new Response(
-              JSON.stringify({ error: "Missing Authorization Bearer API key" }),
+              JSON.stringify({
+                error: access.passwordConfigured
+                  ? "需要输入平台访问密码才能使用托管 AI API，或在「AI 引擎」中填写您自己的本地 API Key。"
+                  : "托管 AI API 已锁定，请在「AI 引擎」中填写您自己的本地 API Key。",
+                code: "ACCESS_PASSWORD_REQUIRED",
+              }),
               { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
             );
           }
