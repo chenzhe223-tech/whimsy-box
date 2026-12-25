@@ -157,7 +157,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
     <div className="drawer-backdrop" onClick={onClose}>
       <div
         className="drawer"
-        style={{ width: "min(660px, 95vw)" }}
+        style={{ width: "min(740px, 96vw)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="drawer-header">
@@ -267,41 +267,33 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
           {/* Provider selector */}
           <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <div className="panel-title">当前激活主力引擎</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 8 }}>
+            <div className="llm-provider-grid">
               {providerCards.map((p) => {
                 const active = cfg.activeProvider === p.id;
                 return (
                   <button
                     key={p.id}
                     type="button"
+                    className="llm-provider-card"
                     onClick={() => setCfg((prev) => ({ ...prev, activeProvider: p.id }))}
                     style={{
-                      textAlign: "left",
-                      padding: "10px 12px",
-                      borderRadius: 10,
                       border: active ? "1.5px solid var(--accent)" : "1px solid var(--border)",
                       background: active ? "var(--accent-soft)" : "var(--surface-subtle)",
-                      cursor: "pointer",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 4,
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-                      <strong style={{ fontSize: 13, color: "var(--text-primary)" }}>{p.title}</strong>
+                    <div className="llm-provider-head">
+                      <strong className="llm-provider-title" style={{ color: "var(--ink)" }}>{p.title}</strong>
                       <span
+                        className="llm-provider-badge"
                         style={{
-                          fontSize: 10.5,
-                          padding: "1px 6px",
-                          borderRadius: 999,
                           background: active ? "var(--accent)" : "var(--surface)",
-                          color: active ? "#fff" : "var(--text-muted)",
+                          color: active ? "#fff" : "var(--ink-muted)",
                         }}
                       >
                         {p.badge}
                       </span>
                     </div>
-                    <span style={{ fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.4 }}>
+                    <span className="llm-provider-desc" style={{ color: "var(--ink-muted)" }}>
                       {p.desc}
                     </span>
                   </button>
@@ -312,13 +304,13 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
 
           {/* DeepSeek Official Config */}
           <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px 10px" }}>
               <span>DeepSeek 官方 API 配置（主力 & 自动兜底）</span>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 400 }}>
+              <span style={{ fontSize: 11, color: "var(--ink-muted)", fontWeight: 400 }}>
                 本月调用 {deepseekUsage.calls} 次 · 估算 ${deepseekUsage.estimatedUsd.toFixed(3)}
               </span>
             </div>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+            <label className="llm-field">
               <span>
                 DeepSeek API Key（sk-...
                 {managedStatus.deepseekManaged ? " · 云端已托管，可留空" : ""}）
@@ -331,8 +323,8 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                 onChange={(e) => setCfg((p) => ({ ...p, deepseekApiKey: e.target.value }))}
               />
             </label>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+            <div className="llm-form-grid-2">
+              <label className="llm-field">
                 <span>快速模型（筛选/生成/审查）</span>
                 <select
                   className="input"
@@ -346,7 +338,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                   ))}
                 </select>
               </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <label className="llm-field">
                 <span>深度推理模型（长文/深度推演）</span>
                 <select
                   className="input"
@@ -361,7 +353,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                 </select>
               </label>
             </div>
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+            <label className="llm-field">
               <span>官方 Base URL</span>
               <input
                 type="text"
@@ -375,7 +367,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
 
           {/* Gemini API + $10 Monthly Budget Guardrail */}
           <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px 10px" }}>
               <span>Gemini API 与每月赠金预算护栏（{ledger.month}）</span>
               <span
                 style={{
@@ -437,7 +429,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
               </div>
             )}
 
-            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+            <label className="llm-field">
               <span>
                 Gemini API Key（AIza...
                 {managedStatus.geminiManaged
@@ -457,8 +449,8 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
               />
             </label>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 120px", gap: 8 }}>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+            <div className="llm-form-grid-3">
+              <label className="llm-field">
                 <span>主力分析模型（推荐 Neon）</span>
                 <select
                   className="input"
@@ -472,7 +464,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                   ))}
                 </select>
               </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <label className="llm-field">
                 <span>深度推理模型</span>
                 <select
                   className="input"
@@ -486,7 +478,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                   ))}
                 </select>
               </label>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <label className="llm-field">
                 <span>月上限 (USD)</span>
                 <input
                   type="number"
@@ -530,7 +522,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                 </button>
               </div>
             </div>
-            <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+            <div style={{ fontSize: 11, color: "var(--ink-muted)", overflowWrap: "anywhere", lineHeight: 1.5 }}>
               网关：{GEMINI_OPENAI_BASE_URL} + Interactions Grounding API（gemini-4-neon 官方价 $3/$15 per 1M tokens 精准计费）。
             </div>
           </div>
@@ -539,7 +531,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
           {cfg.activeProvider === "custom" && (
             <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div className="panel-title">自定义 OpenAI 兼容接口</div>
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <label className="llm-field">
                 <span>Base URL</span>
                 <input
                   type="text"
@@ -549,8 +541,8 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                   onChange={(e) => setCfg((p) => ({ ...p, customBaseUrl: e.target.value }))}
                 />
               </label>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <div className="llm-form-grid-2">
+                <label className="llm-field">
                   <span>API Key</span>
                   <input
                     type="password"
@@ -559,7 +551,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
                     onChange={(e) => setCfg((p) => ({ ...p, customApiKey: e.target.value }))}
                   />
                 </label>
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                <label className="llm-field">
                   <span>模型名</span>
                   <input
                     type="text"
@@ -597,7 +589,7 @@ export function LlmSettingsModal({ open, onClose }: LlmSettingsModalProps) {
             </div>
           )}
 
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, paddingTop: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 4 }}>
             <button
               type="button"
               className="btn"
