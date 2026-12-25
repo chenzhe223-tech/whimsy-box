@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   Bookmark,
   BookOpenCheck,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   ExternalLink,
+  Filter,
+  Flame,
   Layers,
   Lightbulb,
   Palette,
@@ -11,8 +17,10 @@ import {
   RefreshCw,
   Rss,
   Search,
+  ShieldCheck,
   Sparkles,
-  Trash2,
+  Target,
+  X,
 } from "lucide-react";
 import {
   addCustomFeed,
@@ -37,7 +45,22 @@ import {
   type BenchmarkAccountPreset,
 } from "../data/benchmarkAccounts";
 import type { CustomFeed, RawItem, TopicCluster } from "../types/api";
+import {
+  buildBenchmarkClusters,
+  cleanAndTagBenchmarkItems,
+  computeDailyBriefStats,
+  computeDomainSignals,
+  computeMatrixHealth,
+  enrichClusterWithAi,
+  enrichTopClustersBatch,
+  loadMutedFeedIds,
+  toggleMutedFeedId,
+  type BenchmarkCluster,
+  type BenchmarkFormatTag,
+  type BenchmarkTier,
+} from "../utils/benchmarkIntelEngine";
 import { formatRelativeTime, getPlatformLabel } from "../utils/exportBrief";
+import { isLlmConfigured } from "../utils/llmClient";
 import {
   analyzeBenchmarkResonance,
   loadEvaluationHistory,
@@ -49,6 +72,8 @@ import {
   type ThinkTankAdvisorReport,
   type TopicEvaluationRecord,
 } from "../utils/thinkTankEngine";
+import { BenchmarkClusterDrawer } from "./BenchmarkClusterDrawer";
+import { MatrixHealthView } from "./MatrixHealthView";
 import type { StudioSeed } from "./StudioView";
 import {
   AdvisorPanel,
@@ -69,7 +94,11 @@ interface L2SubscriptionsViewProps {
   onOpenLlmSettings?: () => void;
 }
 
-type ThinkTankMode = "feed" | "advisor" | "evaluate" | "retrospective";
+type ThinkTankMode = "feed" | "health" | "advisor" | "evaluate" | "retrospective";
+type WorkbenchSubView = "clusters" | "articles";
+type TierFilter = "ALL" | BenchmarkTier;
+type FormatFilter = "ALL" | BenchmarkFormatTag;
+type SortMode = "score" | "resonance" | "latest";
 
 export function L2SubscriptionsView({
   l1Items = [],
@@ -83,12 +112,34 @@ export function L2SubscriptionsView({
   onOpenLlmSettings,
 }: L2SubscriptionsViewProps) {
   const [mode, setMode] = useState<ThinkTankMode>("feed");
+  const [subView, setSubView] = useState<WorkbenchSubView>("clusters");
   const [feeds, setFeeds] = useState<CustomFeed[]>([]);
   const [selectedDomain, setSelectedDomain] = useState<string>("全部领域");
   const [selectedFeedId, setSelectedFeedId] = useState<number | "all">("all");
   const [itemsByFeed, setItemsByFeed] = useState<Record<number, RawItem[]>>({});
+  const [mutedFeedIds, setMutedFeedIds] = useState<number[]>(() => loadMutedFeedIds());
+  const [hideNoise, setHideNoise] = useState(true);
+
+  // Filters & sorting
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [contentFilter, setContentFilter] = useState<"all" | "sticker_post">("all");
+  const [tierFilter, setTierFilter] = useState<TierFilter>("ALL");
+  const [formatFilter, setFormatFilter] = useState<FormatFilter>("ALL");
+  const [sortMode, setSortMode] = useState<SortMode>("score");
+
+  // Selection, expand & drawer
+  const [selectedClusterIds, setSelectedClusterIds] = useState<Set<string>>(new Set());
+  const [expandedClusterIds, setExpandedClusterIds] = useState<Set<string>>(new Set());
+  const [drawerClusterId, setDrawerClusterId] = useState<string | null>(null);
+  const [clusterOverrides, setClusterOverrides] = useState<Record<string, BenchmarkCluster>>({});
+  const [enrichingClusterId, setEnrichingClusterId] = useState<string | null>(null);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [aiBatchHint, setAiBatchHint] = useState<string | null>(null);
+  const [noiseDrawerOpen, setNoiseDrawerOpen] = useState(false);
+
+  // Cross-tab batch handoff seed for AdvisorPanel
+  const [batchAdvisorSeed, setBatchAdvisorSeed] = useState<{ text: string; ts: number } | null>(null);
+
+  // Feed configuration panels
   const [weweBase, setWeweBase] = useState(() => getWeWeRssBase());
   const [weweExpanded, setWeweExpanded] = useState(false);
   const [addFormExpanded, setAddFormExpanded] = useState(false);
@@ -148,6 +199,8 @@ export function L2SubscriptionsView({
     return map;
   }, []);
 
+  const mutedSet = useMemo(() => new Set(mutedFeedIds), [mutedFeedIds]);
+
   const loadAllFeedsAndItems = useCallback(async () => {
     try {
       const list = await fetchCustomFeeds();
@@ -188,20 +241,155 @@ export function L2SubscriptionsView({
     }
   }, [initialFocusSeed]);
 
-  const allL2Items = useMemo(
+  // All raw items from NON-MUTED feeds (for main radar & resonance)
+  const activeRawItems = useMemo(() => {
+    return feeds
+      .filter((f) => !mutedSet.has(f.id))
+      .flatMap((f) => itemsByFeed[f.id] || [])
+      .sort((a, b) =>
+        (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
+      );
+  }, [feeds, itemsByFeed, mutedSet]);
+
+  // Stage 1: Clean & Tag (never deletes raw items)
+  const allCleanedItems = useMemo(
+    () => cleanAndTagBenchmarkItems(activeRawItems),
+    [activeRawItems]
+  );
+
+  // Scoped cleaned items (respecting selectedDomain / selectedFeedId)
+  const scopedCleanedItems = useMemo(() => {
+    if (selectedFeedId !== "all") {
+      const targetRaw = itemsByFeed[selectedFeedId] || [];
+      return cleanAndTagBenchmarkItems(targetRaw);
+    }
+    if (selectedDomain === "全部领域") return allCleanedItems;
+    return allCleanedItems.filter((i) => i.domain === selectedDomain);
+  }, [allCleanedItems, itemsByFeed, selectedDomain, selectedFeedId]);
+
+  const noiseItemsInScope = useMemo(
+    () => scopedCleanedItems.filter((i) => i.isNoise),
+    [scopedCleanedItems]
+  );
+
+  // Stage 2: Build global clusters (from all non-muted active feeds) and scoped clusters
+  const globalClusterData = useMemo(
+    () => buildBenchmarkClusters(allCleanedItems),
+    [allCleanedItems]
+  );
+
+  const scopedClusterData = useMemo(
     () =>
-      feeds
-        .flatMap((f) => itemsByFeed[f.id] || [])
-        .sort((a, b) =>
-          (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
-        ),
-    [feeds, itemsByFeed]
+      selectedDomain === "全部领域" && selectedFeedId === "all"
+        ? globalClusterData
+        : buildBenchmarkClusters(scopedCleanedItems),
+    [globalClusterData, scopedCleanedItems, selectedDomain, selectedFeedId]
+  );
+
+  // Merge in-memory AI enrichment overrides (cache hits are already merged in buildBenchmarkClusters)
+  const clustersWithAi = useMemo(() => {
+    return scopedClusterData.clusters.map((c) => {
+      const ov = clusterOverrides[`${c.id}::${c.contentHash}`];
+      return ov || c;
+    });
+  }, [scopedClusterData.clusters, clusterOverrides]);
+
+  const allGlobalClustersWithAi = useMemo(() => {
+    return globalClusterData.clusters.map((c) => {
+      const ov = clusterOverrides[`${c.id}::${c.contentHash}`];
+      return ov || c;
+    });
+  }, [globalClusterData.clusters, clusterOverrides]);
+
+  // Resonance analysis for existing AdvisorPanel (fed with clean non-muted raw items!)
+  const cleanL2RawItems = useMemo(
+    () => allCleanedItems.filter((i) => !i.isNoise).map((i) => i.raw),
+    [allCleanedItems]
   );
 
   const resonance = useMemo(
-    () => analyzeBenchmarkResonance(feeds, allL2Items, l1Items, selectedDomain),
-    [feeds, allL2Items, l1Items, selectedDomain]
+    () => analyzeBenchmarkResonance(feeds, cleanL2RawItems, l1Items, selectedDomain),
+    [feeds, cleanL2RawItems, l1Items, selectedDomain]
   );
+
+  // Top KPI banner stats
+  const briefStats = useMemo(
+    () => computeDailyBriefStats(clustersWithAi, scopedCleanedItems),
+    [clustersWithAi, scopedCleanedItems]
+  );
+
+  // Sidebar domain signal summaries
+  const domainSignals = useMemo(
+    () => computeDomainSignals(feeds, mutedSet, allCleanedItems, allGlobalClustersWithAi),
+    [feeds, mutedSet, allCleanedItems, allGlobalClustersWithAi]
+  );
+
+  // Matrix Health view data (includes ALL feeds including muted)
+  const matrixHealthList = useMemo(
+    () => computeMatrixHealth(feeds, itemsByFeed, mutedSet, allGlobalClustersWithAi),
+    [feeds, itemsByFeed, mutedSet, allGlobalClustersWithAi]
+  );
+
+  const healthOverview = useMemo(() => {
+    const activeAccounts = matrixHealthList.filter((a) => !a.isMuted && a.cleanCount > 0).length;
+    const zeroOrIssue = matrixHealthList.filter(
+      (a) => !a.isMuted && (a.status === "idle" || a.status === "noisy")
+    ).length;
+    return { activeAccounts, zeroOrIssue };
+  }, [matrixHealthList]);
+
+  // Filtered & sorted clusters
+  const visibleClusters = useMemo(() => {
+    const kw = searchKeyword.trim().toLowerCase();
+    const list = clustersWithAi.filter((c) => {
+      if (tierFilter !== "ALL" && c.tier !== tierFilter) return false;
+      if (formatFilter !== "ALL" && !c.formats.includes(formatFilter)) return false;
+      if (!kw) return true;
+      const hay = `${c.title} ${c.summary} ${c.differentiationAngle} ${c.crossDomains.join(" ")} ${c.sources
+        .map((s) => `${s.account} ${s.title}`)
+        .join(" ")}`.toLowerCase();
+      return hay.includes(kw);
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === "resonance") {
+        if (b.resonanceCount !== a.resonanceCount) return b.resonanceCount - a.resonanceCount;
+        return b.score - a.score;
+      }
+      if (sortMode === "latest") {
+        return b.latestTimestampMs - a.latestTimestampMs;
+      }
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.resonanceCount !== a.resonanceCount) return b.resonanceCount - a.resonanceCount;
+      return b.latestTimestampMs - a.latestTimestampMs;
+    });
+  }, [clustersWithAi, searchKeyword, tierFilter, formatFilter, sortMode]);
+
+  // Filtered & sorted single articles
+  const visibleArticles = useMemo(() => {
+    const kw = searchKeyword.trim().toLowerCase();
+    const list = scopedClusterData.rankedArticles.filter((a) => {
+      if (tierFilter !== "ALL" && a.tier !== tierFilter) return false;
+      if (formatFilter !== "ALL" && !a.item.formats.includes(formatFilter)) return false;
+      if (!kw) return true;
+      const hay = `${a.item.cleanedTitle} ${a.item.cleanedSummary} ${a.item.authorKey} ${a.item.domain}`.toLowerCase();
+      return hay.includes(kw);
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === "resonance") {
+        if (b.clusterResonanceCount !== a.clusterResonanceCount) {
+          return b.clusterResonanceCount - a.clusterResonanceCount;
+        }
+        return b.score - a.score;
+      }
+      if (sortMode === "latest") {
+        return b.item.timestampMs - a.item.timestampMs;
+      }
+      if (b.score !== a.score) return b.score - a.score;
+      return b.item.timestampMs - a.item.timestampMs;
+    });
+  }, [scopedClusterData.rankedArticles, searchKeyword, tierFilter, formatFilter, sortMode]);
 
   const activeFeed = useMemo(
     () => (selectedFeedId === "all" ? null : feeds.find((f) => f.id === selectedFeedId) || null),
@@ -221,37 +409,31 @@ export function L2SubscriptionsView({
     [feeds, selectedDomain]
   );
 
-  const groupedFeeds = useMemo(() => {
-    const groups = new Map<string, CustomFeed[]>();
-    for (const d of BENCHMARK_DOMAINS) groups.set(d.id, []);
-    for (const f of feeds) {
-      const key = f.category || "其他订阅";
-      const arr = groups.get(key) || [];
-      arr.push(f);
-      groups.set(key, arr);
-    }
-    return Array.from(groups.entries()).filter(([, arr]) => arr.length > 0);
-  }, [feeds]);
+  const drawerCluster = useMemo(
+    () =>
+      drawerClusterId
+        ? clustersWithAi.find((c) => c.id === drawerClusterId) ||
+          allGlobalClustersWithAi.find((c) => c.id === drawerClusterId) ||
+          null
+        : null,
+    [drawerClusterId, clustersWithAi, allGlobalClustersWithAi]
+  );
 
-  const visibleItems = useMemo(() => {
-    const raw =
-      selectedFeedId !== "all"
-        ? itemsByFeed[selectedFeedId] || []
-        : selectedDomain === "全部领域"
-          ? allL2Items
-          : allL2Items.filter((i) => (i.category || i.sub_sector) === selectedDomain);
-    const sorted = [...raw].sort((a, b) =>
-      (b.published_at || b.fetched_at || "").localeCompare(a.published_at || a.fetched_at || "")
-    );
-    const kw = searchKeyword.trim().toLowerCase();
-    return sorted.filter((i) => {
-      if (contentFilter === "sticker_post" && i.metrics?.content_type !== "sticker_post") {
-        return false;
-      }
-      if (!kw) return true;
-      return `${i.title} ${i.summary} ${i.author || ""}`.toLowerCase().includes(kw);
-    });
-  }, [allL2Items, itemsByFeed, selectedFeedId, selectedDomain, searchKeyword, contentFilter]);
+  const isClusterPooled = useCallback(
+    (cluster: BenchmarkCluster) => {
+      const leadHash = cluster.sources[0]?.item.raw.item_hash;
+      return Boolean(leadHash && pinnedHashes.has(leadHash));
+    },
+    [pinnedHashes]
+  );
+
+  const toggleClusterInPool = useCallback(
+    (cluster: BenchmarkCluster) => {
+      const lead = cluster.sources[0]?.item.raw;
+      if (lead) onTogglePin(lead);
+    },
+    [onTogglePin]
+  );
 
   const dispatchStudio = useCallback(
     (seed: StudioSeed) => {
@@ -279,15 +461,19 @@ export function L2SubscriptionsView({
     [onDispatchToStudio, onSendItemToStudio, selectedDomain]
   );
 
+  // ==================== 刷新与 AI 按需提炼 ====================
+
   const runBatchRefreshTargets = async (
     targets: CustomFeed[],
     label: string,
-    scopeKey: "all" | "domain"
+    scopeKey: "all" | "domain",
+    alsoEnrichTopAi = false
   ) => {
     if (targets.length === 0) return;
     setRefreshingId(scopeKey);
     setLastFailedFeedIds([]);
     setNotice(null);
+    setAiBatchHint(null);
     setRefreshProgress({
       completed: 0,
       total: targets.length,
@@ -299,12 +485,14 @@ export function L2SubscriptionsView({
     let okCount = 0;
     let insertedCount = 0;
     const failedIds: number[] = [];
+    const refreshedItemsSnapshot: Record<number, RawItem[]> = { ...itemsByFeed };
 
     try {
       const results = await collectCustomFeeds(
         targets.map((f) => f.id),
         rssFallbackByName,
         (prog) => {
+          refreshedItemsSnapshot[prog.feed.id] = prog.items;
           setItemsByFeed((prev) => ({ ...prev, [prog.feed.id]: prog.items }));
           if (prog.result.status === "ok") {
             okCount += 1;
@@ -322,9 +510,30 @@ export function L2SubscriptionsView({
         }
       );
       setLastFailedFeedIds(failedIds);
+
+      let extraText = "";
+      if (alsoEnrichTopAi && isLlmConfigured()) {
+        const nextRaw = feeds
+          .filter((f) => !mutedSet.has(f.id))
+          .flatMap((f) => refreshedItemsSnapshot[f.id] || []);
+        const nextCleaned = cleanAndTagBenchmarkItems(nextRaw);
+        const { clusters: nextClusters } = buildBenchmarkClusters(nextCleaned);
+        setAiBatchHint("正在为 Top 3 热点议题集群按需调用 AI 深度提炼…");
+        const { updatedCount } = await enrichTopClustersBatch(nextClusters, 3, (updated) => {
+          if (updated.aiEnhanced) {
+            setClusterOverrides((prev) => ({
+              ...prev,
+              [`${updated.id}::${updated.contentHash}`]: updated,
+            }));
+          }
+        });
+        setAiBatchHint(null);
+        extraText = updatedCount > 0 ? `，已完成 Top ${updatedCount} 集群 AI 精炼` : "";
+      }
+
       setNotice({
         type: okCount === 0 && results.length > 0 ? "error" : "info",
-        text: `${label}完成：成功 ${okCount}/${results.length} 个号，新增 ${insertedCount} 篇文章${
+        text: `${label}完成：成功 ${okCount}/${results.length} 个号，新增 ${insertedCount} 篇文章${extraText}${
           failedIds.length > 0 ? `（${failedIds.length} 个号暂不可达或超时，可一键重试）` : "。"
         }`,
       });
@@ -334,9 +543,31 @@ export function L2SubscriptionsView({
         text: err instanceof Error ? err.message : String(err),
       });
     } finally {
+      setAiBatchHint(null);
       setRefreshingId(null);
       setRefreshProgress(null);
     }
+  };
+
+  const handleEnrichCluster = async (cluster: BenchmarkCluster) => {
+    setEnrichingClusterId(cluster.id);
+    setEnrichError(null);
+    try {
+      const updated = await enrichClusterWithAi(cluster);
+      setClusterOverrides((prev) => ({
+        ...prev,
+        [`${updated.id}::${updated.contentHash}`]: updated,
+      }));
+    } catch (err) {
+      setEnrichError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setEnrichingClusterId(null);
+    }
+  };
+
+  const handleOpenClusterDrawer = (cluster: BenchmarkCluster) => {
+    setEnrichError(null);
+    setDrawerClusterId(cluster.id);
   };
 
   const handleImportPresets = async (presets: BenchmarkAccountPreset[]) => {
@@ -446,10 +677,15 @@ export function L2SubscriptionsView({
     }
   };
 
-  const handleRefreshBatch = async (scope: "all" | "domain") => {
+  const handleRefreshBatch = async (scope: "all" | "domain", alsoEnrichAi = false) => {
     const targets = scope === "domain" ? feedsInSelectedDomain : feeds;
-    const label = scope === "domain" ? `「${selectedDomain}」对标号刷新` : "全部对标公众号一键刷新";
-    await runBatchRefreshTargets(targets, label, scope);
+    const label =
+      scope === "domain"
+        ? `「${selectedDomain}」对标号刷新`
+        : alsoEnrichAi
+          ? "智能刷新 & 聚类"
+          : "全部对标公众号一键刷新";
+    await runBatchRefreshTargets(targets, label, scope, alsoEnrichAi);
   };
 
   const handleRetryFailedFeeds = async () => {
@@ -457,6 +693,10 @@ export function L2SubscriptionsView({
     const idSet = new Set(lastFailedFeedIds);
     const targets = feeds.filter((f) => idSet.has(f.id));
     await runBatchRefreshTargets(targets, "失败对标号重试刷新", "all");
+  };
+
+  const handleToggleMute = (feedId: number) => {
+    setMutedFeedIds((prev) => toggleMutedFeedId(prev, feedId));
   };
 
   const handleDelete = async (feed: CustomFeed) => {
@@ -493,44 +733,156 @@ export function L2SubscriptionsView({
     setManualPasteOpen(false);
     setNotice({
       type: "info",
-      text: `已将样文《${added.title}》录入「${targetFeed.name}」，AI 指导与评审将立即引用此样本。`,
+      text: `已将样文《${added.title}》录入「${targetFeed.name}」，清洗聚类与 AI 智囊将立即引用此样本。`,
     });
   };
 
-  const openEvaluatorWith = (titleText: string, angleText: string, dom: string, fmt = "公众号长文") => {
+  // Selection & Batch actions
+  const toggleSelectCluster = (id: string) => {
+    setSelectedClusterIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleExpandCluster = (id: string) => {
+    setExpandedClusterIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectedClusters = useMemo(
+    () => clustersWithAi.filter((c) => selectedClusterIds.has(c.id)),
+    [clustersWithAi, selectedClusterIds]
+  );
+
+  const handleBatchAddToPool = () => {
+    let addedCount = 0;
+    for (const c of selectedClusters) {
+      const lead = c.sources[0]?.item.raw;
+      if (lead && !pinnedHashes.has(lead.item_hash)) {
+        onTogglePin(lead);
+        addedCount++;
+      }
+    }
+    setNotice({
+      type: "info",
+      text:
+        addedCount > 0
+          ? `已将选中的 ${addedCount} 个议题主标杆加入选题池。`
+          : "所选议题均已在选题池中。",
+    });
+    setSelectedClusterIds(new Set());
+  };
+
+  const handleBatchSynthesizeInAdvisor = () => {
+    if (selectedClusters.length === 0) return;
+    const summaryLines = selectedClusters
+      .map(
+        (c, i) =>
+          `${i + 1}. [${c.tier}级·${c.score}分·${c.resonanceCount}号共振] ${c.title}（切口：${c.differentiationAngle.slice(
+            0,
+            60
+          )}）`
+      )
+      .join("\n");
+    setBatchAdvisorSeed({
+      text: `请基于以下我勾选的 ${selectedClusters.length} 个高潜共振议题，做一次跨篇综合选题研判与差异化爆款规划：\n${summaryLines}`,
+      ts: Date.now(),
+    });
+    setSelectedClusterIds(new Set());
+    setMode("advisor");
+  };
+
+  const openEvaluatorWith = (
+    titleText: string,
+    angleText: string,
+    dom: string,
+    fmt = "公众号长文"
+  ) => {
     setEvalDraft({ title: titleText, angle: angleText, domain: dom, format: fmt });
+    setDrawerClusterId(null);
     setMode("evaluate");
   };
 
+  const handleQuickFilterSTier = () => {
+    setSubView("clusters");
+    setTierFilter((prev) => (prev === "S" ? "ALL" : "S"));
+  };
+
+  const handleQuickFilterSticker = () => {
+    setFormatFilter((prev) => (prev === "小绿书/贴图" ? "ALL" : "小绿书/贴图"));
+  };
+
+  const activeAdvisorSeed = batchAdvisorSeed || initialFocusSeed;
+  const consumeAdvisorSeed = useCallback(() => {
+    if (batchAdvisorSeed) setBatchAdvisorSeed(null);
+    else onClearFocusSeed?.();
+  }, [batchAdvisorSeed, onClearFocusSeed]);
+
   return (
-    <div className="l2-workspace">
-      {/* 左侧：对标账号矩阵（按领域分组） */}
-      <aside className="l2-sidebar">
-        <div className="l2-card">
+    <div className="l2-workspace bm-workspace">
+      {/* ==================== 左侧瘦身矩阵栏 ==================== */}
+      <aside className="l2-sidebar bm-sidebar">
+        {/* 三联概览数卡 */}
+        <div className="l2-card bm-overview-card">
           <div className="l2-card-head" style={{ justifyContent: "space-between" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <Layers size={15} />
-              <span>对标智囊矩阵 ({feeds.length})</span>
+              <span>智囊矩阵概览</span>
             </span>
             <button
               type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => setImportModalOpen(true)}
+              className="btn btn-sm"
+              onClick={() => setMode("health")}
+              title="打开矩阵健康度治理视图"
             >
-              <Plus size={12.5} />
-              矩阵库
+              <Activity size={12} />
+              管理
             </button>
           </div>
 
-          <p className="l2-hint">
-            已内置首期 <strong>24 个标杆公众号</strong> + 21 个推荐/海外 RSS 扩展号，通过自建 Edge 聚合通道拉取，支持一键导入与按领域刷新。
-          </p>
+          <div className="bm-triple-kpi">
+            <button
+              type="button"
+              className="bm-tkpi-cell"
+              onClick={() => setMode("health")}
+            >
+              <strong>{feeds.length}</strong>
+              <span>已订阅号</span>
+            </button>
+            <button
+              type="button"
+              className="bm-tkpi-cell bm-tkpi-blue"
+              onClick={() => {
+                setSelectedDomain("全部领域");
+                setSelectedFeedId("all");
+                setMode("feed");
+              }}
+            >
+              <strong>{healthOverview.activeAccounts}</strong>
+              <span>活跃产出</span>
+            </button>
+            <button
+              type="button"
+              className={`bm-tkpi-cell ${healthOverview.zeroOrIssue > 0 ? "bm-tkpi-amber" : ""}`}
+              onClick={() => setMode("health")}
+            >
+              <strong>{healthOverview.zeroOrIssue}</strong>
+              <span>零更待检</span>
+            </button>
+          </div>
 
           {feeds.length === 0 && (
             <button
               type="button"
               className="btn btn-primary"
-              style={{ width: "100%", marginBottom: 8 }}
+              style={{ width: "100%", marginTop: 8 }}
               disabled={refreshingId !== null}
               onClick={() => void handleQuickImportPhase1()}
             >
@@ -539,23 +891,30 @@ export function L2SubscriptionsView({
             </button>
           )}
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div className="bm-sidebar-actions">
             <button
               type="button"
               className="btn btn-sm btn-primary"
               style={{ width: "100%" }}
               disabled={feeds.length === 0 || refreshingId !== null}
-              onClick={() => void handleRefreshBatch("all")}
+              onClick={() => void handleRefreshBatch("all", true)}
+              title="并发刷新全部对标号，本地重新聚类，并按需为 Top 3 热点议题补充 AI 提炼"
             >
-              <RefreshCw
-                size={12.5}
-                className={refreshingId === "all" ? "spin" : ""}
-              />
+              <RefreshCw size={12.5} className={refreshingId === "all" ? "spin" : ""} />
               {refreshProgress && refreshingId === "all"
-                ? `正在刷新 ${refreshProgress.completed}/${refreshProgress.total}...`
-                : `一键全部刷新 (${feeds.length}个号)`}
+                ? `刷新中 ${refreshProgress.completed}/${refreshProgress.total}`
+                : "智能刷新 & 聚类"}
             </button>
             <div style={{ display: "flex", gap: 6 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ flex: 1 }}
+                onClick={() => setImportModalOpen(true)}
+              >
+                <Plus size={12.5} />
+                矩阵库
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"
@@ -563,23 +922,8 @@ export function L2SubscriptionsView({
                 onClick={() => setAddFormExpanded((v) => !v)}
               >
                 <Plus size={12.5} />
-                {addFormExpanded ? "收起自定义" : "手动新增号"}
+                {addFormExpanded ? "收起" : "新增号"}
               </button>
-              {selectedDomain !== "全部领域" && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  style={{ flex: 1 }}
-                  disabled={feedsInSelectedDomain.length === 0 || refreshingId !== null}
-                  onClick={() => void handleRefreshBatch("domain")}
-                >
-                  <RefreshCw
-                    size={12.5}
-                    className={refreshingId === "domain" ? "spin" : ""}
-                  />
-                  仅刷{selectedDomain}
-                </button>
-              )}
             </div>
           </div>
 
@@ -636,7 +980,7 @@ export function L2SubscriptionsView({
             </form>
           )}
 
-          {/* WeWe-RSS 全量桥接配置 */}
+          {/* WeWe-RSS 全量桥接配置（保留原能力） */}
           <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px dashed var(--line)" }}>
             <button
               type="button"
@@ -644,15 +988,15 @@ export function L2SubscriptionsView({
               style={{ width: "100%", justifyContent: "space-between" }}
               onClick={() => setWeweExpanded((v) => !v)}
             >
-              <span>🔌 WeWe-RSS 全量桥接（可选）</span>
+              <span>🔌 WeWe-RSS 桥接</span>
               <span style={{ fontSize: 11, color: weweBase ? "var(--teal)" : "var(--ink-muted)" }}>
-                {weweBase ? "已配置" : "Edge 零配置模式"}
+                {weweBase ? "已配置" : "Edge 聚合"}
               </span>
             </button>
             {weweExpanded && (
               <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
                 <p style={{ fontSize: 11.5, color: "var(--ink-muted)", margin: 0, lineHeight: 1.5 }}>
-                  默认使用自建 Edge 多源聚合（零配置即用）。若后续部署了免费 <strong>WeWe-RSS</strong>，填入地址即可通过 Edge 代理无跨域同步 100% 全部历史文章 + 贴图。
+                  默认走自建 Edge 多源聚合。若部署了 <strong>WeWe-RSS</strong>，填入地址可全量同步历史文章与贴图。
                 </p>
                 <div style={{ display: "flex", gap: 6 }}>
                   <input
@@ -683,120 +1027,110 @@ export function L2SubscriptionsView({
           </div>
         </div>
 
-        {/* 按领域分组的对标账号列表 */}
-        <div className="l2-card">
+        {/* 中部：领域信号分布（替代原 39 号全量长列表） */}
+        <div className="l2-card bm-domain-card">
           <div className="l2-card-head" style={{ justifyContent: "space-between" }}>
             <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <Rss size={14} /> 领域与标杆目录
+              <Flame size={14} />
+              领域信号分布
             </span>
-            <span style={{ fontSize: 11.5, color: "var(--ink-muted)" }}>{allL2Items.length} 篇</span>
+            <span className="bm-muted-mini">{allGlobalClustersWithAi.length} 簇</span>
           </div>
 
-          <div className="l2-feed-list" style={{ maxHeight: 540, overflowY: "auto" }}>
+          <div className="bm-domain-list">
             <button
               type="button"
-              className={`l2-feed-item ${selectedDomain === "全部领域" && selectedFeedId === "all" ? "active" : ""}`}
+              className={`bm-domain-row ${
+                selectedDomain === "全部领域" && selectedFeedId === "all" && mode === "feed"
+                  ? "active"
+                  : ""
+              }`}
               onClick={() => {
                 setSelectedDomain("全部领域");
                 setSelectedFeedId("all");
+                if (mode === "health") setMode("feed");
               }}
             >
-              <div className="l2-feed-item-main">
-                <strong>全部对标情报</strong>
-                <span>{feeds.length} 个号 · {resonance.convergences.length} 个多号共振</span>
+              <div className="bm-domain-main">
+                <strong>全部领域</strong>
+                <span>
+                  {feeds.length} 号 · {allGlobalClustersWithAi.filter((c) => c.resonanceCount >= 2).length} 共振
+                </span>
               </div>
-              <span className="l2-count-badge">{allL2Items.length}</span>
+              <span className="l2-count-badge">{cleanL2RawItems.length}</span>
             </button>
 
-            {groupedFeeds.length === 0 ? (
+            {domainSignals.length === 0 ? (
               <div className="l2-empty-mini">
-                暂无对标账号，点击上方「一键导入首期 24 个标杆号」或「矩阵库」快速启用。
+                暂无领域信号，导入矩阵库后自动聚合。
               </div>
             ) : (
-              groupedFeeds.map(([domName, domFeeds]) => {
-                const domArticleCount = domFeeds.reduce(
-                  (sum, f) => sum + (itemsByFeed[f.id]?.length || 0),
-                  0
-                );
-                const isDomActive = selectedDomain === domName && selectedFeedId === "all";
+              domainSignals.map((ds) => {
+                const isActive =
+                  selectedDomain === ds.domain && selectedFeedId === "all" && mode === "feed";
                 return (
-                  <div key={domName} className="tt-sidebar-group">
-                    <button
-                      type="button"
-                      className={`tt-sidebar-group-btn ${isDomActive ? "active" : ""}`}
-                      onClick={() => {
-                        setSelectedDomain(domName);
-                        setSelectedFeedId("all");
-                      }}
-                    >
-                      <span>{domName} ({domFeeds.length})</span>
-                      <span className="l2-count-badge">{domArticleCount}</span>
-                    </button>
-                    <div className="tt-sidebar-group-items">
-                      {domFeeds.map((feed) => {
-                        const count = itemsByFeed[feed.id]?.length || 0;
-                        const isSelected = selectedFeedId === feed.id;
-                        const isRefreshing =
-                          refreshingId === feed.id ||
-                          refreshingId === "all" ||
-                          (refreshingId === "domain" && selectedDomain === domName);
-                        return (
-                          <div
-                            key={feed.id}
-                            className={`l2-feed-item compact ${isSelected ? "active" : ""}`}
-                            onClick={() => {
-                              setSelectedDomain(domName);
-                              setSelectedFeedId(feed.id);
-                            }}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                setSelectedDomain(domName);
-                                setSelectedFeedId(feed.id);
-                              }
-                            }}
-                          >
-                            <div className="l2-feed-item-main">
-                              <strong>{feed.name}</strong>
-                              <span>{getPlatformLabel(feed.platform)}</span>
-                            </div>
-                            <div className="l2-feed-item-actions" onClick={(e) => e.stopPropagation()}>
-                              <span className="l2-count-badge">{count}</span>
-                              <button
-                                type="button"
-                                className="btn-icon"
-                                title="刷新该对标号"
-                                disabled={refreshingId !== null}
-                                onClick={() => void handleRefreshSingle(feed)}
-                              >
-                                <RefreshCw size={12} className={isRefreshing ? "spin" : ""} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-icon"
-                                title="移除订阅"
-                                onClick={() => void handleDelete(feed)}
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                  <button
+                    key={ds.domain}
+                    type="button"
+                    className={`bm-domain-row ${isActive ? "active" : ""}`}
+                    onClick={() => {
+                      setSelectedDomain(ds.domain);
+                      setSelectedFeedId("all");
+                      if (mode === "health") setMode("feed");
+                    }}
+                  >
+                    <div className="bm-domain-main">
+                      <strong>
+                        {ds.hasHotSignal && <span className="bm-hot-dot" title="含多号共振或 S 级热点" />}
+                        {ds.domain}
+                      </strong>
+                      <span>
+                        {ds.accountCount} 号 · {ds.clusterCount} 簇
+                      </span>
                     </div>
-                  </div>
+                    <span className="l2-count-badge">{ds.cleanArticleCount}</span>
+                  </button>
                 );
               })
             )}
           </div>
         </div>
+
+        {/* 底部：自动降噪开关 */}
+        <div className="l2-card bm-noise-card">
+          <label className="bm-switch-row">
+            <div style={{ minWidth: 0 }}>
+              <div className="bm-switch-title">
+                <ShieldCheck size={14} />
+                过滤 [已绑定] 占位与乱码
+              </div>
+              <div className="bm-switch-sub">
+                已自动折叠 <strong>{noiseItemsInScope.length}</strong> 条占位/重复/推广样本
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              className="bm-toggle-input"
+              checked={hideNoise}
+              onChange={(e) => setHideNoise(e.target.checked)}
+            />
+          </label>
+          {mutedFeedIds.length > 0 && (
+            <button
+              type="button"
+              className="bm-muted-hint-btn"
+              onClick={() => setMode("health")}
+            >
+              已有 {mutedFeedIds.length} 个账号处于静音状态，点击管理 →
+            </button>
+          )}
+        </div>
       </aside>
 
-      {/* 右侧：选题智囊团四大核心工作区 */}
-      <section className="l2-content">
-        {/* 顶部工作区切换条 */}
-        <div className="tt-mode-bar" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+      {/* ==================== 右侧 V2 情报作战台 ==================== */}
+      <section className="l2-content bm-content">
+        {/* 顶部模块导航（保留所有现有入口） */}
+        <div className="tt-mode-bar bm-mode-bar">
           <div className="tt-mode-tabs" role="tablist">
             <button
               type="button"
@@ -804,7 +1138,18 @@ export function L2SubscriptionsView({
               onClick={() => setMode("feed")}
             >
               <Rss size={14} />
-              对标情报流 ({visibleItems.length})
+              情报作战台 ({visibleClusters.length} 簇)
+            </button>
+            <button
+              type="button"
+              className={`tt-mode-tab ${mode === "health" ? "active" : ""}`}
+              onClick={() => setMode("health")}
+            >
+              <Activity size={14} />
+              矩阵健康度
+              {healthOverview.zeroOrIssue > 0 && (
+                <span className="tt-tab-badge">{healthOverview.zeroOrIssue}待检</span>
+              )}
             </button>
             <button
               type="button"
@@ -836,22 +1181,42 @@ export function L2SubscriptionsView({
             </button>
           </div>
 
-          {feeds.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              disabled={refreshingId !== null}
-              onClick={() => void handleRefreshBatch("all")}
-              title="并发一键刷新全部已订阅对标公众号"
-            >
-              <RefreshCw size={13} className={refreshingId === "all" ? "spin" : ""} />
-              {refreshProgress
-                ? `刷新中 ${refreshProgress.completed}/${refreshProgress.total}`
-                : `一键全部刷新 (${feeds.length})`}
-            </button>
-          )}
+          <div className="bm-top-right-actions">
+            {mode === "feed" && feeds.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setManualPasteOpen((v) => !v)}
+                >
+                  <Plus size={13} />
+                  粘贴爆文
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-teal"
+                  onClick={() =>
+                    onSendToPublish(
+                      activeFeed
+                        ? `${activeFeed.name} · 精选速览`
+                        : `${selectedDomain} · 标杆精选`,
+                      `共聚合 ${visibleClusters.length} 个议题集群 · MERIDIAN V2`,
+                      visibleClusters
+                        .slice(0, 6)
+                        .map((c) => c.sources[0]?.item.raw)
+                        .filter((x): x is RawItem => Boolean(x))
+                    )
+                  }
+                >
+                  <Palette size={13} />
+                  一键海报
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
+        {/* 刷新进度条 */}
         {refreshProgress && (
           <div className="tt-progress-wrap">
             <div className="tt-progress-head">
@@ -867,10 +1232,22 @@ export function L2SubscriptionsView({
               <div
                 className="tt-progress-fill"
                 style={{
-                  width: `${Math.max(4, Math.round((refreshProgress.completed / Math.max(1, refreshProgress.total)) * 100))}%`,
+                  width: `${Math.max(
+                    4,
+                    Math.round((refreshProgress.completed / Math.max(1, refreshProgress.total)) * 100)
+                  )}%`,
                 }}
               />
             </div>
+          </div>
+        )}
+
+        {aiBatchHint && (
+          <div className="banner banner-info">
+            <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <Sparkles size={14} className="spin" />
+              {aiBatchHint}
+            </span>
           </div>
         )}
 
@@ -895,18 +1272,34 @@ export function L2SubscriptionsView({
           </div>
         )}
 
-        {mode === "advisor" ? (
+        {/* ==================== 分支视图 ==================== */}
+        {mode === "health" ? (
+          <MatrixHealthView
+            accounts={matrixHealthList}
+            refreshingId={refreshingId}
+            onToggleMute={handleToggleMute}
+            onRetestSingle={(f) => void handleRefreshSingle(f)}
+            onDeleteFeed={(f) => void handleDelete(f)}
+            onInspectFeed={(f) => {
+              setSelectedDomain(f.category || "全部领域");
+              setSelectedFeedId(f.id);
+              setSubView("articles");
+              setMode("feed");
+            }}
+            onBatchRefreshAll={() => void handleRefreshBatch("all", false)}
+          />
+        ) : mode === "advisor" ? (
           <AdvisorPanel
             selectedDomain={selectedDomain}
             onDomainChange={setSelectedDomain}
-            l2Items={allL2Items}
+            l2Items={cleanL2RawItems}
             l1Items={l1Items}
             trendClusters={trendClusters}
             resonance={resonance}
             playbookRules={playbookRules}
             latestReport={advisorReport}
-            externalFocusSeed={initialFocusSeed}
-            onConsumeFocusSeed={onClearFocusSeed}
+            externalFocusSeed={activeAdvisorSeed}
+            onConsumeFocusSeed={consumeAdvisorSeed}
             onReportGenerated={setAdvisorReport}
             onSendToEvaluator={openEvaluatorWith}
             onDispatchToStudio={dispatchStudio}
@@ -915,7 +1308,7 @@ export function L2SubscriptionsView({
         ) : mode === "evaluate" ? (
           <EvaluatorPanel
             initialDraft={evalDraft}
-            l2Items={allL2Items}
+            l2Items={cleanL2RawItems}
             l1Items={l1Items}
             playbookRules={playbookRules}
             history={evalHistory}
@@ -925,7 +1318,7 @@ export function L2SubscriptionsView({
           />
         ) : mode === "retrospective" ? (
           <RetrospectivePanel
-            l2Items={allL2Items}
+            l2Items={cleanL2RawItems}
             playbookRules={playbookRules}
             onPlaybookChange={setPlaybookRules}
             history={retroHistory}
@@ -933,113 +1326,25 @@ export function L2SubscriptionsView({
             onOpenLlmSettings={onOpenLlmSettings}
           />
         ) : (
-          /* ==================== 对标情报流视图 ==================== */
-          <>
-            <div className="l2-content-header">
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <h2 style={{ fontSize: 17, margin: 0 }}>
-                    {activeFeed
-                      ? activeFeed.name
-                      : selectedDomain === "全部领域"
-                        ? "全部对标情报流"
-                        : `${selectedDomain} · 对标情报流`}
-                  </h2>
-                  {activeFeed && (
-                    <span className="pill pill-platform">{getPlatformLabel(activeFeed.platform)}</span>
-                  )}
-                  {activePreset && (
-                    <span className="pill">DAVYLAB 方案 {activePreset.brandTrack}</span>
-                  )}
-                  <span className="pill">共 {visibleItems.length} 篇样本</span>
-                </div>
-                {activePreset ? (
-                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 4 }}>
-                    <strong>对标学习重点：</strong>
-                    {activePreset.studyFocus}（{activePreset.signatureAngles.join(" / ")}）
-                  </div>
-                ) : activeFeed ? (
-                  <a
-                    href={activeFeed.feed_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="l2-source-link"
-                  >
-                    <ExternalLink size={12} />
-                    {activeFeed.feed_url}
-                  </a>
-                ) : (
-                  <div style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 4 }}>
-                    所有抓取到的标杆样本都会自动喂给「AI 指导选题」「AI 评价选题」与「AI 复盘」。
-                  </div>
-                )}
-              </div>
-
-              <div className="l2-header-actions">
-                {feeds.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => setManualPasteOpen((v) => !v)}
-                  >
-                    <Plus size={13} />
-                    粘贴爆文样本
-                  </button>
-                )}
-                {activeFeed && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={refreshingId !== null}
-                    onClick={() => void handleRefreshSingle(activeFeed)}
-                  >
-                    <RefreshCw
-                      size={13}
-                      className={refreshingId === activeFeed.id ? "spin" : ""}
-                    />
-                    刷新该号
-                  </button>
-                )}
-                {visibleItems.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      onClick={() => setMode("advisor")}
-                    >
-                      <Lightbulb size={13} />
-                      AI 基于此批样本指导选题
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-teal"
-                      onClick={() =>
-                        onSendToPublish(
-                          activeFeed ? `${activeFeed.name} · 精选速览` : `${selectedDomain} · 标杆精选`,
-                          `共收录 ${visibleItems.length} 篇标杆样本 · MERIDIAN 选题智囊团`,
-                          visibleItems.slice(0, 6)
-                        )
-                      }
-                    >
-                      <Palette size={13} />
-                      一键海报
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
+          /* ==================== 三层漏斗主工作台 ==================== */
+          <div className="bm-funnel">
+            {/* 手动补充爆文面板（按需展开） */}
             {manualPasteOpen && feeds.length > 0 && (
-              <form onSubmit={handleManualPaste} className="tt-card" style={{ marginBottom: 10 }}>
+              <form onSubmit={handleManualPaste} className="tt-card">
                 <div className="tt-card-head" style={{ justifyContent: "space-between" }}>
                   <strong>
-                    手工补充爆文样本（归入：{activeFeed?.name || feedsInSelectedDomain[0]?.name || feeds[0]?.name}）
+                    手工补充爆文样本（归入：
+                    {activeFeed?.name || feedsInSelectedDomain[0]?.name || feeds[0]?.name}）
                   </strong>
-                  <button type="button" className="btn-icon" onClick={() => setManualPasteOpen(false)}>
+                  <button
+                    type="button"
+                    className="btn-icon"
+                    onClick={() => setManualPasteOpen(false)}
+                  >
                     ×
                   </button>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 8 }}>
+                <div className="bm-paste-grid">
                   <input
                     className="search-input"
                     style={{ paddingLeft: 10, paddingRight: 10 }}
@@ -1060,11 +1365,18 @@ export function L2SubscriptionsView({
                   className="tt-textarea"
                   rows={2}
                   style={{ marginTop: 8 }}
-                  placeholder="粘贴该爆文核心要点、数据摘录或切入结构，AI 分析时会重点参考"
+                  placeholder="粘贴核心要点、数据摘录或切入结构，聚类与 AI 拆解时会重点引用"
                   value={pasteSummary}
                   onChange={(e) => setPasteSummary(e.target.value)}
                 />
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginTop: 8,
+                  }}
+                >
                   <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
                     <input
                       type="checkbox"
@@ -1080,58 +1392,184 @@ export function L2SubscriptionsView({
               </form>
             )}
 
-            {activeFeed &&
-              (isWechatSingleArticleUrl(activeFeed.feed_url) ||
-                isWechatAccountPseudoUrl(activeFeed.feed_url)) && (
-                <div className="banner banner-info">
+            {/* 第一层：今日 AI 情报战报 Banner */}
+            <div className="bm-brief-banner">
+              <div className="bm-brief-left">
+                <div className="bm-brief-eyebrow">
+                  <Sparkles size={13} />
                   <span>
-                    {weweBase
-                      ? `已启用 WeWe-RSS 全量桥接（${weweBase}）：优先拉取「${activeFeed.name}」全部历史文章与贴图。`
-                      : `当前为「Edge 零配置聚合模式」：通过自建 Cloudflare Edge 并发聚合「${activeFeed.name}」近期文章并抽取正文摘要。也可点击「粘贴爆文样本」补充特定原文。`}
+                    今日 AI 情报战报
+                    {selectedDomain !== "全部领域" ? ` · ${selectedDomain}` : ""}
+                    {activeFeed ? ` · ${activeFeed.name}` : ""}
                   </span>
                 </div>
-              )}
-
-            <div className="l2-search-bar" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <div style={{ position: "relative", flex: 1 }}>
-                <Search size={14} className="l2-search-icon" />
-                <input
-                  className="search-input"
-                  placeholder={
-                    activeFeed
-                      ? `在「${activeFeed.name}」的样本中检索...`
-                      : "在已订阅的对标样本中检索关键词..."
-                  }
-                  value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
-                />
+                <p className="bm-brief-headline">{briefStats.headline}</p>
+                <div className="bm-brief-kpis">
+                  <div className="bm-bkpi">
+                    <strong>{briefStats.resonanceClusterCount}</strong>
+                    <span>多号共振议题</span>
+                  </div>
+                  <div className="bm-bkpi">
+                    <strong>{briefStats.sTierCount}</strong>
+                    <span>S 级高潜选题</span>
+                  </div>
+                  <div className="bm-bkpi">
+                    <strong>{briefStats.stickerFitCount}</strong>
+                    <span>贴图/小绿书适配</span>
+                  </div>
+                  <div className="bm-bkpi">
+                    <strong>{briefStats.compressionRate}%</strong>
+                    <span>降噪压缩率</span>
+                  </div>
+                </div>
               </div>
-              <div style={{ display: "flex", gap: 4 }}>
+
+              <div className="bm-brief-actions">
                 <button
                   type="button"
-                  className={`btn btn-sm ${contentFilter === "all" ? "btn-primary" : ""}`}
-                  onClick={() => setContentFilter("all")}
+                  className={`bm-quick-pill ${tierFilter === "S" ? "active" : ""}`}
+                  onClick={handleQuickFilterSTier}
                 >
-                  全部样本
+                  <Flame size={13} />
+                  只看 S 级必做
                 </button>
                 <button
                   type="button"
-                  className={`btn btn-sm ${contentFilter === "sticker_post" ? "btn-primary" : ""}`}
-                  onClick={() => setContentFilter("sticker_post")}
+                  className={`bm-quick-pill ${formatFilter === "小绿书/贴图" ? "active" : ""}`}
+                  onClick={handleQuickFilterSticker}
                 >
-                  仅看贴图/小绿书
+                  <Target size={13} />
+                  高潜小绿书/贴图
                 </button>
               </div>
             </div>
 
+            {activeFeed && (
+              <div className="bm-active-feed-strip">
+                <div style={{ minWidth: 0 }}>
+                  <strong>正在聚焦账号：{activeFeed.name}</strong>
+                  <span>
+                    {activePreset
+                      ? ` · 学习重点：${activePreset.studyFocus}`
+                      : isWechatSingleArticleUrl(activeFeed.feed_url) ||
+                          isWechatAccountPseudoUrl(activeFeed.feed_url)
+                        ? weweBase
+                          ? ` · WeWe-RSS 全量模式`
+                          : ` · Edge 聚合模式`
+                        : ` · ${getPlatformLabel(activeFeed.platform)}`}
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={refreshingId !== null}
+                    onClick={() => void handleRefreshSingle(activeFeed)}
+                  >
+                    <RefreshCw
+                      size={12}
+                      className={refreshingId === activeFeed.id ? "spin" : ""}
+                    />
+                    重测该号
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setSelectedFeedId("all")}
+                  >
+                    <X size={12} />
+                    返回全部账号
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 第二层：双视图切换 + 多维筛选条 */}
+            <div className="bm-toolbar">
+              <div className="bm-seg-group" role="tablist">
+                <button
+                  type="button"
+                  className={`bm-seg-btn ${subView === "clusters" ? "active" : ""}`}
+                  onClick={() => setSubView("clusters")}
+                >
+                  <Layers size={13} />
+                  热点共振集群 ({visibleClusters.length})
+                </button>
+                <button
+                  type="button"
+                  className={`bm-seg-btn ${subView === "articles" ? "active" : ""}`}
+                  onClick={() => setSubView("articles")}
+                >
+                  <Rss size={13} />
+                  单篇 AI 精选榜 ({visibleArticles.length})
+                </button>
+              </div>
+
+              <div className="bm-filter-controls">
+                <div className="bm-search-wrap">
+                  <Search size={13.5} className="bm-search-icon" />
+                  <input
+                    className="bm-search-input"
+                    placeholder="搜索议题、账号、关键词…"
+                    value={searchKeyword}
+                    onChange={(e) => setSearchKeyword(e.target.value)}
+                  />
+                </div>
+
+                <div className="bm-select-row">
+                  <Filter size={13} className="bm-filter-ico" />
+                  <select
+                    className="select-ctrl bm-select"
+                    value={tierFilter}
+                    onChange={(e) => setTierFilter(e.target.value as TierFilter)}
+                    aria-label="按评级筛选"
+                  >
+                    <option value="ALL">评级: 全部</option>
+                    <option value="S">S 级 (≥90)</option>
+                    <option value="A">A 级 (80–89)</option>
+                    <option value="B">B 级 (&lt;80)</option>
+                  </select>
+                  <select
+                    className="select-ctrl bm-select"
+                    value={formatFilter}
+                    onChange={(e) => setFormatFilter(e.target.value as FormatFilter)}
+                    aria-label="按适配形式筛选"
+                  >
+                    <option value="ALL">形式: 不限</option>
+                    <option value="小绿书/贴图">小绿书/贴图</option>
+                    <option value="深度长文">深度长文</option>
+                    <option value="快评/短视频">快评/短视频</option>
+                  </select>
+                  <select
+                    className="select-ctrl bm-select"
+                    value={sortMode}
+                    onChange={(e) => setSortMode(e.target.value as SortMode)}
+                    aria-label="排序方式"
+                  >
+                    <option value="score">排序: AI 价值分</option>
+                    <option value="resonance">排序: 共振号数</option>
+                    <option value="latest">排序: 最新时间</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* 第三层：议题集群卡 / 单篇 AI 精选榜 */}
             {feeds.length === 0 ? (
               <div className="empty-state" style={{ padding: "48px 24px" }}>
                 <Layers size={30} style={{ opacity: 0.45, marginBottom: 8 }} />
                 <p style={{ fontWeight: 700, fontSize: 15, marginBottom: 6 }}>
-                  尚未激活你的「选题智囊团」对标矩阵
+                  尚未激活「子午线 V2」对标智囊矩阵
                 </p>
-                <p style={{ fontSize: 12.5, color: "var(--ink-muted)", maxWidth: 500, margin: "0 auto 14px" }}>
-                  一键导入首期 24 个标杆公众号（AI前沿 / 科技应用 / 财经商业 / 消费研究 / 知识科普 / 社会观察），或打开矩阵库自由勾选推荐扩展号与海外一手 RSS。
+                <p
+                  style={{
+                    fontSize: 12.5,
+                    color: "var(--ink-muted)",
+                    maxWidth: 500,
+                    margin: "0 auto 14px",
+                  }}
+                >
+                  一键导入首期 24 个标杆公众号，自动完成 HTML 清洗、占位降噪与多号主题共振聚类。
                 </p>
                 <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
                   <button
@@ -1143,130 +1581,391 @@ export function L2SubscriptionsView({
                     <Sparkles size={14} />
                     一键导入首期 24 个标杆号并抓取
                   </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => setImportModalOpen(true)}
-                  >
-                    浏览完整 45 号矩阵库
+                  <button type="button" className="btn" onClick={() => setImportModalOpen(true)}>
+                    浏览完整矩阵库
                   </button>
                 </div>
               </div>
-            ) : visibleItems.length === 0 ? (
-              <div className="empty-state" style={{ padding: "40px 24px" }}>
-                <p style={{ marginBottom: 10 }}>
-                  {searchKeyword
-                    ? "当前关键词未匹配到对标样本。"
-                    : "该视图下暂无已拉取文章，点击下方按钮立即经 Edge 聚合抓取。"}
-                </p>
-                {!searchKeyword && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={refreshingId !== null}
-                    onClick={() =>
-                      activeFeed
-                        ? void handleRefreshSingle(activeFeed)
-                        : void handleRefreshBatch(selectedDomain === "全部领域" ? "all" : "domain")
-                    }
-                  >
-                    <RefreshCw size={14} className={refreshingId !== null ? "spin" : ""} />
-                    {activeFeed ? `立即拉取「${activeFeed.name}」` : `拉取${selectedDomain}样本`}
-                  </button>
+            ) : subView === "clusters" ? (
+              visibleClusters.length === 0 ? (
+                <div className="empty-state" style={{ padding: "40px 24px" }}>
+                  <p style={{ marginBottom: 10 }}>
+                    {searchKeyword || tierFilter !== "ALL" || formatFilter !== "ALL"
+                      ? "当前筛选条件下没有匹配的共振议题。"
+                      : "暂无有效样本，点击下方按钮立即经 Edge 聚合抓取并聚类。"}
+                  </p>
+                  {searchKeyword || tierFilter !== "ALL" || formatFilter !== "ALL" ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        setSearchKeyword("");
+                        setTierFilter("ALL");
+                        setFormatFilter("ALL");
+                      }}
+                    >
+                      重置筛选条件
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={refreshingId !== null}
+                      onClick={() => void handleRefreshBatch("all", true)}
+                    >
+                      <RefreshCw size={14} className={refreshingId !== null ? "spin" : ""} />
+                      智能刷新 &amp; 聚类
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="bm-cluster-list">
+                  {visibleClusters.map((cluster) => {
+                    const checked = selectedClusterIds.has(cluster.id);
+                    const expanded = expandedClusterIds.has(cluster.id);
+                    const pooled = isClusterPooled(cluster);
+                    const isEnriching = enrichingClusterId === cluster.id;
+
+                    return (
+                      <article
+                        key={cluster.id}
+                        className={`bm-cluster-card ${checked ? "selected" : ""} ${
+                          cluster.tier === "S" ? "bm-card-s" : ""
+                        }`}
+                      >
+                        {/* 顶部元数据行 */}
+                        <div className="bm-cluster-top">
+                          <label className="bm-check-wrap" title="勾选以批量加入选题池或跨篇综合研判">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleSelectCluster(cluster.id)}
+                            />
+                          </label>
+                          <div className="bm-badge-row">
+                            <span className={`bm-tier-badge bm-tier-${cluster.tier.toLowerCase()}`}>
+                              {cluster.tier} 级 · {cluster.score}
+                            </span>
+                            <span
+                              className={`bm-chip ${
+                                cluster.resonanceCount >= 2 ? "bm-chip-blue" : "bm-chip-soft"
+                              }`}
+                            >
+                              {cluster.resonanceCount} 号共振
+                            </span>
+                            {cluster.formats.map((f) => (
+                              <span
+                                key={f}
+                                className={`bm-chip ${f === "小绿书/贴图" ? "bm-chip-violet" : ""}`}
+                              >
+                                {f}
+                              </span>
+                            ))}
+                            {cluster.aiEnhanced && (
+                              <span className="bm-chip bm-chip-emerald">
+                                <Sparkles size={10.5} />
+                                AI 精炼
+                              </span>
+                            )}
+                          </div>
+                          <div className="bm-cluster-meta-right">
+                            <span>{cluster.crossDomains.join(" × ")}</span>
+                            <span>·</span>
+                            <span>{formatRelativeTime(cluster.latestIso)}</span>
+                          </div>
+                        </div>
+
+                        {/* 可点击打开抽屉的主标题 */}
+                        <button
+                          type="button"
+                          className="bm-cluster-title"
+                          onClick={() => handleOpenClusterDrawer(cluster)}
+                        >
+                          {cluster.title}
+                        </button>
+
+                        {/* 中部左右双栏提炼块 */}
+                        <div className="bm-dual-box">
+                          <div className="bm-box-fact">
+                            <div className="bm-box-label">
+                              AI 事实提炼（已合并 {cluster.sources.length} 篇标杆）
+                            </div>
+                            <p>{cluster.summary}</p>
+                          </div>
+                          <div className="bm-box-angle">
+                            <div className="bm-box-label bm-label-blue">建议差异化切入角</div>
+                            <p>{cluster.differentiationAngle}</p>
+                          </div>
+                        </div>
+
+                        {/* 底部操作条 + 原样本展开按钮 */}
+                        <div className="bm-cluster-foot">
+                          <button
+                            type="button"
+                            className="bm-expand-btn"
+                            onClick={() => toggleExpandCluster(cluster.id)}
+                          >
+                            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            关联原标杆样本对比（{cluster.sources.length}）
+                          </button>
+
+                          <div className="bm-cluster-actions">
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${pooled ? "btn-primary" : ""}`}
+                              onClick={() => toggleClusterInPool(cluster)}
+                            >
+                              <Bookmark size={12.5} />
+                              {pooled ? "已入选题池" : "采纳进选题池"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              onClick={() => handleOpenClusterDrawer(cluster)}
+                            >
+                              <Sparkles size={12.5} className={isEnriching ? "spin" : ""} />
+                              深度拆解 &amp; 改写标题
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* 默认折叠的关联原标杆样本 */}
+                        {expanded && (
+                          <div className="bm-sources-collapse">
+                            {cluster.sources.map((src, idx) => (
+                              <div key={`${src.item.raw.item_hash}-${idx}`} className="bm-source-row">
+                                <span className="bm-src-account">{src.account}</span>
+                                <span className="bm-chip bm-chip-soft">{src.stance}</span>
+                                {src.url ? (
+                                  <a
+                                    href={src.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="bm-src-title"
+                                  >
+                                    {src.title}
+                                    <ExternalLink size={11} />
+                                  </a>
+                                ) : (
+                                  <span className="bm-src-title">{src.title}</span>
+                                )}
+                                <span className="bm-src-time">
+                                  {formatRelativeTime(src.publishedAt)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              /* ==================== 单篇 AI 精选榜 ==================== */
+              visibleArticles.length === 0 ? (
+                <div className="empty-state" style={{ padding: "40px 24px" }}>
+                  当前筛选条件下暂无清洗后的单篇样本。
+                </div>
+              ) : (
+                <div className="bm-article-rank-list">
+                  {visibleArticles.map((entry, idx) => {
+                    const { item, score, tier, clusterId, clusterResonanceCount } = entry;
+                    const pinned = pinnedHashes.has(item.raw.item_hash);
+                    return (
+                      <article key={item.raw.item_hash} className="bm-rank-card">
+                        <div className={`bm-rank-score bm-score-${tier.toLowerCase()}`}>
+                          <strong>{score}</strong>
+                          <span>{tier} 级</span>
+                        </div>
+                        <div className="bm-rank-body">
+                          <div className="bm-badge-row">
+                            <span className="l2-article-index">#{idx + 1}</span>
+                            <span className="bm-chip bm-chip-blue">{item.authorKey}</span>
+                            <span className="bm-chip">{item.domain}</span>
+                            {clusterResonanceCount >= 2 && (
+                              <span className="bm-chip bm-chip-soft">
+                                所属集群 {clusterResonanceCount} 号共振
+                              </span>
+                            )}
+                            {item.formats.map((f) => (
+                              <span
+                                key={f}
+                                className={`bm-chip ${f === "小绿书/贴图" ? "bm-chip-violet" : ""}`}
+                              >
+                                {f}
+                              </span>
+                            ))}
+                            <span className="l2-article-time">
+                              {formatRelativeTime(item.raw.published_at || item.raw.fetched_at)}
+                            </span>
+                          </div>
+                          <a
+                            href={item.raw.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bm-rank-title"
+                          >
+                            {item.cleanedTitle}
+                          </a>
+                          {item.cleanedSummary && (
+                            <p className="bm-rank-summary">{item.cleanedSummary}</p>
+                          )}
+                          <div className="bm-rank-actions">
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${pinned ? "btn-primary" : ""}`}
+                              onClick={() => onTogglePin(item.raw)}
+                            >
+                              <Bookmark size={12.5} />
+                              {pinned ? "已入选题池" : "加入选题池"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() => {
+                                const target = clustersWithAi.find((c) => c.id === clusterId);
+                                if (target) handleOpenClusterDrawer(target);
+                                else onSendItemToStudio(item.raw);
+                              }}
+                            >
+                              <Sparkles size={12.5} />
+                              深度拆解
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              onClick={() =>
+                                openEvaluatorWith(
+                                  item.cleanedTitle,
+                                  `参考标杆号「${item.authorKey}」高分单篇，寻找 DAVYLAB 差异化切口`,
+                                  item.domain
+                                )
+                              }
+                            >
+                              <ClipboardCheck size={12.5} />
+                              评价改题
+                            </button>
+                            <a
+                              href={item.raw.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-sm"
+                            >
+                              <ExternalLink size={12.5} />
+                              原文
+                            </a>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )
+            )}
+
+            {/* 底部噪音折叠区（仅关闭开关时默认展开，或点击展开核查） */}
+            {noiseItemsInScope.length > 0 && (
+              <div className="bm-noise-fold">
+                <button
+                  type="button"
+                  className="bm-noise-fold-head"
+                  onClick={() => setNoiseDrawerOpen((v) => !v)}
+                >
+                  <span>
+                    <ShieldCheck size={14} />
+                    已过滤噪音样本 <strong>{noiseItemsInScope.length}</strong> 条
+                    （系统占位提示语 / 高度重复抓取 / 低价值推广）
+                  </span>
+                  <span className="bm-noise-fold-toggle">
+                    {!hideNoise || noiseDrawerOpen ? "收起明细" : "展开查看"}
+                    {!hideNoise || noiseDrawerOpen ? (
+                      <ChevronDown size={14} />
+                    ) : (
+                      <ChevronRight size={14} />
+                    )}
+                  </span>
+                </button>
+                {(!hideNoise || noiseDrawerOpen) && (
+                  <div className="bm-noise-list">
+                    {noiseItemsInScope.slice(0, 80).map((n, idx) => (
+                      <div key={`${n.raw.item_hash}-noise-${idx}`} className="bm-noise-item">
+                        <span className="bm-noise-reason">{n.noiseReason}</span>
+                        <span className="bm-noise-account">{n.authorKey}</span>
+                        <span className="bm-noise-title">{n.cleanedTitle || n.raw.title}</span>
+                      </div>
+                    ))}
+                    {noiseItemsInScope.length > 80 && (
+                      <div className="bm-noise-more">
+                        仅展示前 80 条被折叠样本（共 {noiseItemsInScope.length} 条）。
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
-            ) : (
-              <div className="l2-article-list">
-                {visibleItems.map((item, idx) => {
-                  const pinned = pinnedHashes.has(item.item_hash);
-                  return (
-                    <article key={item.item_hash} className="l2-article-card">
-                      <div className="l2-article-meta">
-                        <span className="l2-article-index">#{idx + 1}</span>
-                        <span className="pill pill-platform">
-                          {item.author || getPlatformLabel(item.platform)}
-                        </span>
-                        <span className="pill">{item.category}</span>
-                        {item.metrics?.wechat_track === "manual_paste" && (
-                          <span className="pill">✍️ 手工样本</span>
-                        )}
-                        {item.metrics?.wechat_track === "official_rss" && (
-                          <span className="pill">⚡ 官方RSS</span>
-                        )}
-                        {item.metrics?.content_type === "sticker_post" && (
-                          <span
-                            className="pill"
-                            style={{
-                              background: "rgba(232,93,4,0.12)",
-                              color: "#e85d04",
-                              borderColor: "rgba(232,93,4,0.3)",
-                            }}
-                          >
-                            🖼️ 贴图/小绿书
-                          </span>
-                        )}
-                        <span className="l2-article-time">
-                          {formatRelativeTime(item.published_at || item.fetched_at)}
-                        </span>
-                      </div>
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="l2-article-title"
-                      >
-                        {item.title}
-                      </a>
-                      {item.summary && <p className="l2-article-summary">{item.summary}</p>}
-                      <div className="l2-article-actions">
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${pinned ? "btn-primary" : ""}`}
-                          onClick={() => onTogglePin(item)}
-                        >
-                          <Bookmark size={12.5} />
-                          {pinned ? "已入选题篮" : "加入选题篮"}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() =>
-                            openEvaluatorWith(
-                              item.title,
-                              `参考标杆号「${item.author}」近期文章，寻找 DAVYLAB 差异化切口`,
-                              item.category || "AI前沿"
-                            )
-                          }
-                        >
-                          <ClipboardCheck size={12.5} />
-                          拿去评价改题
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => onSendItemToStudio(item)}
-                        >
-                          <Sparkles size={12.5} />
-                          深思拆解
-                        </button>
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-sm"
-                        >
-                          <ExternalLink size={12.5} />
-                          原文
-                        </a>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
             )}
-          </>
+          </div>
         )}
       </section>
+
+      {/* 勾选 ≥ 1 条议题时底部悬浮批量操作条 */}
+      {mode === "feed" && selectedClusters.length > 0 && (
+        <div className="bm-batch-bar" role="region" aria-label="批量操作栏">
+          <div className="bm-batch-info">
+            <CheckSquare size={15} />
+            <span>
+              已勾选 <strong>{selectedClusters.length}</strong> 个共振议题
+            </span>
+          </div>
+          <div className="bm-batch-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSelectedClusterIds(new Set())}
+            >
+              清空
+            </button>
+            <button type="button" className="btn btn-sm" onClick={handleBatchAddToPool}>
+              <Bookmark size={13} />
+              批量加入选题池
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={handleBatchSynthesizeInAdvisor}
+            >
+              <Lightbulb size={13} />
+              AI 跨篇综合选题
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 右侧滑出式 AI 深度拆解 & 改题抽屉 */}
+      <BenchmarkClusterDrawer
+        cluster={drawerCluster}
+        enriching={Boolean(drawerCluster && enrichingClusterId === drawerCluster.id)}
+        enrichError={enrichError}
+        isPooled={Boolean(drawerCluster && isClusterPooled(drawerCluster))}
+        onClose={() => setDrawerClusterId(null)}
+        onEnrichWithAi={(c) => void handleEnrichCluster(c)}
+        onTogglePool={toggleClusterInPool}
+        onSendToEvaluator={(c) =>
+          openEvaluatorWith(
+            c.rewriteTitles[1]?.title || c.title,
+            c.differentiationAngle,
+            c.domain,
+            c.formats[0] || "公众号长文"
+          )
+        }
+        onSendToPoster={(c) =>
+          onSendToPublish(
+            c.rewriteTitles[0]?.title || c.title.slice(0, 18),
+            `${c.resonanceCount} 号共振 · ${c.tier}级 ${c.score}分`,
+            c.sources.slice(0, 6).map((s) => s.item.raw)
+          )
+        }
+      />
 
       <BenchmarkImportModal
         open={importModalOpen}
