@@ -38,10 +38,46 @@ export interface BenchmarkRewriteTitle {
 }
 
 export interface BenchmarkClusterScoreBreakdown {
-  resonance: number; // 0-40
-  crossDomain: number; // 0-20
-  visualFormat: number; // 0-25
-  recency: number; // 0-15
+  resonance: number; // 0-30 (共振源数 + 24h内新爆发)
+  numericBreakpoint: number; // 0-25 (精确数字 + 断点词)
+  relationTrigger: number; // 0-25 (关系指向 + 强触发词)
+  saveAsset: number; // 0-20 (收藏资产词)
+  noisePenalty: number; // 0 或 -30 (降噪罚分)
+}
+
+export type BenchmarkScorecardTier = "S" | "A" | "B" | "DROP";
+
+export interface BenchmarkScorecardBreakdown {
+  shareability: number; // 0-35 转发力
+  likeability: number; // 0-30 点赞推荐力
+  saveability: number; // 0-25 收藏力
+  compliance: number; // 0-10 合规与契合
+}
+
+export interface BenchmarkScorecardRewrites {
+  stickerTitle: string; // 贴图标题 (<=18字)
+  articleTitle: string; // 长文标题
+  ocrKeywords: string[]; // 首图 OCR 关键词
+  humanOpening: string; // 活人感开篇
+  quotableLine: string; // 可转述金句
+  commentQuestion: string; // 评论区提问
+}
+
+export interface BenchmarkAiScorecard {
+  tier: BenchmarkScorecardTier;
+  total_score: number; // 0-100
+  predicted_share_band: string;
+  who_to_share_to: string;
+  format_routing: {
+    primary_format: string; // 轻骑兵1-3图 / 精装3-6图 / 长文
+    reason?: string;
+  };
+  breakdown: BenchmarkScorecardBreakdown;
+  core_weakness: string;
+  actionable_fix: string;
+  rewrites: BenchmarkScorecardRewrites;
+  followup_chain: string[];
+  risk_flags: string[];
 }
 
 export interface BenchmarkCluster {
@@ -64,6 +100,7 @@ export interface BenchmarkCluster {
   aiEnhanced: boolean;
   aiModelUsed?: string;
   aiUpdatedAt?: string;
+  scorecard?: BenchmarkAiScorecard;
   latestTimestampMs: number;
   latestIso: string;
 }
@@ -83,6 +120,7 @@ export interface BenchmarkAiEnrichment {
   differentiationAngle: string;
   hookFormula: string;
   rewriteTitles: BenchmarkRewriteTitle[];
+  scorecard?: BenchmarkAiScorecard;
   modelUsed: string;
   updatedAt: string;
 }
@@ -515,6 +553,14 @@ function tokenSimilarity(tokensA: TopicToken[], tokensB: TopicToken[]): number {
   return weightedDice + bonus;
 }
 
+const NUMERIC_FACT_RE =
+  /(?:\d+(?:\.\d+)?\s*(?:万亿|亿|万|千|元|块|美元|欧元|港币|%|个点|人|名|户|家|年|个月|天)|月薪|年薪|薪资|跌幅|刑期|判刑|获刑|有期徒刑|罚款|赔偿|裁员)/;
+const BREAKPOINT_RE = /连跌|失守|翻倍|跌破|破位|腰斩|暴跌|暴涨|新高|新低|连涨/;
+const RELATION_TARGET_RE = /爸妈|娃|家长|打工人|业主/;
+const STRONG_TRIGGER_RE = /别再|刚刚|突发|微信新功能|发行价/;
+const SAVE_ASSET_RE = /清单|攻略|指引|对比|避坑|步骤|真相/;
+const NOISE_PENALTY_RE = /震惊|速看|不转不是|点赞抽奖/;
+
 function computeScoreBreakdown(params: {
   resonanceCount: number;
   crossDomainCount: number;
@@ -523,48 +569,40 @@ function computeScoreBreakdown(params: {
   recencyHours: number;
   hasStickerMetric: boolean;
 }): { breakdown: BenchmarkClusterScoreBreakdown; score: number; tier: BenchmarkTier } {
-  // 1) 共振号数 40%
-  const resonance =
-    params.resonanceCount >= 5
-      ? 40
-      : params.resonanceCount === 4
-        ? 38
-        : params.resonanceCount === 3
-          ? 35
-          : params.resonanceCount === 2
-            ? 29
-            : 18;
+  void params.crossDomainCount;
+  void params.formats;
+  void params.hasStickerMetric;
 
-  // 2) 跨领域加权 20%
-  const crossDomain =
-    params.crossDomainCount >= 3 ? 20 : params.crossDomainCount === 2 ? 15 : 8;
+  // 1) 共振源数（最高 +30）：>=3 源 +15，>=5 源 +25，24h 内新爆发 +5
+  const baseResonance = params.resonanceCount >= 5 ? 25 : params.resonanceCount >= 3 ? 15 : 0;
+  const freshBonus = params.recencyHours <= 24 ? 5 : 0;
+  const resonance = Math.min(30, baseResonance + freshBonus);
 
-  // 3) 小绿书/图文特征 25%
-  let visualFormat = 8;
-  if (params.hasStickerMetric) visualFormat += 10;
-  if (params.formats.includes("小绿书/贴图")) visualFormat += 6;
-  if (/清单|图解|对比|实测|指南|避坑|工具|速览|合集|\d+\s*[个条大张项步招]/.test(params.textBlob)) {
-    visualFormat += 5;
-  }
-  if (params.formats.includes("深度长文")) visualFormat += 2;
-  visualFormat = Math.min(25, visualFormat);
+  // 2) 精确数字/断点（最高 +25）：金额/薪资/跌幅/人数/刑期 +15，连跌/失守/翻倍等断点 +10
+  const numericBreakpoint = Math.min(
+    25,
+    (NUMERIC_FACT_RE.test(params.textBlob) ? 15 : 0) +
+      (BREAKPOINT_RE.test(params.textBlob) ? 10 : 0)
+  );
 
-  // 4) 时效性 15%
-  const recency =
-    params.recencyHours <= 6
-      ? 15
-      : params.recencyHours <= 24
-        ? 13
-        : params.recencyHours <= 72
-          ? 10
-          : params.recencyHours <= 168
-            ? 7
-            : 3;
+  // 3) 关系指向/强触发词（最高 +25）：爸妈/娃/家长/打工人/业主 +15，别再/刚刚/突发/微信新功能/发行价 +10
+  const relationTrigger = Math.min(
+    25,
+    (RELATION_TARGET_RE.test(params.textBlob) ? 15 : 0) +
+      (STRONG_TRIGGER_RE.test(params.textBlob) ? 10 : 0)
+  );
 
-  const score = Math.max(0, Math.min(100, Math.round(resonance + crossDomain + visualFormat + recency)));
-  const tier: BenchmarkTier = score >= 90 ? "S" : score >= 80 ? "A" : "B";
+  // 4) 收藏资产词（最高 +20）：清单/攻略/指引/对比/避坑/步骤/真相 +20
+  const saveAsset = SAVE_ASSET_RE.test(params.textBlob) ? 20 : 0;
+
+  // 5) 降噪罚分（-30）：震惊/速看/不转不是/点赞抽奖
+  const noisePenalty = NOISE_PENALTY_RE.test(params.textBlob) ? -30 : 0;
+
+  const rawTotal = resonance + numericBreakpoint + relationTrigger + saveAsset + noisePenalty;
+  const score = Math.max(0, Math.min(100, Math.round(rawTotal)));
+  const tier: BenchmarkTier = score >= 75 ? "S" : score >= 50 ? "A" : "B";
   return {
-    breakdown: { resonance, crossDomain, visualFormat, recency },
+    breakdown: { resonance, numericBreakpoint, relationTrigger, saveAsset, noisePenalty },
     score,
     tier,
   };
@@ -808,6 +846,7 @@ export function buildBenchmarkClusters(cleanedItems: CleanedBenchmarkItem[]): {
       aiEnhanced: Boolean(cached),
       aiModelUsed: cached?.modelUsed,
       aiUpdatedAt: cached?.updatedAt,
+      scorecard: cached?.scorecard,
       latestTimestampMs,
       latestIso: latestTimestampMs > 0 ? new Date(latestTimestampMs).toISOString() : "",
     };
@@ -848,7 +887,13 @@ export function buildBenchmarkClusters(cleanedItems: CleanedBenchmarkItem[]): {
         tier: meta?.tier ?? "B",
         clusterId: meta?.clusterId ?? "",
         clusterResonanceCount: meta?.resonanceCount ?? 1,
-        scoreBreakdown: meta?.breakdown ?? { resonance: 18, crossDomain: 8, visualFormat: 12, recency: 10 },
+        scoreBreakdown: meta?.breakdown ?? {
+          resonance: 0,
+          numericBreakpoint: 0,
+          relationTrigger: 0,
+          saveAsset: 0,
+          noisePenalty: 0,
+        },
       };
     })
     .sort((a, b) => {
@@ -860,6 +905,69 @@ export function buildBenchmarkClusters(cleanedItems: CleanedBenchmarkItem[]): {
 }
 
 // ==================== 5. 按需 AI 提炼与缓存 ====================
+
+function clampScore(value: unknown, max: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(max, Math.round(num)));
+}
+
+function normalizeScorecardTier(raw: unknown, totalScore: number): BenchmarkScorecardTier {
+  const s = String(raw || "").trim().toUpperCase();
+  if (s === "S" || s === "A" || s === "B" || s === "DROP") return s;
+  if (s === "淘汰" || s === "C" || s === "D") return "DROP";
+  return totalScore >= 85 ? "S" : totalScore >= 70 ? "A" : totalScore >= 55 ? "B" : "DROP";
+}
+
+function toStringList(raw: unknown, maxItems = 8): string[] {
+  if (!Array.isArray(raw)) {
+    if (typeof raw === "string" && raw.trim()) {
+      return raw
+        .split(/[,，、\n]/)
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .slice(0, maxItems);
+    }
+    return [];
+  }
+  return raw
+    .map((x) => String(x ?? "").trim())
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+interface RawAiScorecardResponse {
+  tier?: string;
+  total_score?: number;
+  predicted_share_band?: string;
+  who_to_share_to?: string;
+  format_routing?: {
+    primary_format?: string;
+    reason?: string;
+  };
+  breakdown?: {
+    shareability?: number;
+    likeability?: number;
+    saveability?: number;
+    compliance?: number;
+  };
+  core_weakness?: string;
+  actionable_fix?: string;
+  summary?: string;
+  whyHot?: string;
+  differentiationAngle?: string;
+  hookFormula?: string;
+  rewrites?: {
+    sticker_title?: string;
+    article_title?: string;
+    ocr_keywords?: string[] | string;
+    human_opening?: string;
+    quotable_line?: string;
+    comment_question?: string;
+  };
+  followup_chain?: string[] | string;
+  risk_flags?: string[] | string;
+}
 
 export async function enrichClusterWithAi(cluster: BenchmarkCluster): Promise<BenchmarkCluster> {
   if (!isLlmConfigured()) {
@@ -876,67 +984,144 @@ export async function enrichClusterWithAi(cluster: BenchmarkCluster): Promise<Be
     )
     .join("\n\n");
 
-  const systemPrompt = `你是 DAVYLAB 子午线(MERIDIAN)总编辑与情报分析师。你的任务是将多篇对标公众号的同主题报道合并提炼为可直接执行的选题作战卡。
-严格遵守：
-1. 仅输出合法 JSON，不要 markdown 代码块或额外解释。
-2. 事实与观点分离，不得虚构未在样本中出现的数据。
-3. 小绿书标题必须 <= 18 个字符（含标点，符合微信小绿书 <=20 字规范）。`;
+  const systemPrompt = `你是 DAVYLAB 子午线(MERIDIAN)总编辑与选题评价官。
+在「AI评价选题」时，必须按以下 100 分明细逐项打分并给出总分与分级：
+【转发力/35】替读者表态或可转述金句(0-10) + 明确转给谁与社交身份(0-10) + 突发/决策刚需/全民相关(0-8) + 标题好奇缺口与具体数字(0-7)；
+【点赞推荐力/30】大众共鸣与情绪浓度(0-10) + 真人感/独特经历/非AI味(0-8) + 观点鲜明可争论(0-7) + 评论区有话可说(0-5)；
+【收藏力/25】可执行清单/步骤/工具(0-10) + 搜一搜关键词长尾价值(0-8) + 信息密度与结构化排版(0-7)；
+【合规与契合/10】原创且垂直标签一致(0-5) + 无诱导互动/隐私泄露/搬运(0-5)。
+输出结尾固定给出：总分、S/A/B/淘汰判定、建议形态（轻骑兵1-3图/精装3-6图/长文）、核心短板及1条可落地提分改法。
 
-  const userPrompt = `请针对以下议题集群（${cluster.resonanceCount} 个对标号共振，领域：${cluster.crossDomains.join(" / ")}，当前启发式分：${cluster.score}）输出深度拆解 JSON：
+严格遵守：
+1. 仅输出合法严格 JSON，不要 markdown 代码块、注释或额外解释。
+2. 事实与观点分离，不得虚构未在样本中出现的数据。
+3. rewrites.sticker_title 必须 <= 18 个字符（含标点，符合微信小绿书 <=20 字规范）。
+4. tier 只能取值 "S" | "A" | "B" | "DROP"（DROP 表示淘汰）。
+5. total_score 必须等于 breakdown 四项之和。
+6. 若存在合规风险、诱导互动、夸大承诺、隐私或搬运嫌疑，写入 risk_flags；无风险则返回 []。`;
+
+  const userPrompt = `请针对以下议题集群（${cluster.resonanceCount} 个对标号共振，领域：${cluster.crossDomains.join(" / ")}，0-Token 初筛分：${cluster.score}，初筛拆解：共振${cluster.scoreBreakdown.resonance}/30、数字断点${cluster.scoreBreakdown.numericBreakpoint}/25、关系触发${cluster.scoreBreakdown.relationTrigger}/25、收藏资产${cluster.scoreBreakdown.saveAsset}/20、降噪${cluster.scoreBreakdown.noisePenalty}）按 100 分打分卡逐项评估，并输出严格 JSON：
 
 主议题：${cluster.title}
 
 原标杆样本：
 ${sourceDigest}
 
-请返回 JSON 结构：
+请严格按以下 JSON 结构返回：
 {
-  "summary": "合并事实提炼（60-110字，直接说清发生了什么、涉及哪些核心对象/数字）",
-  "whyHot": "爆点评估（40-80字，解释为何引发多号共振或高收藏潜力）",
-  "differentiationAngle": "建议差异化切入角（50-90字，指出标杆号普遍漏掉了什么角度、我方怎么做出信息增量）",
-  "hookFormula": "一句话爆款钩子公式（例如：反常识痛点 + 数据对比 + 可执行清单）",
-  "rewriteTitles": [
-    { "type": "小绿书", "title": "<=18字真实钩子标题" },
-    { "type": "公众号", "title": "公众号深度爆款标题（18-30字）" },
-    { "type": "短视频", "title": "前3秒口播钩子标题" }
-  ]
+  "tier": "S | A | B | DROP",
+  "total_score": 0,
+  "predicted_share_band": "例如：高转发（预计转发率 8%-15%）或 低转发（<3%）",
+  "who_to_share_to": "明确转给谁与社交身份（如：有娃家长群/同事/父母）",
+  "format_routing": {
+    "primary_format": "轻骑兵1-3图 | 精装3-6图 | 长文",
+    "reason": "为何匹配该形态（20-40字）"
+  },
+  "breakdown": {
+    "shareability": 0,
+    "likeability": 0,
+    "saveability": 0,
+    "compliance": 0
+  },
+  "core_weakness": "核心短板（25-50字）",
+  "actionable_fix": "1条可落地提分改法（30-60字）",
+  "summary": "合并事实提炼（60-110字，说清发生了什么、涉及哪些核心对象/数字）",
+  "whyHot": "爆点与共鸣评估（40-80字）",
+  "differentiationAngle": "差异化切入角（50-90字，指出标杆号遗漏的信息增量）",
+  "hookFormula": "一句话爆款钩子公式",
+  "rewrites": {
+    "sticker_title": "<=18字微信小绿书贴图标题",
+    "article_title": "18-30字公众号长文标题",
+    "ocr_keywords": ["关键词1", "关键词2", "关键词3"],
+    "human_opening": "活人感开篇（40-80字，口语自然、非AI腔）",
+    "quotable_line": "可转述金句（15-40字，适合读者转发替自己表态）",
+    "comment_question": "评论区提问（15-35字，引导读者有话可说）"
+  },
+  "followup_chain": [
+    "后续延展选题1（追问/拆解/清单化）",
+    "后续延展选题2",
+    "后续延展选题3"
+  ],
+  "risk_flags": []
 }`;
 
-  const { data, meta } = await callUnifiedLlmJson<{
-    summary?: string;
-    whyHot?: string;
-    differentiationAngle?: string;
-    hookFormula?: string;
-    rewriteTitles?: Array<{ type?: string; title?: string }>;
-  }>({
+  const { data, meta } = await callUnifiedLlmJson<RawAiScorecardResponse>({
     systemPrompt,
     userPrompt,
     tier: "fast",
-    temperature: 0.45,
-    maxTokens: 1600,
+    temperature: 0.4,
+    maxTokens: 2000,
   });
 
-  const normalizedTitles: BenchmarkRewriteTitle[] = (data.rewriteTitles || [])
-    .filter((t) => t?.title?.trim())
-    .slice(0, 3)
-    .map((t) => {
-      const tp: "小绿书" | "公众号" | "短视频" =
-        t.type === "小绿书" || t.type === "公众号" || t.type === "短视频"
-          ? t.type
-          : "公众号";
-      const cleanTitle =
-        tp === "小绿书"
-          ? truncateCodePoints(t.title!.trim(), 18)
-          : t.title!.trim();
-      return { type: tp, title: cleanTitle };
-    });
+  const breakdown: BenchmarkScorecardBreakdown = {
+    shareability: clampScore(data.breakdown?.shareability, 35),
+    likeability: clampScore(data.breakdown?.likeability, 30),
+    saveability: clampScore(data.breakdown?.saveability, 25),
+    compliance: clampScore(data.breakdown?.compliance, 10),
+  };
+  const sumBreakdown =
+    breakdown.shareability +
+    breakdown.likeability +
+    breakdown.saveability +
+    breakdown.compliance;
+  const totalScore =
+    sumBreakdown > 0 || data.breakdown
+      ? sumBreakdown
+      : clampScore(data.total_score, 100);
+  const scorecardTier = normalizeScorecardTier(data.tier, totalScore);
+
+  const stickerTitle = truncateCodePoints(
+    data.rewrites?.sticker_title?.trim() || cluster.rewriteTitles[0]?.title || cluster.title,
+    18
+  );
+  const articleTitle =
+    data.rewrites?.article_title?.trim() || cluster.rewriteTitles[1]?.title || cluster.title;
+  const ocrKeywords = toStringList(data.rewrites?.ocr_keywords, 6);
+  const humanOpening = data.rewrites?.human_opening?.trim() || "";
+  const quotableLine = data.rewrites?.quotable_line?.trim() || "";
+  const commentQuestion = data.rewrites?.comment_question?.trim() || "";
+
+  const scorecard: BenchmarkAiScorecard = {
+    tier: scorecardTier,
+    total_score: totalScore,
+    predicted_share_band: data.predicted_share_band?.trim() || "待评估",
+    who_to_share_to: data.who_to_share_to?.trim() || "待明确",
+    format_routing: {
+      primary_format: data.format_routing?.primary_format?.trim() || "轻骑兵1-3图",
+      reason: data.format_routing?.reason?.trim() || undefined,
+    },
+    breakdown,
+    core_weakness: data.core_weakness?.trim() || "",
+    actionable_fix: data.actionable_fix?.trim() || "",
+    rewrites: {
+      stickerTitle,
+      articleTitle,
+      ocrKeywords,
+      humanOpening,
+      quotableLine,
+      commentQuestion,
+    },
+    followup_chain: toStringList(data.followup_chain, 5),
+    risk_flags: toStringList(data.risk_flags, 6),
+  };
+
+  const normalizedTitles: BenchmarkRewriteTitle[] = [
+    { type: "小绿书", title: stickerTitle },
+    { type: "公众号", title: articleTitle },
+    ...(commentQuestion
+      ? [{ type: "短视频" as const, title: commentQuestion }]
+      : cluster.rewriteTitles[2]
+        ? [cluster.rewriteTitles[2]]
+        : []),
+  ];
 
   const enrichment: BenchmarkAiEnrichment = {
     summary: data.summary?.trim() || cluster.summary,
     whyHot: data.whyHot?.trim() || cluster.whyHot,
     differentiationAngle: data.differentiationAngle?.trim() || cluster.differentiationAngle,
     hookFormula: data.hookFormula?.trim() || cluster.hookFormula,
-    rewriteTitles: normalizedTitles.length > 0 ? normalizedTitles : cluster.rewriteTitles,
+    rewriteTitles: normalizedTitles,
+    scorecard,
     modelUsed: meta.modelUsed,
     updatedAt: new Date().toISOString(),
   };
@@ -949,6 +1134,7 @@ ${sourceDigest}
     aiEnhanced: true,
     aiModelUsed: enrichment.modelUsed,
     aiUpdatedAt: enrichment.updatedAt,
+    scorecard,
   };
 }
 
@@ -1181,7 +1367,11 @@ export function buildClusterMarkdownBrief(cluster: BenchmarkCluster): string {
 
   return `# ${cluster.title}
 
-- **评级 / 分值**：${cluster.tier} 级（${cluster.score} 分：共振 ${cluster.scoreBreakdown.resonance} + 跨领域 ${cluster.scoreBreakdown.crossDomain} + 图文 ${cluster.scoreBreakdown.visualFormat} + 时效 ${cluster.scoreBreakdown.recency}）
+- **评级 / 分值**：${cluster.tier} 级（初筛 ${cluster.score} 分：共振 ${cluster.scoreBreakdown.resonance}/30 + 数字断点 ${cluster.scoreBreakdown.numericBreakpoint}/25 + 关系触发 ${cluster.scoreBreakdown.relationTrigger}/25 + 收藏资产 ${cluster.scoreBreakdown.saveAsset}/20${cluster.scoreBreakdown.noisePenalty ? ` + 降噪 ${cluster.scoreBreakdown.noisePenalty}` : ""}）${
+    cluster.scorecard
+      ? `\n- **AI 100分打分卡**：${cluster.scorecard.tier} 级（${cluster.scorecard.total_score}/100：转发力 ${cluster.scorecard.breakdown.shareability}/35 + 点赞力 ${cluster.scorecard.breakdown.likeability}/30 + 收藏力 ${cluster.scorecard.breakdown.saveability}/25 + 合规 ${cluster.scorecard.breakdown.compliance}/10）· 形态：${cluster.scorecard.format_routing.primary_format}`
+      : ""
+  }
 - **共振规模**：${cluster.resonanceCount} 个对标号 / ${cluster.sources.length} 篇样本
 - **领域分布**：${cluster.crossDomains.join(" × ")}
 - **适配形式**：${cluster.formats.join(" / ")}

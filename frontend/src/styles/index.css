@@ -6881,3 +6881,219 @@ select.input {
     justify-content: center;
   }
 }
+
+/* ==================== MERIDIAN V2 100分打分卡抽屉增量样式 ==================== */
+
+.bm-tier-drop {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.bm-score-breakdown-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.bm-scorecard-hero {
+  border: 1px solid var(--bm-primary-border);
+  background: var(--bm-primary-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bm-scorecard-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bm-scorecard-total {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: var(--font-mono);
+  color: var(--bm-primary);
+}
+
+.bm-scorecard-total strong {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.bm-scorecard-total span {
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.bm-scorecard-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bm-scorecard-meta-item {
+  background: var(--bm-card);
+  border: 1px solid var(--bm-border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bm-scorecard-meta-item span {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.bm-scorecard-meta-item strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.bm-scorecard-reason {
+  font-size: 12px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.bm-risk-alert {
+  border: 1px solid #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bm-risk-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.bm-risk-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.bm-scorecard-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bm-bg);
+  border: 1px solid var(--bm-border);
+}
+
+.bm-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bm-bar-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.bm-bar-label strong {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.bm-bar-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.bm-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.bm-bar-fill.is-share {
+  background: var(--bm-primary);
+}
+
+.bm-bar-fill.is-like {
+  background: var(--bm-violet);
+}
+
+.bm-bar-fill.is-save {
+  background: var(--bm-emerald);
+}
+
+.bm-bar-fill.is-compliance {
+  background: #f59e0b;
+}
+
+.bm-prescreen-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  padding: 2px 2px 0;
+}
+
+.bm-rtype-ocr {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.bm-rtype-soft {
+  background: rgba(100, 116, 139, 0.12);
+  color: #334155;
+}
+
+.bm-rtype-quote {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}
+
+.bm-followup-list {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  border-radius: 10px;
+  border: 1px solid var(--bm-border);
+  background: var(--bm-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 760px) {
+  .bm-score-breakdown-5,
+  .bm-scorecard-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
