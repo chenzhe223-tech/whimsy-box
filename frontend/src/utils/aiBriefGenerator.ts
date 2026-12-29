@@ -191,7 +191,7 @@ export async function generateBriefWithUnifiedLlm(
 
   const schemaGuide = {
     fact_check: {
-      confirmed_facts: ["4~6条严格基于实证台账的核心事实与具体内容（优先含数字、主体、具体举措）"],
+      confirmed_facts: ["逐条写实证台账支持的事实，附来源编号，数量按材料决定（优先含数字、主体、具体举措）"],
       unverified_claims: ["1~2条当前报道未披露或需持续核实的边界说明"],
       timeline: ["2~4条事件/政策推进关键时间节点"],
     },
@@ -200,7 +200,7 @@ export async function generateBriefWithUnifiedLlm(
       audience_pain_points: ["3条受众最想搞懂的具体问题（如：封关一年到底带来了哪些实际变化？）"],
       debate_axes: isFactFirstReport
         ? ["0~2条基于事实的真实看点对照（例如：短期红利 vs 长期产业承接；若无明显争议可只给1条或留空，严禁硬编两派互喷）"]
-        : ["1~3组素材中真实存在的关注焦点或分歧点"],
+        : ["0~3组有出处的分歧，没有则留空"],
       golden_quotes: ["3句信息密度高、有数据支撑或切中要害的口语金句"],
     },
     deep_logic: {
@@ -468,7 +468,7 @@ export async function generateBriefWithUnifiedLlm(
       panels,
       cliffhanger: String(
         ep?.cliffhanger ||
-          (idx + 1 < epCount ? "下一话继续拆解更关键的隐藏变量。" : "你更支持哪一方？评论区见。")
+          (idx + 1 < epCount ? "下一话继续拆解更关键的隐藏变量。" : "后续进展以原始发布为准。")
       ).trim(),
     };
   });

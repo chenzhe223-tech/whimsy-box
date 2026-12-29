@@ -673,31 +673,14 @@ function Review({
 }) {
   const rows = results(t, d);
   const seven = rows.find((r) => r.period === "7天");
-  // 7 天周期行只有广告收入，没有阅读数；阅读人数取同作品 30 天（或累计）口径
-  const readsOf = (ticket: Ticket) => {
-    const rr = results(ticket, d);
-    return (
-      rr.find((r) => r.period === "30天")?.v[0] ??
-      rr.find((r) => r.period === "累计")?.v[0] ??
-      null
-    );
-  };
-  const myReads = readsOf(t);
-  const peers = (d.tickets ?? [])
-    .filter((x) => x.taskId !== t.taskId && x.story.lens === t.story.lens)
-    .map((x) => ({
-      row: results(x, d).find((r) => r.period === "7天"),
-      reads: readsOf(x),
-    }))
-    .filter((x) => !!x.row && !!x.reads);
-  const metric = (i: number, tag: string, u: string) => {
-    const val = seven?.v[i];
+  const metric = (i:number,tag:string,u:string) => {
+    const period = i===1 ? "7天" : "30天";
+    const row = rows.find(r=>r.period===period);
+    const val = row?.v[i], myReads = row?.v[0];
     if (!myReads || val == null) return null;
-    const samples = peers
-      .flatMap((x) =>
-        x.row?.v[i] != null && x.reads ? [(1000 * x.row.v[i]!) / x.reads] : [],
-      )
-      .sort((a, b) => a - b);
+    const samples = (d.tickets??[]).filter(x=>x.taskId!==t.taskId && x.story.lens===t.story.lens)
+      .map(x=>results(x,d).find(r=>r.period===period && r.type===row?.type))
+      .flatMap(r=>r?.v[0] && r.v[i]!=null ? [1000*r.v[i]/r.v[0]]:[]).sort((a,b)=>a-b);
     const mid = Math.floor(samples.length / 2),
       baseline =
         samples.length >= 3
@@ -770,15 +753,12 @@ function Review({
               </p>
             );
           })}
-          {seven && myReads && seven.v[1] != null && (
-            <div>
-              <b>7 天 · 每千阅读表现（7 天广告收入 ÷ 阅读人数 × 1000）</b>
-              {metric(1, "广告收入", "元/千读")}
-              {metric(3, "新增关注", "人/千读")}
-              {metric(5, "分享", "次/千读")}
-              <small>阅读人数取 30 天口径（7 天周期行未返回阅读数）</small>
-            </div>
-          )}
+          <b>每千阅读表现 · 仅匹配同期数据</b>
+          {metric(1,"7天广告收入","元/千读")}
+          {seven?.v[1]!=null && !seven.v[0] && <p>7天阅读缺失，保留收入，不计算千次收益。</p>}
+          {metric(3,"30天新增关注","人/千读")}
+          {metric(5,"30天分享","次/千读")}
+          {metric(6,"30天收藏","次/千读")}
           <small>按编号、链接或同日同标题关联。账号收入不分摊到单篇。</small>
         </>
       )}

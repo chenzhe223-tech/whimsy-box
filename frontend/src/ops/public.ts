@@ -1,3 +1,4 @@
+import { editorial } from "./editorial";
 import type { RawItem } from "../types/api";
 import { evaluateItemViralProfile } from "../utils/viralEngine";
 import { classify, rank, weights, channels } from "./model";
@@ -51,6 +52,7 @@ export function publicFeed(items: RawItem[]) {
         minutes: r.minutes,
         angle: options[r.urgent ? 0 : r.intent ? 2 : 1],
         options,
+        research: editorial(i,"","待定","综合经营"),
       };
     })
     .sort((a, b) => b.score - a.score);
@@ -68,7 +70,8 @@ export function publicFeed(items: RawItem[]) {
             angle: r.angle,
             target,
             goal: "综合经营",
-            task: "核验原始来源后按目标应用策划",
+            task: [r.research.instruction,r.research.stage,r.research.excerpt].join("\n"),
+            research:r.research,
             brand: "By DAVYLAB",
           }),
         ),

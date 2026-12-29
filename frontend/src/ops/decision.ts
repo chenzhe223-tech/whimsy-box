@@ -41,9 +41,9 @@ export function decide(
     (w) => w.title.replace(/\s+/g, "") === item.title.replace(/\s+/g, ""),
   );
   const history = d.rows.filter(
-    (x) => x.type === type && x.period === "7天" && Number(x.v[0]) > 0,
+    (x) => x.type === type && x.period === "30天" && Number(x.v[0]) > 0,
   );
-  const group = history.filter((row) => row.topic === topic);
+  const group = history.filter((row) => (row.topic || classify(row.title)) === topic);
   const avg = (a: typeof group) =>
     a.reduce((s, x) => s + Number(x.v[0]), 0) / a.length;
   const listed = similar.filter((w) => w.counts.全部 != null);
@@ -95,8 +95,8 @@ export function decide(
     ),
   ];
   const combined = weighted(dims, mix[d.mode ?? 0] ?? mix[0]);
-  const paid = group
-    .filter((x) => x.v[1] != null)
+  const paid = d.rows
+    .filter(x => x.period==="7天" && x.type===type && (x.topic||classify(x.title))===topic && x.v[1]!=null)
     .sort((a, b) => a.date.localeCompare(b.date));
   const amounts = paid.map((x) => x.v[1]!);
   const band = (arr: number[]) => {

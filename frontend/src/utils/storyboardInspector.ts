@@ -490,7 +490,7 @@ export function inspectStoryboard(
         severity: "warn",
         title: `末镜（第 ${lastShot.shotNo} 镜）收尾略显平淡`,
         detail: `结尾台词「${lastLine}」缺少自然留白反问或互动落点，观众看完容易直接划走。`,
-        suggestion: "结尾用一句贴合本话题的站队反问或实用提醒自然收束。",
+        suggestion: "结尾用一句贴合本话题的事实总结或实用提醒自然收束。",
       });
     }
   }

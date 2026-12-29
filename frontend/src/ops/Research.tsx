@@ -33,6 +33,7 @@ function structure(t: string) {
 }
 const destinations = ["INKORA", "WorldToon", "Vibe Studio", "KNOWA", "LinkR"];
 export function Relay({
+  evidence,
   id,
   title,
   goal,
@@ -42,6 +43,7 @@ export function Relay({
   title: string;
   goal: string;
   angle: string;
+  evidence?:string;
 }) {
   const [to, T] = useState(0),
     [copied, C] = useState(false);
@@ -60,12 +62,12 @@ export function Relay({
     goal,
     angle,
     target: destinations[to],
-    task,
+    task: [task,evidence].filter(Boolean).join("\n"),
     brand: "By DAVYLAB",
   };
   return (
     <details>
-      <summary>跨应用移交 · 仅含选题信息</summary>
+      <summary>跨应用移交 · 选题与研究材料</summary>
       <div className="orow">
         <select
           value={to}
@@ -93,10 +95,10 @@ export function Relay({
         <button
           onClick={() =>
             navigator.clipboard
-              .writeText([title, angle, goal, task, "By DAVYLAB"].join("\n"))
+              .writeText([title, angle, goal, pack.task, "By DAVYLAB"].join("\n"))
               .then(() => C(true))
               .catch(() =>
-                download("brief.txt", task + "\n" + title + "\n" + angle),
+                download("brief.txt", pack.task + "\n" + title + "\n" + angle),
               )
           }
         >

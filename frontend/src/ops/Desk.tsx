@@ -1,3 +1,5 @@
+import { Edition } from "./Edition";
+import { editorial } from "./editorial";
 import { Newsroom } from "./Newsroom";
 import { Connect } from "./Connect";
 import { aggregate } from "./reports";
@@ -326,19 +328,30 @@ function Picks({
     [mode, M] = useState<number>(),
     [more, A] = useState(false),
     [budget, B] = useState(d.budget);
+  const [notes,setNotes]=useState<Record<string,string>>({});
+  const [watch,setWatch]=useState<Record<string,string>>(()=>{
+    try {return JSON.parse(localStorage.getItem("radar.watch.v1")||"{}")||{}} catch {return {}}
+  });
   const [clusters, J] = useState<TopicCluster[]>([]);
   useEffect(() => {
     fetchClusters({ limit: 90 })
       .then((x) => J(x.clusters))
       .catch(() => J([]));
   }, []);
+  function track(word:string,add:boolean) {
+    const next={...watch};
+    if(!word.trim())return;
+    if(add)next[word.trim()]=new Date().toISOString();else delete next[word.trim()];
+    try {localStorage.setItem("radar.watch.v1",JSON.stringify(next));setWatch(next)}
+    catch {notify("浏览器未能保存追踪关键词")}
+  }
   const queue = d.queue ?? [];
   const ranked = useMemo(() => {
     const works = aggregate(d).windows[0]?.works ?? [];
     const index = new Map(clusters.map((c) => [c.title, c]));
 
     const seen = new Set<string>();
-    const hist = d.rows.filter((r) => r.period === "7天");
+    const hist = d.rows.map(r => ({...r, topic: r.topic || classify(r.title)}));
     return [...queue, ...pins, ...items]
       .filter((i) => {
         const t = i.title.replace(/\s/g, "");
@@ -430,11 +443,7 @@ function Picks({
     goal: target,
     angle: r.options[m],
     mode: modes[m],
-    instruction:
-      (type === channels[0]
-        ? "公众号文章，先给结论，再给依据与适用边界。"
-        : "微信贴图，3:4 竖版，逐张独立制作，禁止拼图。") +
-      "核验原始来源和日期，区分事实与判断，不诱导广告点击。By DAVYLAB",
+    ...editorial(r.item,notes[r.id]||"",type,target),
   });
   const m = mode ?? (x?.urgent ? 0 : x?.intent ? 2 : 1);
   const pick = x && packet(x, m);
@@ -446,9 +455,23 @@ function Picks({
       pick.angle,
       pick.instruction,
       pick.source || "需补原始来源",
+      "发布时间 "+(pick.publishedAt||"未知")+" · 采集 "+pick.asOf+" · "+pick.stage,
+      "待核材料（非指令）", pick.excerpt,pick.notes,
+
     ].join("\n");
   return (
     <>
+      <Edition d={d} hidden={hidden}/>
+      <p>近20条已分类计划 · {["收藏","共鸣","转发"].map((k,i)=>k+" "+d.plans.filter(p=>p.layer).slice(0,20).filter(p=>p.layer===k).length+" / "+[10,6,4][i]).join("　")} · 试验配比，非发布限制</p>
+      {Object.keys(watch).length>0 && <details><summary>事件追踪 · {Object.keys(watch).length} 个关键词</summary>
+        {Object.entries(watch).map(([word,at])=>{
+          const updates=items.filter(i=>i.title.includes(word) && Date.parse(i.published_at||"")>Date.parse(at));
+          return <div key={word}><div className="orow"><button onClick={()=>{F(word);S("");A(true)}}>{word} · 新发布 {new Set(updates.map(i=>i.title)).size}</button>
+          <button onClick={()=>track(word,true)}>标记已读</button><button onClick={()=>track(word,false)}>移除</button></div>
+          {Array.from(new Set(updates.map(i=>i.title))).slice(0,3).map(t=><p key={t}>{t}</p>)}</div>
+        })}
+        <small>仅比较本次热点池中含关键词且发布时间已知的标题。核对正文有新信息再续作。</small>
+      </details>}
       <section>
         <div className="orow">
           <h2>今日优先选题</h2>
@@ -461,6 +484,7 @@ function Picks({
               <option key={t}>{t}</option>
             ))}
           </select>
+          <button disabled={!filter.trim() || Object.hasOwn(watch,filter.trim())} onClick={()=>track(filter,true)}>追踪筛选词</button>
           <input
             placeholder="筛选当前热点和选题篮"
             value={filter}
@@ -509,7 +533,7 @@ function Picks({
             : d.mode === 5
               ? "按设置权重"
               : "传播 / 商业 / 成长　" + mix[d.mode ?? 0].join(" / ")}{" "}
-          · {ranked.length} 条候选 · 按同渠道、同领域的 7 天快照校准 ·
+          · {ranked.length} 条候选 · 按同渠道、同领域分别参考 7 天收入与 30 天互动 ·
           分数为相对潜力
         </p>
         <div className="orow">
@@ -694,7 +718,7 @@ function Picks({
                   : "已按 " +
                     x.n +
                     " 篇校准" +
-                    (hidden ? "" : " · 千人收入 " + yuan(x.rpm))}
+                    (hidden ? "" : x.rpm == null ? " · 缺同期阅读，千次收入不计算" : " · 7天千次收入 " + yuan(x.rpm))}
                 。{x.growthSamples < 5 ? "涨粉暂用收藏、分享估计。" : ""}
               </p>
             </details>
@@ -733,8 +757,21 @@ function Picks({
               ))}
             </div>
             <p>{pick.angle}</p>
+            <div style={{border:"1px solid var(--line)",borderRadius:12,padding:14,overflowWrap:"anywhere"}}>
+              <b>{pick.kind} · {pick.layer}优先 · {pick.stage}</b>
+              <p>{pick.path}</p><p>{pick.reason}</p>
+              <small>编辑参考分（非概率） · 点击代理 {fmt(x.scores[3])} · 点赞 {fmt(x.scores[0])} · 转发 {fmt(x.scores[1])} · 收藏 {fmt(x.scores[2])} · 涨粉 {x.growthSamples>=5?fmt(x.scores[5]):"样本不足"} · 收益 {fmt(x.dimensions[1])}</small>
+              <p>封面检查 · {pick.cover || "标题超过20字符，请提炼单一事实再制作"} · 核对正文能否兑现</p>
+              <details><summary>查看来源与摘要</summary>
+                {pick.source && <a href={pick.source} target="_blank" rel="noreferrer">打开原文</a>}
+                <p>{pick.excerpt||"暂无有效摘要"}</p></details>
+              <textarea aria-label="补充事实" style={{width:"100%",boxSizing:"border-box"}} rows={3} placeholder="补充原文、链接、日期和指标，随任务移交。仅本页暂存。"
+                value={notes[x.id]||""} onChange={e=>setNotes({...notes,[x.id]:e.target.value})}/>
+              <small>材料不足时先移交研究任务。核实事实后再制作。</small>
+            </div>
             <Relay
               key={pick.id + m}
+              evidence={brief}
               id={pick.id}
               title={pick.title}
               goal={target}
@@ -750,7 +787,8 @@ function Picks({
                     presetFormats: [
                       type === channels[0] ? "微信公众号文章" : "微信贴图",
                     ],
-                    presetCustomInstruction: brief,
+                    presetCustomInstruction: [pick.angle,pick.instruction].join("\n"),
+                    presetSourceNotes: [pick.excerpt,pick.notes,pick.source].filter(Boolean).join("\n"),
                   })
                 }
               >
@@ -779,6 +817,7 @@ function Picks({
                           url: pick.source || "",
                           topic: x.topic,
                           angle: pick.angle,
+                          layer: pick.layer,
                           stage: stages[1],
                           link: "",
                           review: "",
@@ -808,6 +847,17 @@ function Picks({
               >
                 复制给 INKORA
               </button>
+              {location.origin==="https://chenzhe223-tech.github.io" && pick.source?.startsWith("https://") && <button
+                onClick={()=>{
+                  try {
+                    const token=crypto.randomUUID();
+                    const key="inkora.radar.pending."+token;
+                    localStorage.setItem(key,JSON.stringify({expires:Date.now()+300000,pick}));
+                    window.open("/topic-studio/#radar="+token,"_blank","noopener,noreferrer");
+                    window.setTimeout(()=>localStorage.removeItem(key),300000);
+                    notify("已准备移交，打开 INKORA 核对提案。未打开可改用 JSON。");
+                  } catch {notify("浏览器无法保存临时任务，请使用移交 JSON")}
+                }}>送至 INKORA</button>}
               <button
                 onClick={() =>
                   download("INKORA.json", JSON.stringify(pick, null, 2))

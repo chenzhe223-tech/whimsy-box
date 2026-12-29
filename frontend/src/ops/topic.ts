@@ -348,25 +348,11 @@ export function evaluateTopic(input: EvalInput, d: Data): Evaluation {
     };
   }
 
-  // 预估收入区间：同领域 RPM 分位 × 30 天阅读中位（× 热度系数）
-  const rpmPool = pool((p) => p.rpm);
-  const readsPool = pool((p) => p.reads30);
-  let est: Est | null = null;
-  if (rpmPool.n >= 3 && readsPool.n >= 3) {
-    const factor = heat != null ? 0.8 + (0.4 * heat) / 100 : 1;
-    const readsMed = median(readsPool.vals)!;
-    const q25 = quantile(rpmPool.vals, 0.25)!;
-    const q50 = quantile(rpmPool.vals, 0.5)!;
-    const q75 = quantile(rpmPool.vals, 0.75)!;
-    const money = (rpm: number) => Math.round(((readsMed * rpm) / 1000) * factor * 100) / 100;
-    est = {
-      low: money(q25),
-      mid: money(q50),
-      high: money(q75),
-      n: rpmPool.n,
-      basis: `30 天阅读中位 ${fmt(readsMed)} 人（${readsPool.label}，${readsPool.n} 篇）× 千人收入四分位 ¥${fmt(q25)} / ¥${fmt(q50)} / ¥${fmt(q75)}（元/千次阅读，${rpmPool.n} 篇）${heat != null ? ` × 热度系数 ${fmt(factor)}` : ""}`,
-    };
-  }
+  const revenue = same.flatMap(p=>p.income == null ? [] : [p.income]);
+  const est: Est | null = revenue.length < 15 ? null : {
+    low: quantile(revenue,.25)!, mid: median(revenue)!, high: quantile(revenue,.75)!,
+    n: revenue.length, basis: "同领域、同形式的历史7天广告收入四分位区间，含零收入，仅供参考"
+  };
 
   const similar = [...sameTopic]
     .filter((p) => p.income != null || p.reads != null)

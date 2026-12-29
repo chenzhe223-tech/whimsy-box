@@ -85,6 +85,7 @@ export type Plan = {
   link: string;
   review: string;
   angle: string;
+  layer?:string;
   /** 选题编号 T-YYYYMMDD-NN，创建时生成，贯穿评估 → 发布 → 复盘 */
   tid?: string;
   /** 创建时的评估快照：总分、结论、六维分、预估收入区间（元） */
@@ -312,9 +313,9 @@ export function rank(
   selected: number[],
 ) {
   const group = history.filter(
-    (r) => r.topic === topic && r.type === type && Number(r.v[0]) > 0,
+    (r) => r.topic === topic && r.type === type,
   );
-  const paid = group.filter((r) => r.v[1] != null);
+  const paid = group.filter((r) => r.period === "7天" && r.v[1] != null);
   const n = paid.length;
   const [, share, save, reach] = base;
   const offTopic = /弹幕|粉圈|爱豆|热剧|影视剧|综艺|八卦|官宣恋情/.test(title);
@@ -339,20 +340,22 @@ export function rank(
   );
   const normal = (a: number, b: number) => Math.round((100 * a) / (a + b || 1));
   const rpm = rate(paid);
-  const overall = rate(history.filter((r) => r.type === type));
-  const hist = n >= 5 && rpm != null ? normal(rpm, overall || 1) : null;
-  const fans = group.filter((r) => r.v[3] != null);
+  const peers = history.filter(r => r.type === type);
+  const meanIncome = (rows: Row[]) => rows.reduce((sum,r)=>sum+Number(r.v[1]),0)/rows.length;
+  const overall = peers.filter(r=>r.period==="7天" && r.v[1]!=null);
+  const hist = n >= 5 && meanIncome(overall)>0 ? normal(meanIncome(paid),meanIncome(overall)) : null;
+  const fans = group.filter(r=>r.period==="30天" && r.v[3]!=null && Number(r.v[0])>0);
   const growth =
     fans.length >= 5
       ? normal(
           rate(fans, 3)!,
           rate(
-            history.filter((r) => r.type === type),
+            peers.filter(r=>r.period==="30天"),
             3,
           ) || 1,
         )
       : Math.round((save + share) / 2);
-  const timed = group.filter((r) => Number(r.v[4]) > 0);
+  const timed = latest(group).filter((r) => Number(r.v[4]) > 0);
   const minutes =
     timed.length >= 3
       ? Math.ceil(timed.reduce((a, r) => a + Number(r.v[4]), 0) / timed.length)

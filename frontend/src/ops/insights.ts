@@ -41,7 +41,8 @@ export function workProfiles(d: Data): WorkProfile[] {
     const base = rows.find((r) => r.period === "累计") ?? rows[0];
     const p7 = rows.find((r) => r.period === "7天");
     const p30 = rows.find((r) => r.period === "30天");
-    const income = num(p7?.v[1]) ?? num(base.v[1]);
+    const income = num(p7?.v[1]);
+    const reads7 = num(p7?.v[0]);
     const reads30 = num(p30?.v[0]);
     const save30 = num(p30?.v[6]);
     const fans30 = num(p30?.v[3]);
@@ -63,7 +64,7 @@ export function workProfiles(d: Data): WorkProfile[] {
       share30: num(p30?.v[5]),
       comment30: num(p30?.v[8]),
       fans30,
-      rpm: income != null && reads30 ? (income * 1000) / reads30 : null,
+      rpm: income != null && reads7 && reads7 > 0 ? (income * 1000) / reads7 : null,
       fansPerK: fans30 != null && reads30 ? (fans30 * 1000) / reads30 : null,
       saveRate: save30 != null && reads30 ? (100 * save30) / reads30 : null,
     });

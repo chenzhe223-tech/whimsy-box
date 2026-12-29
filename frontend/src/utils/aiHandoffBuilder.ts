@@ -101,7 +101,11 @@ export function buildScopedMarkdown(
     ...(order ? ["", buildViralStrategyDirective(order, brief.topic_title)] : []),
     "",
     "## 一、核心事实依据（严禁编造未提供事实）",
-    ...r.fact_check.confirmed_facts.slice(0, 4).map((f) => `- ${f}`),
+    ...r.fact_check.confirmed_facts.map((f) => `- ${f}`),
+    ...(r.fact_check.source_links||[]).map(url=>"来源 "+url),
+    ...(r.fact_check.key_metrics||[]).map(m=>[m.label,m.value,m.context,m.source].filter(Boolean).join(" · ")),
+    ...(r.fact_check.unverified_claims||[]).map(f=>"待核材料 "+f),
+    "先核对原始资料，逐镜对应证据。材料不足只列缺口，不得补写数据、争议、经历或引语。",
   ];
 
   let secNo = 2;
@@ -123,14 +127,14 @@ export function buildScopedMarkdown(
 
   if (safeFormats.includes("微信贴图") && r.wechat_stickers) {
     const pack = r.wechat_stickers;
-    const postTitle = pack.post_title || brief.topic_title.slice(0, 16);
+    const postTitle = [pack.post_title, ...(pack.title_candidates||[]),brief.topic_title].find(t=>t && Array.from(t).length<=20) || "";
     lines.push(
       "",
       `## ${cnNum(secNo++)}、微信公众号贴图（图文/小绿书）要求`,
       `- 定位：微信公众号「贴图」模块发文（非聊天表情包），契合资讯主题，强调首图吸睛与引流转化。`,
-      `- 贴图标题（严格 ≤16 字）：**${postTitle}**（${postTitle.length}/16 字）`,
+      postTitle ? `- 贴图标题（≤20字符） **${postTitle}**` : "根据证据提炼不超过20字符的主标题，禁止机械截断。",
       ...(pack.title_candidates && pack.title_candidates.length > 1
-        ? [`- 备选标题（均 ≤16 字）：${pack.title_candidates.join(" ｜ ")}`]
+        ? [`- 备选标题（均 ≤20 字）：${pack.title_candidates.filter(t=>Array.from(t).length<=20).join(" ｜ ")}`]
         : []),
       `- 视觉规范：${pack.art_style}`,
       ...(pack.post_caption

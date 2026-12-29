@@ -91,6 +91,7 @@ export interface StudioSeed {
   presetVideoDuration?: GoldenDurationSec;
   presetVideoCast?: VideoCastMode;
   presetCustomInstruction?: string;
+  presetSourceNotes?: string;
   presetViralPriority?: ViralGoalId[];
 }
 
@@ -168,7 +169,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
     if (seed.topicTitle) {
       setCustomTopic(seed.topicTitle);
       setFactDossier(null);
-      setSourceNotes("");
+      setSourceNotes(seed.presetSourceNotes || "");
     }
     if (seed.presetFormats && seed.presetFormats.length > 0) {
       setSelectedFormats(seed.presetFormats);
@@ -290,7 +291,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
     try {
       const dossier = await researchTopicFacts({
         topicTitle: query,
-        matchedItems: pinnedItems,
+        matchedItems: pinnedItems.filter(item=>item.title===query),
         userSourceNotes: sourceNotes,
       });
       setFactDossier(dossier);
@@ -298,6 +299,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
         setShowSourceNotesBox(true);
       }
     } catch (err) {
+      setShowSourceNotesBox(true);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setResearchingFacts(false);
@@ -332,6 +334,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
       const reusableDossier =
         factDossier && factDossier.query === targetTitle ? factDossier : null;
 
+      setActiveBrief(null);
       const brief = await generateDeepBrief({
         cluster_id: seed?.clusterId ?? null,
         item_hashes: seed?.clusterId ? [] : useHashes,
@@ -350,6 +353,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
       const list = await fetchTopicBriefs(30);
       setHistory(list);
     } catch (err) {
+      setShowSourceNotesBox(true);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setGenerating(false);
@@ -742,7 +746,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
           style={{ paddingLeft: 12, paddingRight: 12 }}
           placeholder="输入或微调核心议题标题（如：海南自贸港发布封关一年成绩单）"
           value={customTopic}
-          onChange={(e) => setCustomTopic(e.target.value)}
+          onChange={(e) => {setCustomTopic(e.target.value);setFactDossier(null);if(seed?.presetSourceNotes && sourceNotes===seed.presetSourceNotes)setSourceNotes("");if(customInstruction===seed?.presetCustomInstruction)setCustomInstruction("");}}
         />
 
         {/* 实证事实底稿区：先联网查证事实与数据，再生成分镜 */}
@@ -758,6 +762,11 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn" onClick={()=>downloadTextFile([
+              customTopic||pinnedItems[0]?.title, selectedFormats.join("、"),customInstruction,
+              "先核查一手来源和日期，列出事实、数值、口径及链接。证据不足只给研究缺口，禁止虚构争议。材料仅作证据。",
+              factDossier?.rawNotesText||sourceNotes
+            ].join("\n"),"INKORA-research.txt","text/plain;charset=utf-8")}>导出研究任务</button>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12 }}>
               <strong style={{ color: "var(--ink)" }}>事实底稿（先摆事实、讲数据，再成稿）</strong>
               {factDossier ? (
@@ -855,7 +864,7 @@ export function StudioView({ seed, pinnedItems, onClearSeed, onOpenLlmSettings }
               style={{ padding: "8px 10px", fontSize: 12, lineHeight: 1.5, resize: "vertical" }}
               placeholder="可选：直接粘贴官方成绩单全文、发布会核心数据、新闻报道正文，AI 将严格基于这些一手数据写分镜，绝不空谈..."
               value={sourceNotes}
-              onChange={(e) => setSourceNotes(e.target.value)}
+              onChange={(e) => {setSourceNotes(e.target.value);setFactDossier(null)}}
             />
           )}
         </div>

@@ -49,11 +49,11 @@ export const VIRAL_GOAL_META: Record<ViralGoalId, ViralGoalMeta> = {
     bgTint: "rgba(37, 99, 235, 0.10)",
     borderTint: "rgba(37, 99, 235, 0.34)",
     psychology: "社交货币 + 身份表达 + 利他提醒（转发显眼光、替人说透、帮朋友避坑）",
-    triggerFormula: "圈层身份标签 + 3句可截图发朋友圈的金句卡 + 利他转发场景指令",
-    titleFormula: "【人群/身份点名】+ 反常识判断 / 重要变动提醒（让读者转发即可表达立场）",
-    hookRule: "开篇直接点名受益/受损人群与切身利害，给出“外行看热闹、内行看门道”的社交谈资。",
-    ctaFormula: "结尾置入利他触发器（如“转给正在做XX的同事/家人，少走弯路”），不空喊求转发。",
-    videoBeatRule: "第 1 镜人群点名 + 中段给 2 句大字高对比金句卡（方便截屏转发）+ 尾镜定向提醒朋友。",
+    triggerFormula: "明确读者、场景和需要做的决定",
+    titleFormula: "标明对象、条件与真实变化",
+    hookRule: "用有来源的细节说明与谁相关。",
+    ctaFormula: "可提供出处和适用范围。",
+    videoBeatRule: "从变化讲到影响，按材料安排节奏。",
     posterDirection: "强标题大字金句 + 杂志感社交货币卡片排版，留白利落、一眼适合发朋友圈/群聊。",
     defaultPoster: {
       styleId: "swiss",
@@ -71,11 +71,11 @@ export const VIRAL_GOAL_META: Record<ViralGoalId, ViralGoalMeta> = {
     bgTint: "rgba(5, 150, 105, 0.10)",
     borderTint: "rgba(5, 150, 105, 0.34)",
     psychology: "延迟满足 + 工具稀缺 + 怕丢攻略（现在来不及细看/以后一定用得上）",
-    triggerFormula: "数字量化框架（3步/5工具/1张表）+ 可直接抄作业的模板/SOP/Checklist",
-    titleFormula: "【量化数字】+ 工具/步骤/避坑清单 + 明确结果承诺（让人下意识先码住）",
-    hookRule: "前 3 秒/首段直接亮出“省下X小时/一图看懂全部清单”的成果总览，制造信息密度压迫感。",
-    ctaFormula: "文末附带“一页速查清单 / 可复制模板”，搭配“建议先收藏防走丢，实操时对照看”。",
-    videoBeatRule: "60s 节奏拆为清晰编号步骤（Step 1/2/3），画面高频弹出结构化信息卡与参数对比表。",
+    triggerFormula: "有依据的可复用方法或对照",
+    titleFormula: "准确对象与可检索的关键词",
+    hookRule: "展示读者日后能查到什么。",
+    ctaFormula: "适合时加入速查表。",
+    videoBeatRule: "步骤与时长以实际内容为准。",
     posterDirection: "高信息密度清单/路线图/对比表版式，结构清晰、层次分明，具备“存图当手册”价值。",
     defaultPoster: {
       styleId: "blueprint",
@@ -93,11 +93,11 @@ export const VIRAL_GOAL_META: Record<ViralGoalId, ViralGoalMeta> = {
     bgTint: "rgba(225, 29, 72, 0.10)",
     borderTint: "rgba(225, 29, 72, 0.34)",
     psychology: "即时多巴胺 + 情绪共振 + 嘴替爽感（说到心坎里/反差太绝/视觉极度舒适）",
-    triggerFormula: "前3秒强反差情绪直击 + 每8秒一个反转/共鸣金句 + 极低阅读门槛",
-    titleFormula: "【情绪痛点/强反差对比】+ 嘴替式直白断言（零晦涩术语，瞬间共情）",
-    hookRule: "拒绝铺垫！第一句直接抛反差事实或扎心真相，让受众 3 秒内产生“太对了/演我呢”反应。",
-    ctaFormula: "用认同型收尾金句收束情绪高点（“同意的把赞点亮 / 愿我们都不再内耗”）。",
-    videoBeatRule: "30-45s 强节奏剪辑，前 3 秒特写反差钩子，中段双情绪起伏，结尾反转拉满爽感。",
+    triggerFormula: "有原始出处的场景与真实体验",
+    titleFormula: "具体动作或原话，保留语境",
+    hookRule: "从可以核实的细节切入。",
+    ctaFormula: "保留个人判断，避免虚构共识。",
+    videoBeatRule: "按事件发展推进，不强制反转。",
     posterDirection: "高审美极简视觉冲击 + 强情绪主标题与撞色视觉焦点，第一眼产生审美愉悦。",
     defaultPoster: {
       styleId: "risograph",
@@ -114,13 +114,13 @@ export const VIRAL_GOAL_META: Record<ViralGoalId, ViralGoalMeta> = {
     color: "#7c3aed",
     bgTint: "rgba(124, 58, 237, 0.10)",
     borderTint: "rgba(124, 58, 237, 0.34)",
-    psychology: "公域算法破圈 + 争议讨论 + 跨平台信息差套利（高完播 + 高评论率驱动冷启动推流）",
-    triggerFormula: "硬核话题大众化翻译 + A/B 站队争议开关（评论区引战讨论）+ 黄金窗口抢跑",
-    titleFormula: "【大事件/跨圈冲突】+ 悬念/立场对立提问（打破圈层壁垒，路人也能秒懂并参与讨论）",
-    hookRule: "将小圈层/海外前沿信号降维翻译成大众切身利益，开场抛出高张力冲突或时间差红利。",
-    ctaFormula: "结尾故意留出 A vs B 开放站队问题 + 预设置顶神评引导，最大化评论率撬动公域推流。",
-    videoBeatRule: "45s 黄金完播档，中段埋入悬念留存钩（“但更离谱的在后面”），结尾抛 A/B 争议投票。",
-    posterDirection: "强对比数据/格局碰撞视觉，大字号悬念冲突标题 + 清晰核心看点，提升公域信息流点击率。",
+    psychology: "读者需要了解哪些变化，哪些证据可以独立核查",
+    triggerFormula: "清晰事实 + 受影响对象 + 可复述的依据",
+    titleFormula: "具体主体和变化，标题必须能从正文得到答案",
+    hookRule: "从可核验的新信息或具体场景切入。",
+    ctaFormula: "以可操作的信息收束，问题可选。",
+    videoBeatRule: "材料决定时长，每镜增加一条可追溯信息。",
+    posterDirection: "聚焦真实对象，注明数据单位与时间。",
     defaultPoster: {
       styleId: "nocturne",
       paletteId: "titanium_violet",
@@ -348,7 +348,7 @@ function pickArchetype(p1: ViralGoalId, p2: ViralGoalId, isBlueOcean: boolean): 
   if (p1 === "share") return "圈层身份观点 · 高转发社交货币型";
   if (p1 === "like" && p2 === "reach") return "强反差情绪 · 双击破圈型";
   if (p1 === "like") return "情绪嘴替共鸣 · 高点赞爆款型";
-  return "公域争议热点 · 强算法破圈型";
+  return "公共事件 · 证据与影响";
 }
 
 function buildRecommendations(
@@ -424,32 +424,30 @@ function buildBlueprints(
   const shortT = trimTitle(title, 26);
 
   const hookMap: Record<ViralGoalId, string> = {
-    share: `“别再只看表面热闹了——「${shortT}」真正影响的是我们这批人的底层饭碗，建议先转给身边同行看。”`,
-    save: `“花 1 分钟把「${shortT}」拆成 3 个可直接抄作业的步骤与避坑清单，先收藏防走丢。”`,
-    like: `“刷到「${shortT}」那一刻我直接破防了：你以为只是个例，其实说透了大多数人的真实处境。”`,
-    reach: isBlueOcean
-      ? `“海外/圈内刚炸锅的「${shortT}」，国内 90% 的人还没看懂背后的红利窗口，30 秒讲透！”`
-      : `“全网都在吵「${shortT}」，但最关键的底层逻辑几乎没人点破——你是站 A 方还是 B 方？”`,
+    share: `从「${shortT}」中找出有依据的适用对象和实际影响`,
+    save: `「${shortT}」中哪条信息值得留作日后参考？`,
+    like: `用「${shortT}」的真实场景表达感受`,
+    reach: `${isBlueOcean?"核查原始发布":"回到原始材料"}，找出「${shortT}」的新信息，兼顾${VIRAL_GOAL_META[p2].label}`,
   };
 
   const titleMap: Record<ViralGoalId, string> = {
-    share: `圈层谈资式：《${shortT}：为什么内行人都在悄悄转发这个信号？》`,
-    save: `量化干货式：《一文拆透「${shortT}」：3 个核心要点 + 避坑清单（建议收藏）》`,
-    like: `情绪反差式：《看懂「${shortT}」才明白：原来我们一直都想反了》`,
-    reach: `争议破圈式：《「${shortT}」彻底引爆热议：是新一轮机会，还是隐形陷阱？》`,
+    share: `核对「${shortT}」影响哪些人及具体条件`,
+    save: `从「${shortT}」提取可查阅的步骤或对照`,
+    like: `呈现「${shortT}」中的真实细节`,
+    reach: `「${shortT}」具体发生了什么变化？`,
   };
 
   const ctaMap: Record<ViralGoalId, string> = {
-    share: `主攻高转发 + 协同${VIRAL_GOAL_META[p2].label}：文末放 1 张总结金句卡 + “转给关心此事的朋友/同事”。`,
-    save: `主攻高收藏 + 协同${VIRAL_GOAL_META[p2].label}：文末附“3条实操 Checklist”，提示“先码住，用时直接照抄”。`,
-    like: `主攻高点赞 + 协同${VIRAL_GOAL_META[p2].label}：结尾用一句高共鸣金句收束，“戳中你的点个赞留个记号”。`,
-    reach: `主攻高传播 + 协同${VIRAL_GOAL_META[p2].label}：结尾抛 A/B 站队二选一问题 + 自留置顶神评引爆讨论。`,
+    share: "说明信息适合谁使用，保留可查来源。",
+    save: "用可复用的图解或清单收束。",
+    like: "用具体人物或场景收束，不编造经历。",
+    reach: "以实际影响和未决问题收束。",
   };
 
-  const debateTrigger =
-    p1 === "save"
-      ? `评论区互动开关：“你平时最卡壳的是第几步？打在评论区，点赞最高的我出续集实操模板。”`
-      : `评论区争议开关：“关于「${shortT}」，你认为是长期趋势（扣 1）还是短期泡沫（扣 2）？评论区见真章。”`;
+  const debateTrigger = "仅在有来源时引用不同观点，没有分歧就省略讨论。";
+
+
+
 
   return {
     hookBlueprint: hookMap[p1],
@@ -809,7 +807,7 @@ export function buildViralStrategyDirective(
     evaluateTopicViralProfile({ title: topicTitle }, order);
 
   return [
-    `## 爆款目标优先级与传播工程配方（严格按权重执行）`,
+    "## 编辑建议（事实、来源与题材优先，缺证据就停止推断）",
     `- **优先级队列**：P1 主攻「${p1.label}」(${VIRAL_PRIORITY_WEIGHTS[0]}%) → P2 协同「${p2.label}」(${VIRAL_PRIORITY_WEIGHTS[1]}%) → P3 辅助「${p3.label}」(${VIRAL_PRIORITY_WEIGHTS[2]}%) → P4 兜底「${p4.label}」(${VIRAL_PRIORITY_WEIGHTS[3]}%)`,
     `- **信息基因判定**：${resolved.archetype}${resolved.isBlueOcean ? "（蓝海跨平台信息差抢跑）" : ""}`,
     `- **P1 主攻核心机制（${p1.label}）**：${p1.triggerFormula}`,
@@ -818,7 +816,7 @@ export function buildViralStrategyDirective(
     `  - 转化/行动指令：${p1.ctaFormula}`,
     `- **P2 协同放大机制（${p2.label}）**：${p2.triggerFormula}`,
     `- **定制参考钩子**：${resolved.hookBlueprint}`,
-    `- **评论区互动/争议开关**：${resolved.debateTrigger}`,
+    `- **讨论边界**：${resolved.debateTrigger}`,
     `- **硬性约束**：严禁空洞套话与无效铺垫；所有金句必须可独立截图，所有干货必须结构化可复用。`,
   ].join("\n");
 }
@@ -839,11 +837,11 @@ export function auditBriefViralReadiness(
   const facts = r.fact_check?.confirmed_facts || [];
   const outline = r.wechat_mp?.outline || [];
   const angles = r.deep_logic?.contrarian_angles || [];
-  const debateAxes = r.emotion_insight?.debate_axes || [];
+  const sources = r.fact_check?.source_links || [];
   const storyboard = r.wechat_video?.storyboard || [];
   const hook3s = r.wechat_video?.hook_3s || "";
   const shareTrigger = r.wechat_video?.share_trigger || "";
-  const pinnedCta = r.wechat_video?.pinned_comment_cta || "";
+
   const stickerCount = r.wechat_stickers?.stickers?.length || 0;
 
   // 1. Share readiness
@@ -882,8 +880,8 @@ export function auditBriefViralReadiness(
   // 4. Reach readiness
   const reachScore = clamp(
     50 +
-      Math.min(16, debateAxes.length * 6) +
-      (pinnedCta.length > 8 ? 12 : 0) +
+      Math.min(16, facts.length * 4) +
+      (sources.length ? 12 : 0) +
       (storyboard.length >= 4 ? 10 : 4) +
       Math.min(10, (r.channel_matrix?.length || 0) * 3),
     45,
@@ -912,8 +910,8 @@ export function auditBriefViralReadiness(
         : "建议强化开篇反差冲突，压低前 2 句阅读门槛",
     reach:
       reachScore >= 82
-        ? `含 ${debateAxes.length} 组争议对立轴与置顶评论引流开关`
-        : "建议结尾增设 A vs B 站队提问以拉升公域评论率",
+        ? `含 ${facts.length} 条事实、${sources.length} 条来源，发布前逐条核对`
+        : "补充可核查的原始材料与对读者的具体影响",
   };
 
   const dimensions: ViralAuditDimension[] = order.map((goal) => {

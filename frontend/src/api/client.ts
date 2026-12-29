@@ -29,7 +29,8 @@ import { buildScopedMarkdown } from "../utils/aiHandoffBuilder";
 import { generateBriefWithUnifiedLlm } from "../utils/aiBriefGenerator";
 import type { FactDossier } from "../utils/factResearcher";
 import { isLlmConfigured } from "../utils/llmClient";
-import { buildArchetypeBriefBundle } from "../utils/narrativeScriptEngine";
+import { researchGap,route } from "../ops/editorial";
+import { buildFallbackHeadlineDossier } from "../utils/factResearcher";
 
 interface StaticRadarSnapshot {
   schema: string;
@@ -281,241 +282,34 @@ function saveLocalBriefs(briefs: TopicBrief[]): void {
 }
 
 function buildLocalBrowserBrief(
-  payload: {
-    cluster_id?: number | null;
-    item_hashes?: string[];
-    custom_topic?: string;
-    persona?: string;
-    custom_instruction?: string;
-    content_formats?: string[];
-    target_channels?: string[];
-    comic_episodes?: number;
-  },
-  snap: StaticRadarSnapshot | null
+  payload: Parameters<typeof generateDeepBrief>[0], topicTitle:string, dossier:FactDossier
 ): TopicBrief {
-  const allItems = snap ? getAllSnapshotItems(snap) : [];
-  const matchedItems = (payload.item_hashes || [])
-    .map((h) => allItems.find((i) => i.item_hash === h))
-    .filter((x): x is RawItem => Boolean(x));
-
-  const topicTitle =
-    payload.custom_topic?.trim() ||
-    matchedItems[0]?.title ||
-    snap?.clusters.clusters.find((c) => c.id === payload.cluster_id)?.title ||
-    "DAVYLAB 热点深度选题";
-  const shortTopic = topicTitle.slice(0, 18);
-  const persona = payload.persona?.trim() || "DAVYLAB 理性深度观察者";
-  const nowIso = new Date().toISOString();
-
-  const confirmedFacts =
-    matchedItems.length > 0
-      ? matchedItems.slice(0, 5).map((i) => `[${i.platform}] ${i.title}`)
-      : [`围绕「${topicTitle}」的跨平台讨论正在快速升温。`];
-
-  const narrative = buildArchetypeBriefBundle(
-    topicTitle,
-    confirmedFacts,
-    persona,
-    matchedItems
-  );
-
-  const epCount = Math.max(1, Math.min(4, payload.comic_episodes || 3));
-  const episodes = Array.from({ length: epCount }, (_, idx) => ({
-    episode_no: idx + 1,
-    episode_title: `第 ${idx + 1} 话：${narrative.contrarian_angles[idx % narrative.contrarian_angles.length]?.angle_title || `拆解「${shortTopic}」的关键转折`}`,
-    hook: narrative.video_hook_3s,
-    panels: [
-      {
-        panel_no: 1,
-        shot_type: "中景 · 冲突引入",
-        visual_prompt: `Comic panel 1 (3:4): Davy reacting thoughtfully to '${shortTopic}', French ligne-claire style, warm cream & cobalt palette`,
-        dialogue: `“${narrative.video_hook_3s}”`,
-        narration: `${narrative.archetypeLabel} · 核心焦点切入。`,
-      },
-      {
-        panel_no: 2,
-        shot_type: "特写 · 矛盾碰撞",
-        visual_prompt: `Comic panel 2: Sidekick Mimi asking a sharp question about '${shortTopic}', expressive comic style`,
-        dialogue: `“${narrative.audience_pain_points[0] || "这件事大家到底在争什么？"}”`,
-        narration: narrative.debate_axes[0] || "把表层争议与核心事实分开看。",
-      },
-      {
-        panel_no: 3,
-        shot_type: "俯拍信息图 · 关键反转",
-        visual_prompt: `Comic panel 3: Davy illustrating the core boundary for '${shortTopic}', clean editorial comic`,
-        dialogue: `“${narrative.golden_quotes[0]?.replace(/[“”]/g, "") || narrative.core_essence.slice(0, 32)}”`,
-        narration: narrative.contrarian_angles[0]?.thesis || "回归事实与边界，结论立刻清晰。",
-      },
-      {
-        panel_no: 4,
-        shot_type: "定格收尾 · 品牌印章",
-        visual_prompt: "Comic panel 4: Davy smiling next to a minimalist 'By DAVYLAB' stamp",
-        dialogue: `“${narrative.pinned_comment_cta}”`,
-        narration: "By DAVYLAB · Whimsy-Box 系列漫画",
-      },
-    ],
-    cliffhanger:
-      idx + 1 < epCount
-        ? `下一话预告：继续深挖「${shortTopic}」背后容易被忽略的关键细节！`
-        : "系列完结：关注 DAVYLAB 获取下一期深度漫画！",
-  }));
-
-  const channels = payload.target_channels?.length
-    ? payload.target_channels
-    : ["微信", "抖音", "小红书", "X", "INS"];
-  const channelTemplates: Record<
-    string,
-    { channel: string; format_spec: string; title_or_hook: string; body_outline: string; hashtags: string[]; posting_tip: string }
-  > = {
-    微信: {
-      channel: "微信（公众号 + 视频号）",
-      format_spec: `公众号 2.35:1 头图 + 深度长文 / 视频号 9:16 竖屏 ${narrative.video_duration_target}`,
-      title_or_hook: narrative.channel_hooks.wechat,
-      body_outline: `采用「${narrative.archetypeLabel}」叙事结构：${narrative.wechat_outline.map((o) => o.heading).join(" → ")}。`,
-      hashtags: narrative.sticker_hashtags,
-      posting_tip: "晚间 20:00–21:30 发布，视频号挂载公众号原文互导流量。",
-    },
-    抖音: {
-      channel: "抖音",
-      format_spec: `9:16 竖屏 ${narrative.video_duration_target}（每镜防截断口语节奏）`,
-      title_or_hook: narrative.channel_hooks.douyin,
-      body_outline: narrative.video_storyboard.map((s) => `${s.time_range} ${s.subtitle_highlight}`).join(" → "),
-      hashtags: narrative.sticker_hashtags,
-      posting_tip: "画面保持纯净无杂字，后期配大字高对比字幕 + 置顶互动问题。",
-    },
-    小红书: {
-      channel: "小红书",
-      format_spec: "3:4 竖版图文（高审美封面 + 4-6 页漫画/观点卡）",
-      title_or_hook: narrative.channel_hooks.xhs,
-      body_outline: "首图高审美封面抛出冲突 → 中段呈现事件脉络与核心边界 → 末图放金句与互动提问。",
-      hashtags: narrative.sticker_hashtags,
-      posting_tip: "正文 300-500 字，分段配清晰要点，强化点赞收藏与评论讨论。",
-    },
-    X: {
-      channel: "X (Twitter)",
-      format_spec: "5-post Thread + 16:9 Infographic / English 4-Panel Comic",
-      title_or_hook: narrative.channel_hooks.x,
-      body_outline: "Post 1: Hook + Hero visual | Post 2-4: Verified facts & clear perspective | Post 5: Takeaway By DAVYLAB.",
-      hashtags: ["#GlobalRadar", "#Trending", "#Analysis", "#DAVYLAB"],
-      posting_tip: "地道英文短句，每条 ≤ 240 字符，首条配 16:9 高清图。",
-    },
-    INS: {
-      channel: "Instagram (INS)",
-      format_spec: "4:5 Carousel (6 slides) + 9:16 Reels Dynamic Poster",
-      title_or_hook: `Swipe through the real story behind ${shortTopic} ✨ (Visual Breakdown by DAVYLAB)`,
-      body_outline: "Slide 1: Editorial cover → Slides 2-5: Visual Story Breakdown → Slide 6: Save & Share CTA.",
-      hashtags: ["#VisualJournalism", "#Storytelling", "#Editorial", "#DAVYLAB"],
-      posting_tip: "同步将发布中心导出的 WebM 动态视频发至 Reels。",
-    },
+  const requestedFormats = payload.content_formats || ["微信公众号文章"];
+  const channels = payload.target_channels || ["微信"];
+  const persona=payload.persona||"编辑";
+  const nowIso=new Date().toISOString();
+  const path=route(topicTitle).path;
+  const source_links=Array.from(new Set([...dossier.sources.map(s=>s.url),...(payload.source_notes?.match(/https?:\/\/[^\s，。]+/g)||[])].filter(s=>/^https?:\/\//i.test(s))));
+  const facts=Array.from(new Set([...dossier.keyMetrics.map(m=>m.context||m.label+" "+m.value),
+    ...dossier.coreHighlights.flatMap(s=>s.split(/[。\n]/))].map(s=>s.replace(/https?:\/\/\S+/g,"").trim()).filter(s=>s.length>=6 && s!==topicTitle)));
+  if(!facts.length) throw Error("未提取到可用事实，请补充正文。");
+  const cards=facts.map((s,i)=>({index:i+1,emotion:"客观",caption_text:s,
+    visual_prompt:"按原始资料图解："+s,spec:"1080×1440 独立图"}));
+  const result:TopicBrief["result"]={
+    fact_check:{confirmed_facts:[],unverified_claims:facts,timeline:[],source_links,key_metrics:dossier.keyMetrics,evidence_sufficiency:dossier.sufficiency},
+    emotion_insight:{dominant_emotions:[],audience_pain_points:[],debate_axes:[],golden_quotes:[]},
+    deep_logic:{core_essence:path,underlying_drivers:[],contrarian_angles:[]},
+    wechat_mp:{title_candidates:[topicTitle],core_thesis:path,outline:facts.map((s,i)=>({heading:"材料 "+(i+1),key_points:[s]})),evidence_cards:facts,cover_prompt:"按原始材料选择真实主体"},
+    wechat_video:{hook_3s:topicTitle,duration_target:"按核实材料确定",storyboard:cards.map((c,i)=>({
+      time_range:"镜头 "+(i+1),visual_cue:c.visual_prompt,voiceover:c.caption_text,subtitle_highlight:c.caption_text,fact_anchor:c.caption_text
+    })),pinned_comment_cta:"",share_trigger:""},
+    wechat_stickers:{pack_theme:topicTitle,art_style:"事实图解",brand_mark:"By DAVYLAB",stickers:cards},
+    comic_series:requestedFormats.some(f=>f.includes("漫画")) ? {
+      series_title:topicTitle,is_series:requestedFormats.includes("系列漫画"),art_style:"新闻图解",character_sheet:"只采用有出处的场景，未知人物不虚构身份。",
+      episodes:[{episode_no:1,episode_title:topicTitle,hook:path,cliffhanger:"",
+        panels:cards.map(c=>({panel_no:c.index,shot_type:"资料对照",visual_prompt:c.visual_prompt,dialogue:"",narration:c.caption_text}))}]
+    }:null,channel_matrix:channels.map(channel=>({channel,format_spec:requestedFormats.join("、"),title_or_hook:topicTitle,body_outline:path,hashtags:[],posting_tip:"核实材料后再定稿"}))
   };
-
-  const result = {
-    fact_check: {
-      confirmed_facts: confirmedFacts,
-      unverified_claims: ["社媒传闻与细节数字发文前建议以公开权威通报或当事人原话二次核验。"],
-      timeline: confirmedFacts.slice(0, 4),
-      source_links: matchedItems.map((i) => i.url).filter(Boolean).slice(0, 6),
-    },
-    emotion_insight: {
-      dominant_emotions: narrative.dominant_emotions,
-      audience_pain_points: narrative.audience_pain_points,
-      debate_axes: narrative.debate_axes,
-      golden_quotes: narrative.golden_quotes,
-    },
-    deep_logic: {
-      core_essence: narrative.core_essence,
-      underlying_drivers: narrative.underlying_drivers,
-      contrarian_angles: narrative.contrarian_angles,
-    },
-    wechat_mp: {
-      title_candidates: narrative.wechat_titles,
-      core_thesis: narrative.wechat_core_thesis,
-      outline: narrative.wechat_outline,
-      evidence_cards: confirmedFacts.slice(0, 4),
-      cover_prompt: `极简新闻杂志风主视觉，主题「${shortTopic}」，深海蓝与暖杏撞色，留白高级，2.35:1 公众号头图，By DAVYLAB`,
-    },
-    wechat_video: {
-      hook_3s: narrative.video_hook_3s,
-      duration_target: narrative.video_duration_target,
-      storyboard: narrative.video_storyboard,
-      pinned_comment_cta: narrative.pinned_comment_cta,
-      share_trigger: narrative.share_trigger,
-    },
-    wechat_stickers: (() => {
-      const fit16 = (s: string) => {
-        const t = s.trim();
-        return t.length <= 16 ? t : `${t.slice(0, 15)}…`;
-      };
-      const kw = topicTitle.trim().slice(0, 9);
-      const titles = [
-        fit16(narrative.wechat_titles[0] || `${kw}：核心看点`),
-        fit16(narrative.video_hook_3s || `聊透「${kw}」`),
-        fit16(`${kw}：普通人怎么看`),
-      ];
-      const mainTitle = titles[0];
-      return {
-        pack_theme: `「${kw}」微信公众号贴图组图（5 张 3:4 竖版引流卡 · ${narrative.archetypeLabel}）`,
-        post_title: mainTitle,
-        title_candidates: titles,
-        post_caption: narrative.sticker_caption,
-        hashtags: narrative.sticker_hashtags,
-        art_style:
-          "微信公众号贴图（小绿书）高端杂志编辑风 · 3:4 竖版 (1080×1440px)，深海蓝/暖白高级留白、大字视觉锚点、强首图点击欲与滑屏完读节奏，底部统一 By DAVYLAB 落款",
-        brand_mark: "By DAVYLAB",
-        stickers: [
-          {
-            index: 1,
-            emotion: "首图引流封面",
-            caption_text: mainTitle,
-            visual_prompt: `High-CTR WeChat editorial photo-post cover (3:4 vertical, 1080x1440), minimalist Swiss magazine typography, deep navy #0F172A & warm ivory #F8FAFC with amber accent, bold visual metaphor for '${shortTopic}', crisp breathing whitespace, subtle 'By DAVYLAB' footer`,
-            spec: "1080×1440 (3:4 竖版封面)",
-          },
-          {
-            index: 2,
-            emotion: "核心事实卡片",
-            caption_text: "30秒看懂关键事实",
-            visual_prompt: `Clean editorial infographic card (3:4 vertical, 1080x1440), structured timeline & key verified facts layout about '${shortTopic}', soft paper grain background, sharp typographic hierarchy, modern financial-magazine aesthetic, By DAVYLAB`,
-            spec: "1080×1440 (3:4 竖版内页)",
-          },
-          {
-            index: 3,
-            emotion: "反差洞察卡片",
-            caption_text: "表面吃瓜 vs 底层真账",
-            visual_prompt: `Split-screen comparison editorial card (3:4 vertical, 1080x1440), left muted gray 'Surface Noise' vs right cobalt 'Core Reality' for '${shortTopic}', sleek minimalist icons, high mobile swipe readability, By DAVYLAB`,
-            spec: "1080×1440 (3:4 竖版内页)",
-          },
-          {
-            index: 4,
-            emotion: "普通人行动清单",
-            caption_text: "3条可落地判断标准",
-            visual_prompt: `Minimalist numbered checklist card (3:4 vertical, 1080x1440), 3 crisp rounded cards with 01/02/03 badges on warm off-white canvas, tailored to '${shortTopic}', bookmark-worthy layout, By DAVYLAB`,
-            spec: "1080×1440 (3:4 竖版内页)",
-          },
-          {
-            index: 5,
-            emotion: "金句收尾+关注引流",
-            caption_text: "收藏转发 · 评论区见",
-            visual_prompt: `Refined editorial closing quote card (3:4 vertical, 1080x1440), large serif pull-quote on deep indigo card, subtle radar motif, clean 'Save & Follow' visual cue, By DAVYLAB signature mark`,
-            spec: "1080×1440 (3:4 竖版尾卡)",
-          },
-        ],
-      };
-    })(),
-    comic_series: {
-      series_title: `《雷达观察局》系列漫画：${shortTopic}`,
-      is_series: epCount > 1,
-      art_style: "法式清线 + 轻孔版纸张肌理，3:4 竖版四格兼容，深海蓝+暖杏主调，尾格固定 By DAVYLAB 印章",
-      character_sheet: "主角 Davy（深蓝风衣、圆框眼镜、手持迷你雷达平板）；搭档 Mimi（珊瑚橙卫衣、热搜冲浪代表）。所有分格严格保持服设与色板一致。",
-      episodes,
-    },
-    channel_matrix: channels.map((c) => channelTemplates[c]).filter(Boolean),
-  };
-
-  const requestedFormats =
-    payload.content_formats && payload.content_formats.length > 0
-      ? payload.content_formats
-      : ["微信公众号文章"];
-
   const brief: TopicBrief = {
     id: Date.now(),
     topic_title: topicTitle,
@@ -524,7 +318,7 @@ function buildLocalBrowserBrief(
     persona,
     custom_instruction: payload.custom_instruction || "",
     engine_mode: "rule_scaffold",
-    model_used: "离线结构骨架（配置顶部「AI 引擎」即可切换 DeepSeek 真 AI 直出）",
+    model_used: "本地材料提纲 · 逐条待核，非定稿",
     result,
     markdown_output: "",
     created_at: nowIso,
@@ -1806,19 +1600,6 @@ export async function generateDeepBrief(payload: {
   target_channels?: string[];
   comic_episodes?: number;
 }): Promise<TopicBrief> {
-  // 1. If connected to a real Python FastAPI backend (not Edge Worker & not static snapshot), try server-side 4-agent pipeline
-  if (!isEdgeWorkerBackend() && !usingStaticSnapshot) {
-    try {
-      return await requestJson("/api/think/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-    } catch {
-      // fall through to unified LLM or offline scaffold
-    }
-  }
-
   const snap = await loadStaticSnapshot().catch(() => null);
   const allItems = snap ? getAllSnapshotItems(snap) : [];
   const overlayItems = loadLiveOverlay()?.items || [];
@@ -1833,6 +1614,18 @@ export async function generateDeepBrief(payload: {
     snap?.clusters.clusters.find((c) => c.id === payload.cluster_id)?.title ||
     "DAVYLAB 热点深度选题";
 
+  const dossier = payload.prefetched_dossier?.query===resolvedTitle ? payload.prefetched_dossier :
+    buildFallbackHeadlineDossier(resolvedTitle,matchedItems.filter(i=>i.title===resolvedTitle),payload.source_notes);
+  const gap=researchGap(resolvedTitle,dossier);
+  if (gap) throw Error(gap+" 可先联网查证或导出研究任务。");
+  payload={...payload,prefetched_dossier:dossier,custom_instruction:[payload.custom_instruction,route(resolvedTitle).path].join("\n")};
+  if (!isEdgeWorkerBackend() && !usingStaticSnapshot) {
+    try {
+      return await requestJson("/api/think/generate", {
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)
+      });
+    } catch { /* existing browser fallback */ }
+  }
   // 2. Primary cloud/browser intelligence: call unified LLM (DeepSeek Official / Gemini $10-guarded) directly!
   if (isLlmConfigured()) {
     const { brief, fallbackNotice } = await generateBriefWithUnifiedLlm(
@@ -1849,7 +1642,7 @@ export async function generateDeepBrief(payload: {
   }
 
   // 3. Explicit offline scaffold only when neither backend nor LLM API Key is configured
-  return buildLocalBrowserBrief(payload, snap);
+  return buildLocalBrowserBrief(payload, resolvedTitle, dossier);
 }
 
 export async function fetchTopicBriefs(limit = 30): Promise<TopicBriefSummary[]> {

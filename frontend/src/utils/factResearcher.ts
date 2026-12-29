@@ -159,8 +159,11 @@ export function buildFallbackHeadlineDossier(
     .join("\n");
   const inlineMetrics = extractInlineMetrics(combinedText);
 
-  const hasUserRich = userText.length >= 80;
-  const hasSubstantiveItems = itemNotes.length > 0;
+  const hasUserRich = userText.replace(/https?:\/\/\S+/g,"").trim().length >= 22;
+  for(const url of userText.match(/https?:\/\/[^\s，。]+/g)||[]){
+    if(!itemNotes.some(s=>s.url===url))itemNotes.push({title:topicTitle,source:"补充材料 · 待核对",url,snippet:""});
+  }
+  const hasSubstantiveItems = itemNotes.some(s=>!!s.snippet);
   const sufficiency: FactDossier["sufficiency"] =
     hasUserRich && inlineMetrics.length >= 2
       ? "rich"
